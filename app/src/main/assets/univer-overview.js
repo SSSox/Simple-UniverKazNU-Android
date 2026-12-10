@@ -25,9 +25,9 @@ var __univerWeekPair = null;
             days:['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота']}
     };
     // The line before today's list: the class under way and what follows it, or when the next one starts.
-    Object.assign(WORDS.en, {stale:'Saved {0}. Could not refresh.', work:'Independent work this week', workRead:'Read from the schedule on {0}', points:'max score: '});
-    Object.assign(WORDS.kz, {stale:'{0} сақталған. Жаңарту мүмкін болмады.', work:'Осы аптадағы БӨЖ', workRead:'Кестеден оқылды: {0}', points:'ең жоғары балл: '});
-    Object.assign(WORDS.ru, {stale:'Сохранено {0}. Обновить не удалось.', work:'СРО на этой неделе', workRead:'Прочитано в расписании {0}', points:'макс. балл: '});
+    Object.assign(WORDS.en, {stale:'Saved {0}. Could not refresh.', work:'Independent work this week', workRead:'Read from the schedule on {0}', points:'max score: ', recent:'Latest grades', recentNote:'Topics come from your syllabus by class number.', outOf:'of'});
+    Object.assign(WORDS.kz, {stale:'{0} сақталған. Жаңарту мүмкін болмады.', work:'Осы аптадағы БӨЖ', workRead:'Кестеден оқылды: {0}', points:'ең жоғары балл: ', recent:'Соңғы бағалар', recentNote:'Тақырыптар силлабусыңыздан сабақ нөмірі бойынша алынды.', outOf:'/'});
+    Object.assign(WORDS.ru, {stale:'Сохранено {0}. Обновить не удалось.', work:'СРО на этой неделе', workRead:'Прочитано в расписании {0}', points:'макс. балл: ', recent:'Последние оценки', recentNote:'Темы взяты из вашего силлабуса по номеру занятия.', outOf:'из'});
     Object.assign(WORDS.en, {upNow:'Class in progress', upNext:'Next class', upThen:'Then', upLast:'Last class today', upRoom:'Room'});
     Object.assign(WORDS.kz, {upNow:'Сабақ жүріп жатыр', upNext:'Келесі сабақ', upThen:'Содан кейін', upLast:'Бүгінгі соңғы сабақ', upRoom:'Дәрісхана'});
     Object.assign(WORDS.ru, {upNow:'Идёт пара', upNext:'Следующая пара', upThen:'Затем', upLast:'Это последняя пара сегодня', upRoom:'Ауд.'});
@@ -74,10 +74,10 @@ var __univerWeekPair = null;
     // language; without the mark nothing is read or written, and another account's or a damaged record is removed. Only
     // parsed text is kept, never the site's markup. Sign-out erases the site's storage (SiteData.erase), and the site's own
     // logout link forgets the record at once.
-    var KEY = 'univer.app.overview.v2', LIMIT = 200000, WEEK = 7 * 86400000, HOUR = 3600000, AGE = 14 * 86400000;
+    var KEY = 'univer.app.overview.v2', LIMIT = 200000, WEEK = 7 * 86400000, HOUR = 3600000, AGE = 14 * 86400000, RECENT = 10;
     function account() { try { return localStorage.getItem('univer.app.account.v1') || ''; } catch (_) { return ''; } }
     // The other per-account records the page scripts keep go with it.
-    var PERSONAL = [KEY, 'univer.app.syllabus-own.v1', 'univer.app.syllabus-weeks.v1', 'univer.app.discussion-tasks.v1', 'univer.mobile.discussion-tasks.v1', 'univer.app.survey-count.v1'];
+    var PERSONAL = [KEY, 'univer.app.syllabus-own.v1', 'univer.app.syllabus-weeks.v1', 'univer.app.syllabus-plans.v1', 'univer.app.discussion-tasks.v1', 'univer.mobile.discussion-tasks.v1', 'univer.app.survey-count.v1'];
     function forget() { PERSONAL.forEach(function (key) { try { localStorage.removeItem(key); } catch (_) { } }); }
     function kept() {
         var who = account(); if (!who) return null;
@@ -122,6 +122,13 @@ var __univerWeekPair = null;
         return Date.now() - part.at < AGE && Array.isArray(part.list) && part.list.length <= 80 && part.list.every(function (c) {
             return c && words(c.name) && words(c.token, 2000) && Array.isArray(c.scores) && c.scores.length <= 8 &&
                 c.scores.every(function (s) { return s && words(s.label, 40) && words(s.max, 40) && words(s.value, 40); });
+        });
+    }
+    // The newest graded classes of the journal: course, date, the teacher's label and the score, never the topic (it is
+    // looked up in the syllabus when drawn).
+    function isRecent(part) {
+        return Date.now() - part.at < AGE && Array.isArray(part.list) && part.list.length <= RECENT && part.list.every(function (w) {
+            return w && words(w.course) && words(w.token, 2000) && /^\d{1,2}\.\d{1,2}$/.test(w.date) && /^\d{8}$/.test(w.sort) && words(w.label, 80) && /^\d{1,4}(?:[.,]\d{1,2})?$/.test(w.value);
         });
     }
     // The week's independent work as the schedule page listed it (univer-syllabus.js): only the week it showed, only while
@@ -510,6 +517,43 @@ var __univerWeekPair = null;
         });
         return courses.filter(function (c) { return c.name; });
     }
+    // Every graded cell of the journal (its title is the teacher's label, "семинар 2"; the journal names no topic), dated
+    // by the header above it and the year of the course's teaching dates; the newest classes first.
+    function recentWorks(doc) {
+        var found = [], course = null, order = 0;
+        doc.querySelectorAll('#l4 .ct, #l4 table.inner').forEach(function (node) {
+            if (node.tagName !== 'TABLE') {
+                var value = clean(node), range = value.match(/\d{2}\.(\d{2})\.(\d{4})\s*[-–]\s*\d{2}\.\d{2}\.(\d{4})/);
+                if (range) course = {name:((value.match(/^(.*?)\s*(?:\(\[|\d{2}\.\d{2}\.\d{4})/) || [])[1] || value).trim(), token:value.normalize('NFC').toLocaleLowerCase(), month:+range[1], from:range[2], to:range[3]};
+                return;
+            }
+            if (!course || !course.name) return;
+            var rows = ownRows(node), grid = [];
+            rows.forEach(function (row, r) {
+                if (!grid[r]) grid[r] = [];
+                var column = 0;
+                Array.from(row.cells).forEach(function (cell) {
+                    while (grid[r][column]) column++;
+                    for (var y = r; y < r + cell.rowSpan; y++) { if (!grid[y]) grid[y] = []; for (var x = column; x < column + cell.colSpan; x++) grid[y][x] = cell; }
+                    column += cell.colSpan;
+                });
+            });
+            rows.forEach(function (row, r) {
+                (grid[r] || []).forEach(function (cell, c) {
+                    var label = (cell.getAttribute('title') || '').replace(/\s+/g, ' ').trim(), score = clean(cell);
+                    if (cell.tagName !== 'TD' || cell.parentElement !== row || grid[r][c - 1] === cell || !label || label.length > 80 || !/^\d{1,4}(?:[.,]\d{1,2})?$/.test(score)) return;
+                    var head = null;
+                    for (var y = r - 1; y >= 0 && !head; y--) if (grid[y] && grid[y][c] && grid[y][c].tagName === 'TH') head = grid[y][c];
+                    var date = head ? clean(head).match(/(\d{1,2})\.(\d{1,2})/) : null;
+                    if (!date) return;
+                    var year = +date[2] >= course.month ? course.from : course.to;
+                    found.push({course:course.name, token:course.token, date:date[1].padStart(2, '0') + '.' + date[2].padStart(2, '0'), sort:year + date[2].padStart(2, '0') + date[1].padStart(2, '0'), label:label, value:score, order:order++});
+                });
+            });
+        });
+        return found.sort(function (a, b) { return a.sort === b.sort ? b.order - a.order : a.sort < b.sort ? 1 : -1; }).slice(0, RECENT)
+            .map(function (w) { return {course:w.course, token:w.token, date:w.date, sort:w.sort, label:w.label, value:w.value}; });
+    }
     function requests(doc) {
         var table = Array.from(doc.querySelectorAll('#l4 table')).filter(function (t) { return !t.closest('#tools') && !t.querySelector('table') && t.rows.length; })
             .sort(function (a, b) { return b.rows.length - a.rows.length; })[0];
@@ -553,13 +597,13 @@ var __univerWeekPair = null;
         body.appendChild(el('p', 'univer-app-overview-stale', text().stale.replace('{0}', dayMonth(date) + ', ' + clock(date.getHours() * 60 + date.getMinutes()))));
     }
     // A panel with one list: drawn at once from the last visit, then read from the site and redrawn only if it differs.
-    function listed(box, name, url, valid, parse, render) {
+    function listed(box, name, url, valid, parse, render, load) {
         var epoch = generation, old = saved(name, valid), shown = '';
         if (old) {
             try { render(box.body, old.list); shown = JSON.stringify(old.list); }
             catch (_) { shown = ''; box.body.textContent = ''; box.body.appendChild(pending()); }
         }
-        once(name, url).then(function (doc) {
+        once(load || name, url).then(function (doc) {
             var list = parse(doc);
             keep(name, {list:list}, valid);
             if (epoch === generation && JSON.stringify(list) !== shown) settled(box.body, function () { render(box.body, list); });
@@ -736,18 +780,41 @@ var __univerWeekPair = null;
         Array.from(chip.children).forEach(function (c) { c.setAttribute('aria-hidden', 'true'); });
         return chip;
     }
-    function courseItem(course) {
-        var li = el('li', ''), name = el('a', 'univer-app-overview-course-link', course.name), chips = el('span', 'univer-app-overview-scores');
-        name.href = '/student/attendance/full/';
-        name.addEventListener('click', function () {
+    // A journal link that opens the one course a row names (univer-attendance.js reads the request once).
+    function courseLink(label, token) {
+        var link = el('a', 'univer-app-overview-course-link', label);
+        link.href = '/student/attendance/full/';
+        link.addEventListener('click', function () {
             try {
-                sessionStorage.setItem('univer.mobile.attendance-course.v1:/student/attendance/full/', course.token);
-                sessionStorage.setItem('univer.mobile.attendance-course.v1:/student/attendance/full', course.token);
+                sessionStorage.setItem('univer.mobile.attendance-course.v1:/student/attendance/full/', token);
+                sessionStorage.setItem('univer.mobile.attendance-course.v1:/student/attendance/full', token);
             } catch (_) { }
         });
+        return link;
+    }
+    function courseItem(course) {
+        var li = el('li', ''), name = courseLink(course.name, course.token), chips = el('span', 'univer-app-overview-scores');
         course.scores.forEach(function (score) { chips.appendChild(scoreChip(score)); });
         li.append(name, chips);
         return li;
+    }
+    // The newest grades, each with the topic and maximum of its class in the student's own syllabus when the journal page
+    // has already found that syllabus (univer-syllabus.js keeps it); the panel then says where the topics come from.
+    function renderRecent(body, items) {
+        body.textContent = '';
+        if (!items.length) { body.appendChild(el('p', 'univer-app-overview-empty', text().noGrades)); return; }
+        var t = text(), api = window.__univerSyllabusV1, list = el('ul', 'univer-app-overview-recent-list'), topics = false;
+        items.forEach(function (item) {
+            var li = el('li', ''), main = el('div', 'univer-app-overview-lesson-main'), entry = null;
+            try { var href = api && api.courseByName(item.course, language), plan = href ? api.workPlan(href) : null; entry = plan ? api.matchWork(plan, item.label) : null; } catch (_) { entry = null; }
+            main.append(courseLink(item.course, item.token), el('span', 'univer-app-overview-work-meta', item.label));
+            if (entry) { var topic = el('p', 'univer-app-overview-work-topic', entry.topic); topic.title = entry.topic; main.appendChild(topic); topics = true; }
+            var score = el('span', 'univer-app-work-score'); score.appendChild(el('b', '', item.value));
+            if (entry && entry.score > 0) score.appendChild(el('small', '', t.outOf + ' ' + String(entry.score).replace('.', language === 'en' ? '.' : ',')));
+            li.append(el('span', 'univer-app-work-date', item.date), main, score); list.appendChild(li);
+        });
+        appendList(body, list, 5);
+        if (topics) body.appendChild(el('p', 'univer-app-overview-stale', t.recentNote));
     }
     function renderGrades(body, courses) {
         body.textContent = '';
@@ -809,9 +876,11 @@ var __univerWeekPair = null;
         var today = panel('univer-app-overview-today', text().schedule, '/student/myschedule/', text().allSchedule);
         var grades = panel('univer-app-overview-grades', text().grades, '/student/attendance/full/', text().allGrades);
         grid.append(today.box, grades.box);
+        var recent = panel('univer-app-overview-recent', text().recent, '/student/attendance/full/', text().allGrades); owned.push(recent.box);
         var anchor = document.querySelector('.univer-app-gpa') || document.querySelector('#l4 table.mt');
         if (!anchor) return; if (anchor.classList.contains('univer-app-gpa')) anchor.after(grid); else anchor.before(grid);
-        var weekWork = work(grid), epoch = generation, ticker = todayPanel(today.body, epoch, function (now) {
+        grid.after(recent.box);
+        var weekWork = work(recent.box), epoch = generation, ticker = todayPanel(today.body, epoch, function (now) {
             if (weekWork && now.getTime() >= weekWork.end) { weekWork.box.remove(); weekWork = null; }
         });
         ticker.drawKept();
@@ -822,6 +891,7 @@ var __univerWeekPair = null;
             if (epoch === generation) { clearInterval(scheduleTimer); scheduleTimer = setInterval(ticker.update, REFRESH); }
         }).catch(function () { if (epoch === generation) fail(today.body); });
         listed(grades, 'grades', '/student/attendance/full/', isCourses, function (doc) { saveGrades(doc); return courseScores(doc); }, renderGrades);
+        listed(recent, 'recent', '/student/attendance/full/', isRecent, recentWorks, renderRecent, 'grades');
     }
     function desk() {
         if (document.querySelector('.univer-app-overview-requests-panel')) return;

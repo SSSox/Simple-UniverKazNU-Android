@@ -144,6 +144,21 @@
         request.catch(() => { if (materials.get(href) === request) materials.delete(href); });
         return request;
     }
+    // The UMKD course of a journal heading's name, from the list read for this page.
+    function findCourse(list, name) { var want = fold(name || ''); return want && list?.find(course => want === fold(course.name) || want.startsWith(fold(course.name) + ' (')) || null; }
+    function courseHref(name) { return findCourse(courses, name)?.href || ''; }
+    // The rows of the student's own syllabus for one journal course, looked up as the syllabus list does: the course's
+    // printed syllabi, the one written for the student's programme, its rows. null when there is none or it cannot be read.
+    async function ownPlan(name) {
+        var api = syllabus(), epoch = generation, who = owner;
+        if (!enabled || typeof api?.ownPlan !== 'function') return null;
+        var course = findCourse(await loadCourses(), name);
+        if (!course || !current(epoch, who)) return null;
+        var hrefs = printed(await loadItems(course, false, true));
+        if (!hrefs.length || !current(epoch, who)) return null;
+        var rows = await api.ownPlan(hrefs, course.href);
+        return current(epoch, who) ? rows : null;
+    }
     function printed(items) { return items.filter(item => item.print).map(item => item.href); }
     async function warmOwn(api, epoch, who) {
         try {
@@ -319,5 +334,5 @@
         changed.forEach((attrs,link)=>attrs.forEach(a=>{ if (a[1]===null) link.removeAttribute(a[0]); else link.setAttribute(a[0],a[1]); })); changed.clear();
         style?.remove(); style=null;
     }
-    window.__univerStudyV1={apply,release};
+    window.__univerStudyV1={apply,release,courseHref,ownPlan};
 })();

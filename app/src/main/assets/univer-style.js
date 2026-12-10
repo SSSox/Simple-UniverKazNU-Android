@@ -1561,6 +1561,15 @@ html:root:root:root.univer-mobile .univer-app-overview-courses>li, html:root:roo
 html:root:root:root:root.univer-mobile #l4 .univer-app-overview-courses>li>a.univer-app-overview-course-link, html:root:root:root.univer-mobile .univer-app-overview-courses>li>a.univer-app-overview-course-link { display:block!important; flex:1 1 auto; min-width:0; min-height:0!important; padding:0!important; line-height:1.3!important; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-overview-work-list .univer-app-overview-lesson-main>a.univer-app-overview-course-link { display:block!important; min-height:0!important; margin:0!important; padding:0!important; line-height:1.4!important; }
 html:root:root:root.univer-mobile .univer-app-overview-work-list>li { padding:12px 0!important; }
+/* Latest grades on Бакалавр: the date, the course with its label (and topic), the score at the end; the same cells as a journal course's list. */
+html:root:root:root.univer-mobile #l4 .univer-app-overview-recent-list .univer-app-overview-lesson-main>a.univer-app-overview-course-link { display:block!important; min-height:0!important; margin:0!important; padding:0!important; line-height:1.4!important; }
+html:root:root:root.univer-mobile .univer-app-overview-recent-list>li { display:grid!important; grid-template-columns:48px minmax(0,1fr) auto; align-items:baseline; gap:2px 12px; padding:10px 0!important; }
+html:root:root:root.univer-mobile .univer-app-overview-recent-list>li[hidden] { display:none!important; }
+html:root:root:root.univer-mobile .univer-app-overview-recent-list .univer-app-overview-work-meta { display:block; color:var(--u-muted); font-size:13px; }
+html:root:root:root.univer-mobile .univer-app-overview-recent-list .univer-app-work-date { color:var(--u-muted); font-size:13px; font-variant-numeric:tabular-nums; }
+html:root:root:root.univer-mobile .univer-app-overview-recent-list .univer-app-work-score { white-space:nowrap; text-align:end; }
+html:root:root:root.univer-mobile .univer-app-overview-recent-list .univer-app-work-score>b { color:var(--u-ink); font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; }
+html:root:root:root.univer-mobile .univer-app-overview-recent-list .univer-app-work-score>small { margin-left:4px; color:var(--u-muted); font-size:12.5px; }
 /* Journal filters: subjects as chips in a row that scrolls sideways, class types as a segment under their name. */
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-tools { margin:0 0 12px!important; padding:0!important; border:0!important; background:none!important; box-shadow:none!important; }
 html:root:root:root:root.univer-mobile #l4 button.univer-app-attendance-report { margin:12px 0 0!important; }
@@ -1712,6 +1721,21 @@ html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-body { dis
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-type { min-width:0; margin:0; padding:0 12px 4px; border:1px solid var(--u-line); border-radius:12px; background:var(--u-surface); }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-type:not([hidden])~.univer-app-attendance-log-type:not([hidden]) { margin-top:8px; }
 html:root:root:root:root.univer-mobile #l4 h3.univer-app-attendance-log-title { margin:0 -12px!important; padding:9px 12px!important; border:0; border-bottom:1px solid var(--u-line); border-radius:11px 11px 0 0; background:var(--u-surface-2); color:var(--u-ink)!important; font-size:var(--u-fs-body)!important; font-weight:600; line-height:1.4; }
+/* Grades by class (univer-attendance.js workList), under each class type's tables: the date, the teacher's label with the syllabus topic under it, the score out of the syllabus maximum. */
+html:root:root:root:root.univer-mobile #l4 ul.univer-app-works { display:block; list-style:none!important; margin:10px 0 2px!important; padding:0!important; border-top:1px solid var(--u-line); }
+html:root:root:root:root.univer-mobile #l4 li.univer-app-work { display:grid; grid-template-columns:52px minmax(0,1fr) auto; align-items:baseline; gap:2px 12px; margin:0!important; padding:8px 4px!important; border:0!important; border-bottom:1px solid var(--u-line)!important; background:none!important; color:var(--u-text); font-size:14px!important; line-height:1.4!important; text-align:start; }
+html:root:root:root:root.univer-mobile #l4 li.univer-app-work::before { content:none!important; }
+html:root:root:root:root.univer-mobile #l4 li.univer-app-work[hidden] { display:none!important; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-work-date { color:var(--u-muted); font-size:13px; font-variant-numeric:tabular-nums; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-work-main { display:flex; flex-direction:column; gap:2px; min-width:0; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-work-name { color:var(--u-ink); font-weight:600; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-work-topic { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; color:var(--u-muted); font-size:13px; overflow-wrap:anywhere; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-work-topic[data-missing] { font-style:italic; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-work-score { white-space:nowrap; text-align:end; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-work-score>b { color:var(--u-ink); font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-work-score>small { margin-left:4px; color:var(--u-muted); font-size:12.5px; }
+html:root:root:root:root.univer-mobile #l4 p.univer-app-work-note { margin:0!important; padding:8px 0 4px!important; border:0!important; color:var(--u-muted); font-size:12.5px!important; line-height:1.4!important; text-align:start; }
+@media (max-width:420px) { html:root:root:root:root.univer-mobile #l4 li.univer-app-work { grid-template-columns:44px minmax(0,1fr) auto; gap:2px 8px; } }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-rows { width:100%!important; table-layout:fixed!important; border:0!important; border-spacing:0!important; background:none!important; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-rows>tbody>tr>td { height:auto!important; padding:0!important; border:0!important; background:none!important; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-type .univer-app-lesson-label>strong { display:none; }

@@ -35,10 +35,12 @@
         weekStore: 350000,
         ownStore: 250000,
         ownRecords: 120,
+        planStore: 240000,       // characters of the kept rows of printed syllabi (journal grades)
+        planRecords: 24,
         store: 1500000           // characters of the stored cache
     };
     var STORE = 'univer.mobile.syllabus.v1', PREFS = 'univer.mobile.syllabus-ui.v1';
-    var OWN = 'univer.app.syllabus-own.v1', WEEKS = 'univer.app.syllabus-weeks.v1';
+    var OWN = 'univer.app.syllabus-own.v1', WEEKS = 'univer.app.syllabus-weeks.v1', PLANS = 'univer.app.syllabus-plans.v1';
     var COURSE = /^\/student\/umkd\/\d+\/\d{4}\/[12]\/?$/;
     var PRINT = /^\/student\/interactive\/syllabus\/print\/\d+\/\d+\/?$/, CODE = /\d[A-ZА-ЯЁ]\d{5}/;
     var WEEK = /^\/student\/myschedule\/(\d{4})\/([12])\/\d{1,2}\.\d{1,2}\.\d{4}\/\d{1,2}\.\d{1,2}\.\d{4}\/?$/;
@@ -659,6 +661,81 @@
             if (ownLookups.get(key) === request) ownLookups.delete(key);
         }
     }
+    /* What a journal grade was given for. The journal labels each graded cell only with the teacher's words, "семинар 2" or
+       "СРО1." (no topic); the same words name that class in the student's printed syllabus, and "СРО/СРОП 8" is the
+       independent work of week 8 (seen live 10 Dec 2026). Only the exact name, spaces and dots aside, or that week counts. */
+    function workKey(value) { return cyrillic(fold(value || '')).replace(/[\s.:№#]+/g, ''); }
+    function matchWork(entries, label) {
+        if (!Array.isArray(entries) || !label) return null;
+        var key = workKey(label), combined = key.match(/^(?:сро|срс|бөж|сөж|iws)\/(?:сроп|срсп|обөж|оөж|iwst)(\d{1,2})$/);
+        if (combined) return entries.find(function (entry) { return entry.kind === 'sro' && entry.week === +combined[1]; }) || null;
+        return entries.find(function (entry) { return entry.name && entry.kind !== 'srop' && workKey(entry.name) === key; }) || null;
+    }
+    // The rows of printed syllabi and which one is the student's for a UMKD course, kept per account so that the home page
+    // can name a grade's topic without a request. Course content only; erased with the other records on logout.
+    function validRows(list) {
+        return Array.isArray(list) && list.length <= LIMITS.entries && list.every(function (entry) {
+            return entry && Number.isInteger(entry.week) && entry.week >= 1 && entry.week <= LIMITS.weeks && typeof entry.kind === 'string' && entry.kind.length <= 12 &&
+                typeof entry.name === 'string' && entry.name.length <= 60 && typeof entry.topic === 'string' && entry.topic.length <= LIMITS.topic &&
+                Number.isFinite(entry.score) && entry.score >= 0 && entry.score <= 1000;
+        });
+    }
+    function planRecord(key, who, value) {
+        var saved = scopedStore(PLANS, who, 'records', LIMITS.planStore);
+        if (value === undefined) return saved.records[key];
+        saved.records[key] = value;
+        keepScoped(PLANS, saved, 'records', LIMITS.planRecords, LIMITS.planStore);
+    }
+    // The rows of one printed syllabus, read once and then kept. null when it cannot be read.
+    async function readPlan(href) {
+        var who = account(), path = printPath(href), route = printRoute(href);
+        if (!who || !path) return null;
+        var known = planRecord('print|' + path, who);
+        if (known && fresh(known.at, LIMITS.fresh) && validRows(known.rows)) return known.rows;
+        var doc = await read(route);
+        if (!doc.querySelector('table.students') || account() !== who) return null;
+        var rows = parseSyllabus(doc).entries.map(function (entry) { return {week:entry.week, kind:entry.kind, name:entry.name, topic:cut(entry.topic, LIMITS.topic), score:entry.score}; });
+        planRecord('print|' + path, who, {at:Date.now(), rows:rows});
+        return rows;
+    }
+    // The student's own syllabus among a course's printed ones and its rows; the choice is kept for workPlan.
+    async function ownPlan(hrefs, course) {
+        var who = account(), path = peekOwn(hrefs, course);
+        if (path === undefined) path = await ownSyllabus(hrefs, course);
+        if (!path || account() !== who) return null;
+        var rows = await readPlan(path);
+        if (!rows || account() !== who) return null;
+        var program = stored(STORE).program;
+        planRecord('course|' + String(course).replace(/\/$/, ''), who, {at:Date.now(), path:path, program:program ? programmeKey(program) : ''});
+        return rows;
+    }
+    // The rows already found to be the student's own for a UMKD course, without a request: null when none is kept, the
+    // programme has changed since, or they are too old.
+    function workPlan(course) {
+        course = String(course || '').replace(/\/$/, '');
+        var who = account();
+        if (!who || !COURSE.test(course)) return null;
+        var link = planRecord('course|' + course, who), program = stored(STORE).program;
+        if (!link || typeof link.path !== 'string' || !fresh(link.at, LIMITS.fresh) || (program?.code && link.program !== programmeKey(program))) return null;
+        var print = planRecord('print|' + link.path, who);
+        return print && fresh(print.at, LIMITS.fresh) && validRows(print.rows) ? print.rows : null;
+    }
+    // A UMKD course address by its name, from the course list the journal last read in this language (the home page has
+    // no course list of its own). The newest list wins: a name can come back in another semester.
+    function courseByName(name, lang) {
+        var who = account(), want = fold(String(name || '').replace(/\s+/g, ' ').trim());
+        if (!who || !want) return '';
+        var lists = scopedStore(OWN, who, 'records', LIMITS.ownStore).records, prefix = 'journal|' + lang + '|/student/umkd/0/';
+        var keys = Object.keys(lists).filter(function (key) { return key.indexOf(prefix) === 0 && fresh(lists[key]?.at, LIMITS.list) && Array.isArray(lists[key].items); })
+            .sort(function (a, b) { return lists[b].at - lists[a].at; });
+        for (var i = 0; i < keys.length; i++) {
+            var found = lists[keys[i]].items.find(function (course) {
+                return course && typeof course.name === 'string' && typeof course.href === 'string' && (want === fold(course.name) || want.indexOf(fold(course.name) + ' (') === 0);
+            });
+            if (found && /^\/student\/umkd\/\d+\/\d{4}\/[12]$/.test(found.href)) return found.href;
+        }
+        return '';
+    }
     function wanted(job) {
         var found = false;
         views.forEach(function (state) { if (state.subjects.some(function (subject) { return match(subject.key) === job; })) found = true; });
@@ -1155,5 +1232,6 @@
     // state: what QA reads to tell a finished page from a waiting one; course names and statuses only.
     function summary() { return {model:model ? model.state : 'off', reason:model?.reason || '', weeks:model ? model.pattern.state : 'off', jobs:(model?.jobs || []).map(function (job) { return {name:job.name, status:job.status, reason:job.reason || ''}; })}; }
     window.__univerSyllabusV1 = {apply:apply, release:release, state:summary, limits:LIMITS, parseSyllabus:parseSyllabus, parseProgram:parseProgram, sroKind:sroKind, kindOf:kindOf, rate:rate, leadOf:leadOf, tasksFor:tasksFor, parseWeek:parseWeek, align:align, cut:cut,
-        own:ownSyllabus, peekOwn:peekOwn, ownText:ownText, printPath:printPath, stableOrder:stableOrder, account:account, journal:journal};
+        own:ownSyllabus, peekOwn:peekOwn, ownText:ownText, printPath:printPath, stableOrder:stableOrder, account:account, journal:journal,
+        matchWork:matchWork, workPlan:workPlan, readPlan:readPlan, ownPlan:ownPlan, courseByName:courseByName};
 })();
