@@ -271,7 +271,7 @@ class MobilePageAdapter(
          */
         val SCRIPTS = listOf("univer-palette.js", "univer-dom.js", "univer-lesson.js", "univer-news.js", "univer-attendance.js", "univer-study-links.js", "univer-materials.js", "univer-folds.js",
             "univer-overview.js", "univer-shortcuts-css.js", "univer-shortcuts.js", "univer-terms.js", "univer-attestation.js", "univer-discussion.js",
-            "univer-tables.js", "univer-syllabus.js", "univer-top.js", "univer-mobile-css.js", "univer-polish.js", "univer-screens.js", "univer-mobile.js", "univer-motion.js", "univer-kit.js", "univer-style.js")
+            "univer-tables.js", "univer-syllabus.js", "univer-top.js", "univer-mobile-css.js", "univer-polish.js", "univer-screens.js", "univer-gpa.js", "univer-mobile.js", "univer-motion.js", "univer-kit.js", "univer-style.js")
 
         /** [SCRIPTS] concatenated (about 940 KB), kept for the process: activity recreations and document windows reuse it. */
         @Volatile private var joined: String? = null

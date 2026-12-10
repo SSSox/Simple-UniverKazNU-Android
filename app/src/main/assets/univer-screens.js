@@ -977,7 +977,9 @@
         var courses = 0, credits = 0;
         Array.from(table.rows).forEach(function (row) {
             var select = row.querySelector('select.mark-select'), input = row.querySelector('input.credit-input');
-            if (!select || !input || select.selectedIndex <= 0) return;
+            var option = select && select.options[select.selectedIndex];
+            // The site's own rule: a row counts with credits and a weight above 0, so an F is left out here as well.
+            if (!option || !input || !(number(option.getAttribute('data-gpa') ?? option.value) > 0)) return;
             var value = number(input.value); if (!(value > 0)) return;
             courses++; credits += value;
         });
@@ -1281,6 +1283,8 @@ ${P} #l4 #gpa-table tr.univer-app-card-row { grid-template-columns:minmax(0,1fr)
 ${P} #l4 #gpa-table tr.univer-app-card-row>td:not(:first-child) { grid-column:auto; }
 }
 ${P} #l4 .univer-scr-gpa-bar { position:sticky; bottom:12px; z-index:3; display:flex; flex-wrap:wrap; align-items:baseline; column-gap:8px; row-gap:2px; width:100%; box-shadow:var(--u-shadow-pop); }
+/* The site's assistant button (#kc-launch, fixed at the bottom right) keeps its corner: the total ends before it. */
+${P}:has(#kc-launch) #l4 .univer-scr-gpa-bar { width:calc(100% - 70px); }
 ${P} #l4 .univer-scr-gpa-meta { flex-basis:100%; color:var(--u-muted); font-size:var(--u-fs-meta); font-weight:400; line-height:1.3; font-variant-numeric:tabular-nums; }
 ${P} #l4 .univer-scr-gpa-meta:empty { display:none; }
 ${P} #l4 .univer-scr-grades { margin:16px 0 0; border:1px solid var(--u-line); border-radius:14px; background:var(--u-surface); overflow:hidden; }

@@ -1730,6 +1730,7 @@
             // Finish for the plain pages (notes, warnings, label and value lists, pagers), shared with Windows.
             guarded(function () { window.__univerPolishV1?.apply(selectedLanguage); });
             guarded(function () { window.__univerScreensV1?.apply(selectedLanguage); });
+            guarded(function () { window.__univerGpaV1?.apply(selectedLanguage); });
             adaptFrames();
             guarded(function () { adaptSurveyBadges(true); });
             guarded(function () { window.__univerTablesV1?.fit(afterLayout); });
@@ -1938,7 +1939,7 @@
         pageMarkers.forEach(function (value, node) { if (value === null) node.removeAttribute('aria-current'); else node.setAttribute('aria-current', value); }); pageMarkers.clear();
         adaptSurveyBadges(false);
         [window.__univerNewsV1, window.__univerShortcutsV1, window.__univerStudyV1, window.__univerAttendanceV1,
-            window.__univerTermsV1, window.__univerAttestationV1, window.__univerDiscussionV1, window.__univerFoldsV1, window.__univerPolishV1, window.__univerScreensV1].forEach(releaseSafely);
+            window.__univerTermsV1, window.__univerAttestationV1, window.__univerDiscussionV1, window.__univerFoldsV1, window.__univerPolishV1, window.__univerScreensV1, window.__univerGpaV1].forEach(releaseSafely);
         document.querySelectorAll('.univer-app-menu-close,.univer-app-menu-collapse,.univer-app-quick,.univer-app-menu-return,.univer-app-catalog,.univer-app-catalog-search,.univer-app-catalog-empty,.univer-app-catalog-download,.univer-app-faq,.univer-app-sort-toggle,.univer-app-semester-nav,.univer-app-academic-meta,.univer-app-video-link').forEach(function (node) { node.remove(); });
         restoreMenu();
         restoreDialogs();

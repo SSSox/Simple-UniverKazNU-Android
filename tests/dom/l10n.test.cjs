@@ -9,7 +9,7 @@ const path = require('node:path');
 //   if (lang === 'en') return {...}; if (lang === 'kz') return {...}; return {...};
 const root = path.join(__dirname, '..', '..', 'app', 'src', 'main');
 const assets = path.join(root, 'assets');
-const FILES = ['univer-syllabus.js', 'univer-mobile.js', 'univer-overview.js', 'univer-shortcuts.js', 'univer-attendance.js', 'univer-lesson.js', 'univer-screens.js'];
+const FILES = ['univer-syllabus.js', 'univer-mobile.js', 'univer-overview.js', 'univer-shortcuts.js', 'univer-attendance.js', 'univer-lesson.js', 'univer-screens.js', 'univer-gpa.js'];
 const CYRILLIC = /[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/;
 // Russian words a Kazakh line must not borrow: the site's Kazakh names are ОӘК, Moodle ҚОЖ, құпиясөз and Дәрісхана.
 const RUSSIAN_IN_KAZAKH = /УМКД|СДО|[Пп]арол|Ауд\.|[Чч]ерез |[Сс]егодня|құпия сөз/;
