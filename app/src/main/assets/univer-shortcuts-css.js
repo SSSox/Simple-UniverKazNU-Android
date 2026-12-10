@@ -124,6 +124,15 @@
 :root.univer-mobile .univer-app-overview-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; margin:0 0 16px; align-items:start; }
 :root.univer-mobile .univer-app-overview { margin:0 0 16px; border:1px solid var(--u-line,#dfe5ec); border-radius:14px; background:#fff; box-shadow:var(--u-shadow); overflow:hidden; }
 :root.univer-mobile .univer-app-overview-grid>.univer-app-overview { margin:0; }
+/* The student's card above everything on Бакалавр: name, programme, then the day's count and the study week. */
+:root.univer-mobile .univer-app-overview-card { display:flex; flex-direction:column; gap:2px; margin:0 0 12px; padding:12px 14px; border:1px solid var(--u-line,#dfe5ec); border-radius:14px; background:var(--u-surface,#fff); box-shadow:var(--u-shadow); }
+:root.univer-mobile .univer-app-overview-card-name { color:var(--u-ink,#16283b); font-size:18px; line-height:1.3; font-weight:650; overflow-wrap:anywhere; }
+:root.univer-mobile .univer-app-overview-card-programme { color:var(--u-muted,#5b6b7c); font-size:14px; line-height:1.4; overflow-wrap:anywhere; }
+:root.univer-mobile .univer-app-overview-card-facts { display:flex; flex-wrap:wrap; gap:4px 16px; margin:6px 0 0!important; padding:0!important; color:var(--u-ink,#16283b); font-size:14px; line-height:1.4; font-variant-numeric:tabular-nums; }
+:root.univer-mobile .univer-app-overview-card-facts>span:empty { display:none; }
+:root.univer-mobile .univer-app-overview-card-facts:not(:has(>span:not(:empty))) { display:none; }
+/* On Бакалавр the sections sit between the summaries and the site's own panels. */
+:root.univer-mobile.univer-app-home .univer-app-overview+.univer-app-quick { margin-bottom:16px!important; }
 :root.univer-mobile .univer-app-overview-head { display:flex; align-items:center; gap:12px; padding:14px 20px; border-bottom:1px solid var(--u-line,#dfe5ec); background:var(--u-surface-2,#f7f9fb); }
 :root.univer-mobile .univer-app-overview-head>h2 { flex:1 1 auto; margin:0!important; color:var(--u-ink,#16283b)!important; font-size:17px!important; font-weight:650; }
 :root.univer-mobile .univer-app-overview-link { color:var(--u-brand,#1b5fa6)!important; font-size:14px!important; font-weight:600; text-decoration:none!important; white-space:nowrap; }

@@ -725,18 +725,26 @@
         });
         added.forEach(function (node) { window.__univerMotionUI?.reveal(node, 'tile'); });
     }
+    // On Бакалавр the sections follow the day, the grades and this week's work (univer-overview.js draws those before this
+    // runs); on the news page they stay first.
+    function quickAfter() {
+        if (!/^\/student\/bachelor\/?$/i.test(location.pathname)) return null;
+        return document.querySelector('.univer-app-overview-work') || document.querySelector('.univer-app-overview-recent');
+    }
+    function quickPlaced(quick, after, body) { return after ? quick.previousElementSibling === after : body.firstElementChild === quick; }
     function quickBar(menu) {
         var quick = document.querySelector('.univer-app-quick');
         if (!homePages.test(location.pathname)) { quick?.remove(); return; }
         var home = homeTiles(menu), tiles = home.tiles, extra = home.extra;
         var key = language + '|' + JSON.stringify(tiles.map(function (t) { return [t.title, t.href]; })) + JSON.stringify(extra) + orderKey + hiddenKey;
-        if (quick && quick.__univerKey === key && quick.isConnected) return;
         var frame = document.querySelector('#l4>td.center') || document.querySelector('#l4>td');
         var body = frame?.querySelector(':scope>table.inner>tbody>tr>td.center') || frame;
         if (!body) return;
+        var after = quickAfter();
+        if (quick && quick.__univerKey === key && quick.isConnected && quickPlaced(quick, after, body)) return;
         if (body !== frame) mark(body, 'univer-app-home-body');
         if (!quick) { quick = document.createElement('nav'); quick.className = 'univer-app-quick'; owned.push(quick); }
-        if (body.firstElementChild !== quick) body.prepend(quick);
+        if (!quickPlaced(quick, after, body)) { if (after) after.after(quick); else body.prepend(quick); }
         var first = !quick.__univerKey;
         quick.__univerKey = key; quick.setAttribute('aria-label', cleanText(menu.querySelector('summary')) || 'Univer');
         // The bin waits, hidden, next to the tiles; it only shows while one is dragged.
@@ -938,7 +946,7 @@
         var box = document.querySelector('.univer-app-gpa');
         if (!/^\/student\/bachelor\/?$/i.test(location.pathname)) { box?.remove(); return; }
         var cell = Array.from(document.querySelectorAll('#l4 .ct.message')).find(function (c) {
-            var items = Array.from(c.querySelectorAll('li')); return content(c) && items.length === 2 && items.every(function (li) { return /G[PР][AА]\s*[=:]/i.test(cleanText(li)); });
+            var items = Array.from(c.querySelectorAll('li')); return content(c) && items.length === 2 && items.every(function (li) { var line = cleanText(li); return /G[PР][AА]\s*[=:]/i.test(line) || /G[PР][AА][^=:]{0,40}=\s*\S+$/i.test(line); });
         });
         if (!cell) { box?.remove(); return; }
         var values = Array.from(cell.querySelectorAll('li')).map(function (li) { var m = cleanText(li).match(/^(.*?)\s*[=:]\s*(\S+)$/); return m ? [m[1], m[2]] : null; });

@@ -37,6 +37,10 @@ var __univerWeekPair = null;
         exportIcsTitle:'Екі аптаны да күнтізбеге (.ics файлы)', exportPngTitle:'Екі аптаны да сурет ретінде (PNG)'});
     Object.assign(WORDS.ru, {exportLabel:'Экспорт расписания', exportIcs:'В календарь', exportPng:'Картинкой',
         exportIcsTitle:'Обе недели в календарь (файл .ics)', exportPngTitle:'Обе недели картинкой (PNG)'});
+    // The student's card on Бакалавр.
+    Object.assign(WORDS.en, {classesToday:'Classes today', studyWeek:'Study week'});
+    Object.assign(WORDS.kz, {classesToday:'Бүгінгі сабақтар', studyWeek:'Оқу аптасы'});
+    Object.assign(WORDS.ru, {classesToday:'Пар сегодня', studyWeek:'Учебная неделя'});
     function text() { return language === 'en' ? WORDS.en : language === 'kz' ? WORDS.kz : WORDS.ru; }
     // The schedule page's countdown words: "через 2 ч 15 мин", "ещё 25 мин".
     function duration(m) {
@@ -720,10 +724,12 @@ var __univerWeekPair = null;
     }
     // The panel's clock: [drawKept] shows this week from the last visit until the site's page arrives; [update] is the
     // clock tick, where a new day reads the schedule again and the panel is drawn only when what it shows changes.
-    function todayPanel(body, epoch, tick) {
+    // [seen] hears every reading: the day's classes and, once the site's page is read, that page.
+    function todayPanel(body, epoch, tick, seen) {
         var signature = '', updating = false, loadedDay = new Date().toDateString(), scheduleDoc = null, keptDoc = null, keptMark = '', live = false;
-        function show(lessons, upcoming, now, instant) {
+        function show(lessons, upcoming, now, instant, doc) {
             var at = minuteOf(now);
+            if (seen) seen(lessons, doc || null, now);
             var key = now.toDateString() + JSON.stringify([lessons, upcoming, (lessons || []).map(function (l) { return at < l.start ? 'next' : at < l.end ? 'now' : 'done'; })]);
             if (key === signature) { tickCounts(body); return; }
             signature = key; repaintToday(body, lessons, upcoming, instant);
@@ -764,7 +770,7 @@ var __univerWeekPair = null;
                     var lessons = lessonsToday(scheduleDoc, now), upcoming = null;
                     if (noneLeft(lessons, minuteOf(now))) { try { upcoming = await nextClasses(scheduleDoc, now); } catch (_) { upcoming = null; } }
                     keepWeek(scheduleDoc, now, upcoming);
-                    if (epoch === generation) { show(lessons, upcoming, now, false); live = true; }
+                    if (epoch === generation) { show(lessons, upcoming, now, false, scheduleDoc); live = true; }
                 } finally { updating = false; }
             }
         };
@@ -869,6 +875,59 @@ var __univerWeekPair = null;
         appendList(body, list, 4);
     }
 
+    /* The student's card on Бакалавр: the name and the programme are the page's own lines, read in this document (no
+       request) and kept nowhere. The name is the bold line beside the photo in the personal panel; the programme is the
+       value after the site's «Специальность» label (its code and name). Without either the card is not drawn. */
+    var PROGRAMME = /^(?:специальность|образовательная программа|мамандық|мамандығы|білім беру бағдарламасы|specialty|speciality|educational program(?:me)?)\s*:?$/i;
+    function pageBody() {
+        var frame = document.querySelector('#l4>td.center') || document.querySelector('#l4>td'), inner = frame && frame.querySelector(':scope>table.inner>tbody>tr>td.center');
+        return inner || frame;
+    }
+    function ownLine(node) { return !node.closest('.univer-app-overview,.univer-app-overview-card,.univer-app-quick,.univer-app-credentials,.univer-app-credential-original,#tools'); }
+    function studentFacts() {
+        var name = '', programme = '';
+        Array.from(document.querySelectorAll('#l4 table.mt td.ct')).some(function (cell) {
+            var kids = Array.from(cell.children), bold = kids.filter(function (k) { return k.tagName === 'B'; })[0];
+            if (!bold || !ownLine(cell) || !kids.some(function (k) { return k.tagName === 'IMG'; })) return false;
+            var value = clean(bold);
+            if (value.length >= 3 && value.length <= 120 && /^[\p{L}\s.'’-]+$/u.test(value)) name = value;
+            return !!name;
+        });
+        Array.from(document.querySelectorAll('#l4 table.mt td')).some(function (cell) {
+            var next = cell.nextElementSibling;
+            if (!next || next.tagName !== 'TD' || cell.querySelector('table') || !ownLine(cell) || !PROGRAMME.test(clean(cell))) return false;
+            var value = next.children.length ? '' : clean(next);
+            if (value && value.length <= 160) programme = value;
+            return !!programme;
+        });
+        return name || programme ? {name:name, programme:programme} : null;
+    }
+    function studentCard() {
+        var facts = studentFacts(), host = facts && pageBody(); if (!host) return null;
+        // The site replaced the summaries and they are built again: the card of the first build goes.
+        Array.from(document.querySelectorAll('.univer-app-overview-card')).forEach(function (old) { old.remove(); });
+        var box = el('section', 'univer-app-overview-card'), line = el('p', 'univer-app-overview-card-facts');
+        var count = el('span', 'univer-app-overview-card-count'), week = el('span', 'univer-app-overview-card-week');
+        if (facts.name) box.appendChild(el('b', 'univer-app-overview-card-name', facts.name));
+        if (facts.programme) box.appendChild(el('span', 'univer-app-overview-card-programme', facts.programme));
+        line.append(count, week); box.appendChild(line);
+        host.insertBefore(box, host.firstChild); owned.push(box);
+        return {count:count, week:week};
+    }
+    // The site's own number of the week that holds [now], from the schedule page's week list ("Неделя 15. 07.12.2026 -
+    // 13.12.2026"); 0 when the list does not number that week or names another one (holidays, the exam session).
+    function studyWeek(doc, now) {
+        var select = doc.getElementById('weekSelect'); if (!select) return 0;
+        var options = Array.from(select.options), current = options.find(function (o) { return o.selected || o.hasAttribute('selected'); }) || options[0];
+        var range = current && weekRange(current.value + ' ' + current.textContent); if (!range) return 0;
+        var end = new Date(range[range.length - 1].getFullYear(), range[range.length - 1].getMonth(), range[range.length - 1].getDate() + 1);
+        if (now < range[0] || now >= end) return 0;
+        // A number of its own in the label, dates aside: the digits of a year ("2026-2027") are not a week.
+        var found = /(?:^|\D)(\d{1,2})(?!\d)/.exec(clean(current).replace(/\d{1,2}\.\d{1,2}\.\d{4}/g, ' ')), number = found ? +found[1] : 0;
+        return number >= 1 && number <= 40 ? number : 0;
+    }
+    function write(node, value) { if (node.textContent !== value) node.textContent = value; }
+
     /* The tab pages. */
     function bachelor() {
         if (document.querySelector('.univer-app-overview-grid')) return;
@@ -880,8 +939,14 @@ var __univerWeekPair = null;
         var anchor = document.querySelector('.univer-app-gpa') || document.querySelector('#l4 table.mt');
         if (!anchor) return; if (anchor.classList.contains('univer-app-gpa')) anchor.after(grid); else anchor.before(grid);
         grid.after(recent.box);
+        var card = studentCard();
         var weekWork = work(recent.box), epoch = generation, ticker = todayPanel(today.body, epoch, function (now) {
             if (weekWork && now.getTime() >= weekWork.end) { weekWork.box.remove(); weekWork = null; }
+        }, function (lessons, doc, now) {
+            if (!card) return;
+            write(card.count, text().classesToday + ': ' + (lessons || []).length);
+            // The week is said only by the site's page read in this visit; a panel drawn from the last visit leaves it out.
+            if (doc) { var week = studyWeek(doc, now); write(card.week, week ? text().studyWeek + ': ' + week : ''); }
         });
         ticker.drawKept();
         once('schedule', '/student/myschedule/').then(async function (doc) {

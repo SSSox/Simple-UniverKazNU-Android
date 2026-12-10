@@ -170,9 +170,14 @@ class PageSkeleton @JvmOverloads constructor(context: Context, attrs: AttributeS
         }
     }
 
-    /** Бакалавр: the tiles, the two GPA figures and the day's overview. */
+    /** Бакалавр: the student's card (name, programme, the day's count), the two GPA figures and the day's overview. */
     private fun Canvas.bachelor() {
-        val top = tiles() + 12f
+        card(EDGE, 134f, full, 104f, 14f)
+        block(EDGE + 15f, 151f, full * .62f, 16f, 8f, bar)
+        block(EDGE + 15f, 177f, full * .8f, 11f, 5.5f, bar)
+        block(EDGE + 15f, 206f, 104f, 12f, 6f, bar)
+        block(EDGE + 135f, 206f, 124f, 12f, 6f, bar)
+        val top = 250f
         val half = (full - 10f) / 2
         repeat(2) { index ->
             val x = EDGE + index * (half + 10f)
@@ -181,7 +186,7 @@ class PageSkeleton @JvmOverloads constructor(context: Context, attrs: AttributeS
             block(x + 15f, top + 52f, half * .5f, 11f, 5.5f, bar)
         }
         overview(top + 90f, 455f)
-        overview(top + 557f, 382f)
+        overview(top + 557f, 453f)
     }
 
     /** Е-услуги: its two desks, the requests and the services list. */
