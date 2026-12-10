@@ -285,4 +285,9 @@ test('«новое» marks the totals that changed since the previous visit, and
   // Another account starts over.
   const other = await visit(later, {'univer.app.account.v1': 'b2', [SEEN]: first.kept});
   assert.deepEqual([other.tiles, other.chips], [0, 0]);
+  // Without the account mark nothing is kept or compared: two unmarked accounts would share one base.
+  const unmarked = await visit(JOURNAL, {});
+  assert.equal(unmarked.kept, null);
+  const stillUnmarked = await visit(later, {});
+  assert.deepEqual([stillUnmarked.tiles, stillUnmarked.chips, stillUnmarked.kept], [0, 0, null]);
 });

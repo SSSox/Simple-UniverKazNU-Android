@@ -64,7 +64,7 @@ class DownloadLauncher(private val activity: AppCompatActivity, private val mode
         val actionChannel: Boolean get() = false
         /** «Скачать все» handed [started] files of [section] to the service; [present] were already saved and in place. */
         fun sectionQueued(section: String, started: Int, present: Int) {}
-        fun openExternal(url: String)
+        fun offerExternalDownload(url: String, disposition: String?, mime: String?)
         fun openDownloads()
         fun downloadStarted()
         fun unsupported()
@@ -113,11 +113,12 @@ class DownloadLauncher(private val activity: AppCompatActivity, private val mode
     fun reset() { waiting.clear(); loginRequests.clear(); sections.clear(); sent.clear() }
 
     fun download(url: String, userAgent: String, disposition: String?, mime: String?) {
+        if (activity.isFinishing || activity.isDestroyed || host.sessionChanging || model.sessionClearPending ||
+            model.state.value.paused || model.state.value.locked || AppLockSession.locked) return
         if (!SingleSignOnPolicy.downloadAllowed(url)) {
-            if (url.startsWith("https://") || url.startsWith("http://")) host.openExternal(url) else host.unsupported()
+            host.offerExternalDownload(url, disposition, mime)
             return
         }
-        if (host.sessionChanging || model.state.value.paused) return
         val request = request(url, userAgent, disposition, mime)
         if (Build.VERSION.SDK_INT <= 28 && ContextCompat.checkSelfPermission(activity,
                 Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
@@ -320,6 +321,9 @@ class DownloadLauncher(private val activity: AppCompatActivity, private val mode
 interface ScreenFeedback {
     fun text(id: Int): String
     fun message(id: Int)
-    /** Registers a dialog that the lock screen closes. */
-    fun track(dialog: android.app.Dialog)
+    /**
+     * Registers a dialog that the lock screen closes. It owns the dialog's dismiss listener (a dialog has one): pass
+     * what else must run on dismissal as [dismissed] rather than setting another listener, which would be replaced.
+     */
+    fun track(dialog: android.app.Dialog, dismissed: () -> Unit = {})
 }

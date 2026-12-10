@@ -1,6 +1,5 @@
 package com.univerflow.kaznu.grades
 
-import android.webkit.CookieManager
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -9,28 +8,26 @@ import java.nio.charset.Charset
 
 /** What one background request found: the journal's HTML, a session that is over, or nothing to go on. */
 sealed interface JournalPage {
-    class Found(val html: String) : JournalPage
+    class Found(
+        val html: String,
+        val requestCookie: String? = null,
+        val renewedCookies: List<String> = emptyList(),
+    ) : JournalPage
     data object SignedOut : JournalPage
     data object Failed : JournalPage
 }
 
 /**
  * The background check's only request: a GET of the current journal with the main WebView's cookies, as opening the
- * page would send. No redirect is followed (one means the session is over) and the response is read up to [MAX_BYTES];
- * a renewed session cookie on a 200 is kept, as a browser would. Never on the main thread.
+ * page would send. No redirect is followed and the response is bounded. The caller decides whether to keep renewed
+ * cookies, together with the session generation check. The network read runs off the main thread.
  */
 object JournalFetch {
     const val ADDRESS = "https://univer.kaznu.kz/student/attendance/full/"
     private const val MAX_BYTES = 4 * 1024 * 1024
     private const val READ_NANOS = 60_000_000_000L
 
-    /**
-     * [header]: the Cookie header to send, read from [cookies] by default; a caller that names the session it asks
-     * about passes its own snapshot. [current]: false once a sign-out came after the request began, so its renewed
-     * cookie must not revive the session.
-     */
-    fun get(userAgent: String, cookies: CookieManager = CookieManager.getInstance(), current: () -> Boolean = { true },
-            header: String? = cookies.getCookie(ADDRESS)): JournalPage {
+    fun get(userAgent: String, header: String?): JournalPage {
         val cookie = header?.takeIf { it.isNotBlank() } ?: return JournalPage.SignedOut
         val connection = URL(ADDRESS).openConnection() as HttpURLConnection
         return try {
@@ -49,11 +46,12 @@ object JournalFetch {
                 status != 200 || connection.contentType?.startsWith("text/html", ignoreCase = true) != true -> JournalPage.Failed
                 else -> {
                     val html = read(connection, encoding(connection.contentType))
-                    val renewed = connection.headerFields.filterKeys { it?.equals("Set-Cookie", ignoreCase = true) == true }.values.flatten()
-                    if (renewed.isNotEmpty() && current()) { renewed.forEach { cookies.setCookie(ADDRESS, it) }; cookies.flush() }
                     if (html == null) JournalPage.Failed
                     else if (html.contains("id=\"login_frm\"") || html.contains("id='login_frm'")) JournalPage.SignedOut
-                    else JournalPage.Found(html)
+                    else {
+                        val renewed = connection.headerFields.filterKeys { it.equals("Set-Cookie", ignoreCase = true) }.values.flatten()
+                        JournalPage.Found(html, requestCookie = cookie, renewedCookies = renewed)
+                    }
                 }
             }
         } catch (_: IOException) {

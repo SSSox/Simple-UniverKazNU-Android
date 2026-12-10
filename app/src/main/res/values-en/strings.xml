@@ -317,6 +317,7 @@
     <string name="link_blocked">This address can\'t be opened in the app.</string>
     <string name="link_file">%1$s: “%2$s”. Opens in another app.</string>
     <string name="link_file_unnamed">%1$s. Opens in another app.</string>
+    <string name="download_material_link">Study material on %1$s</string>
     <!-- Grade report: the journal's «Поделиться успеваемостью», drawn as PDF or PNG. -->
     <string name="report_dialog_title">Share grades</string>
     <string name="report_pdf">PDF file: for printing and email</string>

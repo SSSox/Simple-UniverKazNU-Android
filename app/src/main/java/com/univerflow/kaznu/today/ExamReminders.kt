@@ -18,7 +18,8 @@ import androidx.core.content.edit
 import com.univerflow.kaznu.R
 import com.univerflow.kaznu.data.AppPreferences
 import com.univerflow.kaznu.data.ExamStore
-import com.univerflow.kaznu.data.LockVault
+import com.univerflow.kaznu.ui.StudentNotification
+import com.univerflow.kaznu.domain.ExamItem
 import com.univerflow.kaznu.domain.ExamKind
 import com.univerflow.kaznu.domain.ExamReminder
 import com.univerflow.kaznu.domain.Timetable
@@ -36,7 +37,6 @@ import java.util.TimeZone
  */
 object ExamReminders {
     private const val CHANNEL = "exams"
-    private const val NOTIFICATION = 7302
     private const val EXTRA_AT = "at"
     private const val MINUTE = 60_000L
     private const val WINDOW = 10 * MINUTE
@@ -63,7 +63,7 @@ object ExamReminders {
     fun cancel(context: Context) {
         val app = context.applicationContext
         app.getSystemService(AlarmManager::class.java)?.cancel(alarm(app, 0))
-        NotificationManagerCompat.from(app).cancel(NOTIFICATION)
+        StudentNotification.EXAM.withdraw(app)
         state(app).edit(commit = true) { clear() }
     }
 
@@ -76,12 +76,11 @@ object ExamReminders {
         val now = System.currentTimeMillis()
         val zone = TimeZone.getDefault()
         val shown = state(app).getLong(SHOWN, Long.MIN_VALUE)
-        val due = if (settings.enabled && at > shown)
-            ExamStore.read(app)?.next(at - 1, zone, settings.lead * MINUTE, shown)?.takeIf { it.at == at && it.item.startAt(zone) > now } else null
-        if (due != null) state(app).edit(commit = true) { putLong(SHOWN, at) }
-        if (due != null && allowed(app)) {
+        val due = if (settings.enabled && at > shown) ExamStore.read(app)?.due(at, now, zone, settings.lead * MINUTE).orEmpty() else emptyList()
+        if (due.isNotEmpty()) state(app).edit(commit = true) { putLong(SHOWN, at) }
+        if (due.isNotEmpty() && allowed(app)) {
             // The permission can be taken away between the check and the call.
-            try { NotificationManagerCompat.from(app).notify(NOTIFICATION, notification(app, due, now, runCatching { LockVault(app).exists() }.getOrDefault(true))) } catch (_: SecurityException) {}
+            StudentNotification.EXAM.post(app) { hidden -> notification(app, due, now, hidden) }
         }
         schedule(app)
     }
@@ -90,22 +89,34 @@ object ExamReminders {
         (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
-    /** [hidden]: a PIN is set, so only the kind of event and its time show. */
-    internal fun notification(context: Context, reminder: ExamReminder, now: Long, hidden: Boolean): Notification {
+    /**
+     * [reminders]: all due at one moment, soonest first; the first gives the title, every one gets a line.
+     * [hidden]: a PIN is set, so only the kind of event and the times show.
+     */
+    internal fun notification(context: Context, reminders: List<ExamReminder>, now: Long, hidden: Boolean): Notification {
+        val reminder = reminders.first()
         val words = AppPreferences(context).language.context(context)
         NotificationManagerCompat.from(context).createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
                 .setName(words.getString(R.string.channel_exams)).setDescription(words.getString(R.string.channel_exams_description)).build())
         val zone = TimeZone.getDefault()
         val item = reminder.item
-        val start = item.startAt(zone)
-        val kind = words.getString(if (item.kind == ExamKind.EXAM) R.string.exam_kind_exam else R.string.exam_kind_midterm)
-        val starts = words.getString(R.string.reminder_starts, Timetable.clock(item.minute))
-        val minutes = ((start - now + MINUTE - 1) / MINUTE).toInt().coerceAtLeast(1)
-        val soon = if (reminder.evening) words.getString(R.string.exam_tomorrow, kind) else words.getString(R.string.exam_soon, kind)
-        val title = if (reminder.evening) words.getString(R.string.exam_tomorrow_title, kind, item.subject)
-            else words.getString(R.string.exam_title, minutes, kind, item.subject)
-        val details = listOf(item.place.takeIf { it.isNotEmpty() }?.let { words.getString(R.string.widget_room, it) }, starts).filterNotNull().joinToString(" · ")
+        val start = reminders.maxOf { it.item.startAt(zone) }
+        fun kindOf(of: ExamItem) = words.getString(if (of.kind == ExamKind.EXAM) R.string.exam_kind_exam else R.string.exam_kind_midterm)
+        fun startsOf(of: ExamItem) = words.getString(R.string.reminder_starts, Timetable.clock(of.minute))
+        fun details(of: ExamItem) = listOfNotNull(of.place.takeIf { it.isNotEmpty() }?.let { words.getString(R.string.widget_room, it) }, startsOf(of)).joinToString(" · ")
+        // Each reminder speaks for itself: an evening-before one and a lead one can fall on the same moment.
+        fun soonOf(of: ExamReminder) = words.getString(if (of.evening) R.string.exam_tomorrow else R.string.exam_soon, kindOf(of.item))
+        fun titleOf(of: ExamReminder): String {
+            val minutes = ((of.item.startAt(zone) - now + MINUTE - 1) / MINUTE).toInt().coerceAtLeast(1)
+            return if (of.evening) words.getString(R.string.exam_tomorrow_title, kindOf(of.item), of.item.subject)
+                else words.getString(R.string.exam_title, minutes, kindOf(of.item), of.item.subject)
+        }
+        val soon = soonOf(reminder)
+        val starts = startsOf(item)
+        val title = titleOf(reminder)
+        val hiddenLines = reminders.map { "${soonOf(it)} · ${startsOf(it.item)}" }.distinct()
+        val lines = reminders.map { "${titleOf(it)} · ${details(it.item)}" }
         val open = PendingIntent.getActivity(context, 7, LaunchTarget.SCHEDULE.intent(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val base = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_calendar)
@@ -115,9 +126,21 @@ object ExamReminders {
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setTimeoutAfter((start - now + 2 * 60 * MINUTE).coerceAtLeast(MINUTE))
-        val public = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_calendar).setContentTitle(soon).setContentText(starts).build()
-        return if (hidden) base.setContentTitle(soon).setContentText(starts).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).build()
-        else base.setContentTitle(title).setContentText(details).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public).build()
+        // Several at once: every one gets a line (with a PIN only its kind and time), so none of them goes unsaid.
+        val several = reminders.size > 1
+        val publicText = if (several) hiddenLines.drop(1).joinToString(" · ").let { if (it.isEmpty()) starts else "$starts · $it" } else starts
+        val publicStyle = if (several) NotificationCompat.InboxStyle().also { style -> hiddenLines.forEach(style::addLine) } else null
+        val public = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_calendar).setContentTitle(soon)
+            .setContentText(publicText).setStyle(publicStyle).build()
+        if (hidden) return base.setContentTitle(soon).setContentText(publicText).setStyle(publicStyle)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).build()
+        base.setContentTitle(title).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public)
+        if (several) {
+            val inbox = NotificationCompat.InboxStyle()
+            lines.forEach(inbox::addLine)
+            base.setContentText(lines.drop(1).joinToString(" · ")).setStyle(inbox).setNumber(reminders.size)
+        } else base.setContentText(details(item))
+        return base.build()
     }
 
     private fun alarm(context: Context, at: Long) = PendingIntent.getBroadcast(context, 6,

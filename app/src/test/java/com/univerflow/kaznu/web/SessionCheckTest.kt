@@ -78,17 +78,13 @@ class SessionCheckTest {
     }
 
     @Test fun theCheckNeverKeepsACookieFromItsAnswer() = runTest {
-        // However late the answer comes (after a sign-out cleared the cookies, another account signed in, or the check
-        // was dropped), the fetch is told not to keep the renewed cookie.
-        val keeps = mutableListOf<Boolean>()
         val agents = mutableListOf<String>()
-        val ask = SessionCheck.journal({ "agent" }) { agent, _, current ->
-            agents += agent; keeps += current(); JournalPage.Found("<html>journal</html>")
+        val ask = SessionCheck.journal({ "agent" }) { agent, header ->
+            agents += agent
+            JournalPage.Found("<html>journal</html>", header, listOf("fixture=renewed"))
         }
         assertEquals(false, ask("ASP.NET_SessionId=a"))
-        assertEquals(listOf(false), keeps)
         assertEquals(listOf("agent"), agents)
-        assertFalse(SessionCheck.KEEP_NO_COOKIE())
     }
 
     private val key = SessionCheck.Key(1, "ASP.NET_SessionId=a", "doc", "dialog")
@@ -150,7 +146,7 @@ class SessionCheckTest {
         // The fetch JournalFetch.get makes: no header means "signed out".
         fun fetch(cookie: String?) = if (cookie == null) JournalPage.SignedOut else JournalPage.Found("<html>journal</html>")
         // The journal check passes the snapshot it is given to the fetch, never what the jar holds when it runs.
-        val ask = SessionCheck.journal({ "agent" }) { _, cookie, _ -> sent += cookie; fetch(cookie) }
+        val ask = SessionCheck.journal({ "agent" }) { _, cookie -> sent += cookie; fetch(cookie) }
         jar = null
         assertEquals(false, ask("ASP.NET_SessionId=a"))
         assertEquals(listOf<String?>("ASP.NET_SessionId=a"), sent)

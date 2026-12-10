@@ -9,36 +9,56 @@ import org.junit.Test
 
 class DownloadOfferTest {
     private val file = "https://files.example.org/lecture.pdf"
-    private val started = mutableListOf<String>()
-    private val offer = DownloadOffer { started += it }
+    private val offer = DownloadOffer()
 
     @Test fun aDownloadStartsNothingUntilTheUserTapsTheOffer() {
         // The page answered an automatic navigation as an attachment: only the bar is shown.
         val token = offer.offer(file)
         assertNotNull(token)
-        assertTrue(started.isEmpty())
         assertEquals(file, offer.pending)
-        offer.accept(token!!)
-        assertEquals(listOf(file), started)
-        // One tap opens it once.
-        offer.accept(token)
-        assertEquals(listOf(file), started)
+        assertEquals(file, offer.accept(token!!))
+        assertNull(offer.accept(token))
         assertNull(offer.pending)
     }
 
     @Test fun aDismissedOrReplacedOfferNeverOpens() {
         val first = offer.offer(file)!!
         offer.dismiss(first)
-        offer.accept(first)
-        assertTrue(started.isEmpty())
+        assertNull(offer.accept(first))
         // A newer file replaces the bar; the old bar going away leaves the new offer, even for the same address.
         val again = offer.offer(file)!!
         val newer = offer.offer(file)!!
         offer.dismiss(again)
-        offer.accept(again)
-        assertTrue(started.isEmpty())
-        offer.accept(newer)
-        assertEquals(listOf(file), started)
+        assertNull(offer.accept(again))
+        assertEquals(file, offer.accept(newer))
+    }
+
+    @Test fun leavingTheScreenDiscardsTheOfferEvenIfItsActionArrivesLate() {
+        val browser = DownloadOffer(allowHttp = true)
+        val address = "http://files.example.org/lecture.pdf"
+        val oldOffer = browser.offer(address)!!
+        browser.clear()
+        val newOffer = browser.offer(address)!!
+        assertNull(browser.accept(oldOffer))
+        assertEquals(address, browser.accept(newOffer))
+    }
+
+    @Test fun plainHttpIsOfferedOnlyForANamedSiteNeverALocalAddress() {
+        val browser = DownloadOffer(allowHttp = true)
+        assertNotNull(browser.offer("http://files.example.org/lecture.pdf"))
+        listOf("http://192.168.0.1/a.pdf", "http://localhost:8080/a.pdf", "http://printer/a.pdf", "http://[::1]/a.pdf")
+            .forEach { assertNull(it, browser.offer(it)) }
+        // https keeps its own rule: any named or numbered host but Univer and Moodle.
+        assertNotNull(browser.offer("https://files.example.org:8443/a.pdf"))
+    }
+
+    @Test fun aMaterialLinkCanOpenAnOrdinaryMoodlePageOnlyAfterConfirmation() {
+        val course = "https://dl.kaznu.kz/course/view.php?id=7"
+        assertNull(offer.offer(course))
+        val material = offer.offer(course, materialLink = true)!!
+        assertNull(offer.offer("https://dl.kaznu.kz/login/logout.php?sesskey=fixture", materialLink = true))
+        assertEquals(course, offer.accept(material))
+        assertNull(offer.accept(material))
     }
 
     @Test fun onlyHttpsFilesOfOtherSitesMayBeOffered() {
@@ -51,7 +71,6 @@ class DownloadOfferTest {
                 assertFalse(it.toString(), LinkPolicy.download(it))
             }
         assertNull(offer.pending)
-        assertTrue(started.isEmpty())
         assertTrue(LinkPolicy.download("https://drive.google.com/uc?id=1&export=download"))
     }
 
@@ -82,7 +101,6 @@ class DownloadOfferTest {
                 assertFalse(it, LinkPolicy.download(it))
             }
         assertNull(offer.pending)
-        assertTrue(started.isEmpty())
         // Trusted navigation keeps its exact-origin rule: these variants are not the signed-in site.
         assertFalse(SitePolicy.trusted("https://univer.kaznu.kz:8443/student/myschedule/"))
         assertFalse(SitePolicy.trusted("https://univer.kaznu.kz./student/myschedule/"))
@@ -114,7 +132,6 @@ class DownloadOfferTest {
             assertFalse(it, LinkPolicy.download(it))
         }
         assertNull(offer.pending)
-        assertTrue(started.isEmpty())
         // A different site that only looks similar, including one label too many, is still a file of another site.
         listOf("https://notuniver.kaznu.kz.example.org/user/logout", "https://univer.kaznu.kz.evil.test/user/logout",
             "https://www.univer.kaznu.kz.evil.test/a.pdf", "https://notdl.kaznu.edu.kz/login/logout.php",

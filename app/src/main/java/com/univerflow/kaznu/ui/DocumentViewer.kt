@@ -243,7 +243,9 @@ class DocumentViewer(
         if (isService) startServiceTimeout(web)
         web.webViewClient = DocumentClient()
         web.webChromeClient = DocumentChrome()
-        web.setDownloadListener { link, agent, disposition, mime, _ -> download(link, agent, disposition, mime) }
+        web.setDownloadListener { link, agent, disposition, mime, _ ->
+            if (web === webView) download(link, agent, disposition, mime)
+        }
         val fill = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         val stage = FrameLayout(context).apply { addView(web, fill); addView(sheet, FrameLayout.LayoutParams(fill)) }
         frame.addStage(stage)

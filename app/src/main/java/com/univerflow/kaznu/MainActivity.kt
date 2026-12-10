@@ -63,6 +63,7 @@ import com.univerflow.kaznu.domain.DownloadState
 import com.univerflow.kaznu.domain.HomeShortcuts
 import com.univerflow.kaznu.domain.Notices
 import com.univerflow.kaznu.domain.ReminderSettings
+import com.univerflow.kaznu.ui.ExternalDownloadPrompt
 import com.univerflow.kaznu.domain.Shortcuts
 import com.univerflow.kaznu.domain.StudyFolders
 import com.univerflow.kaznu.domain.GradeTotals
@@ -181,7 +182,7 @@ class MainActivity : AppCompatActivity() {
         notificationsAnswer?.invoke(granted)
         notificationsAnswer = null
     }
-    /** The reminder setting and language the widget and the alarm were last brought in step with. */
+    /** The settings that affect what the widget and reminders show. */
     private var todayKey: Pair<ReminderSettings, AppLanguage>? = null
     private var gradesKey: Boolean? = null
     private lateinit var offline: OfflinePanel
@@ -191,6 +192,7 @@ class MainActivity : AppCompatActivity() {
         result.data?.getStringExtra(LinkViewerActivity.RESULT_URL)?.let(::linkReturned)
     }
     private var downloadStartedBar: Snackbar? = null
+    private lateinit var downloadPrompt: ExternalDownloadPrompt
     private lateinit var noticeLoading: NoticeLoadingOverlay
     private lateinit var noticePresentation: NoticePresentation
     private lateinit var lockUi: LockUi
@@ -279,8 +281,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         model = ViewModelProvider(this, viewModelFactory {
             initializer {
-                UniverViewModel(LocalSessionRepository(CredentialVault(application), AppPreferences(application),
-                    LockVault(application), LockPreferences(application)))
+                val app = application
+                UniverViewModel(LocalSessionRepository(CredentialVault(app), AppPreferences(app), LockVault(app), LockPreferences(app)),
+                    onPinProtectionChanged = { enabled -> withContext(Dispatchers.IO) { TodaySync.pinChanged(app, enabled) } })
             }
         })[UniverViewModel::class.java]
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -297,6 +300,9 @@ class MainActivity : AppCompatActivity() {
         lock = LockFlow(this, model, lockUi, hosts)
         forms = SettingsForms(this, model, lock, hosts)
         downloads = DownloadLauncher(this, model, hosts)
+        downloadPrompt = ExternalDownloadPrompt(binding.content, ::labels, allowHttp = true) { url ->
+            if (lock.inForeground && canOfferDownload()) openExternal(url)
+        }
         reports = ReportFlow(this, model, hosts)
         schedule = ScheduleFlow(this, model, hosts)
         updates = UpdateFlow(this, model, hosts)
@@ -525,7 +531,7 @@ class MainActivity : AppCompatActivity() {
         else { binding.errorOverlay.isVisible = false; offline.clear() }
     }
 
-    /** The widget and the class alarm follow the reminder setting and the app's language. */
+    /** The widget and reminders follow the settings and language. */
     private fun syncToday(state: AppState) {
         val key = state.reminders to state.language
         if (key == todayKey) return
@@ -580,9 +586,9 @@ class MainActivity : AppCompatActivity() {
     private fun message(id: Int) { Snackbar.make(binding.content, text(id), Snackbar.LENGTH_LONG).show() }
 
     /** A dialog the lock screen closes. */
-    private fun track(dialog: Dialog) {
+    private fun track(dialog: Dialog, dismissed: () -> Unit = {}) {
         transientDialogs += dialog
-        dialog.setOnDismissListener { transientDialogs -= dialog }
+        dialog.setOnDismissListener { transientDialogs -= dialog; dismissed() }
     }
 
     private fun dismissTransientDialogs() { transientDialogs.toList().forEach { it.dismiss() }; transientDialogs.clear() }
@@ -658,11 +664,12 @@ class MainActivity : AppCompatActivity() {
     private fun downloadEvent(event: DownloadEvent) {
         if (event.id == handledDownloadEvent || sessionChanging) return
         handledDownloadEvent = event.id
-        // A material that is a teacher's link opens like the link it is, once; behind the lock it is dropped, not saved for later.
         if (event.link != null) {
             DownloadService.consume(event.id)
             downloadStartedBar?.dismiss()
-            if (!model.state.value.locked && !AppLockSession.locked) route(event.link)
+            if (canOfferDownload() && !downloadPrompt.show(event.link, null, null, openMaterialLink = { url ->
+                    if (lock.inForeground && canOfferDownload()) route(url)
+                })) message(R.string.link_blocked)
             return
         }
         if (event.present != null && event.recordId != null) {
@@ -1141,6 +1148,7 @@ class MainActivity : AppCompatActivity() {
         noticePresentation.setEnabled(false)
         notices.reset()
         sessionEpoch++
+        downloadPrompt.clear()
         downloads.reset()
         fileChooser.clear()
         reports.cancel()
@@ -1430,6 +1438,10 @@ class MainActivity : AppCompatActivity() {
         catch (_: SecurityException) { message(R.string.open_failed) }
     }
 
+    private fun canOfferDownload(): Boolean =
+        !isFinishing && !isDestroyed && !sessionChanging && !model.sessionClearPending &&
+            !model.state.value.paused && !model.state.value.locked && !AppLockSession.locked
+
     // Lifecycle.
 
     /** A shortcut, the widget or a notification while the screen runs: the same request as at a cold start. */
@@ -1513,6 +1525,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        downloadPrompt.clear()
         GradeAlerts.appVisible = false
         model.state.value.let { if (it.gradeAlerts && it.canBrowse && !it.paused && !sessionChanging && !model.sessionClearPending) GradeAlerts.left(applicationContext) }
         network.unregister()
@@ -1525,7 +1538,7 @@ class MainActivity : AppCompatActivity() {
         lock.applyWindowSecurity()
         lock.autoPromptBiometric()
         if (rendererUnavailable) { recoverRenderer(); return }
-        if (model.state.value.locked) return
+        if (model.state.value.locked || sessionChanging || model.sessionClearPending) return
         if (pageFailed) schedulePageRecovery()
         if (documents.isOpen) documents.resume() else { automation.resume(); notices.scan() }
         notices.startChecks()
@@ -1535,6 +1548,7 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         // With a PIN set the window turns secure before the system takes the recent-apps picture.
         lock.inForeground = false
+        downloadPrompt.clear()
         lock.applyWindowSecurity()
         notices.stopChecks()
         automation.pause(); CookieManager.getInstance().flush()
@@ -1586,7 +1600,7 @@ class MainActivity : AppCompatActivity() {
         override fun text(id: Int) = this@MainActivity.text(id)
         override fun labels() = this@MainActivity.labels()
         override fun message(id: Int) = this@MainActivity.message(id)
-        override fun track(dialog: Dialog) = this@MainActivity.track(dialog)
+        override fun track(dialog: Dialog, dismissed: () -> Unit) = this@MainActivity.track(dialog, dismissed)
         override val sessionChanging get() = this@MainActivity.sessionChanging
         override val sessionEpoch get() = this@MainActivity.sessionEpoch
         override fun requestNotifications(granted: (Boolean) -> Unit) {
@@ -1648,7 +1662,12 @@ class MainActivity : AppCompatActivity() {
             downloadStartedBar = Snackbar.make(binding.content, message, Snackbar.LENGTH_LONG)
                 .setAction(text(R.string.downloads)) { openDownloads() }.also { it.show() }
         }
-        override fun openExternal(url: String) = this@MainActivity.openExternal(url)
+        override fun offerExternalDownload(url: String, disposition: String?, mime: String?) {
+            if (!lock.inForeground || !canOfferDownload()) return
+            // blob:, data: and other non-web addresses cannot be handed to anything: say so, as before the prompt.
+            if (!url.startsWith("https://", true) && !url.startsWith("http://", true)) { unsupported(); return }
+            if (!downloadPrompt.show(url, disposition, mime)) message(R.string.link_blocked)
+        }
         override fun openDownloads() = this@MainActivity.openDownloads()
         override fun saveDiagnostics() {
             if (model.state.value.locked || AppLockSession.locked) return
@@ -1700,7 +1719,12 @@ class MainActivity : AppCompatActivity() {
                 refreshOffline()
             }
         }
-        override fun dismissDialogs() { dismissTransientDialogs(); forms.dismiss(); notices.dismiss() }
+        override fun dismissDialogs() {
+            downloadPrompt.clear()
+            dismissTransientDialogs()
+            forms.dismiss()
+            notices.dismiss()
+        }
         override fun eraseAccount() = endSession()
         override fun save(form: SettingsSheetBinding, first: Boolean) = this@MainActivity.save(form, first)
         override fun signOut() = endSession()

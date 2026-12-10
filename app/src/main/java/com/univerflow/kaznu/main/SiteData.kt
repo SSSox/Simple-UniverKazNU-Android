@@ -67,8 +67,7 @@ object SiteData {
                 }
             }
         }
-        // The link window's sites go with the account, as the Windows app replaces its web profile.
-        try { LinkProfile.clear() } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (_: Exception) { }
+        LinkProfile.clear()
     }
 
     private suspend fun clearLegacyDomStorage(context: Context) {

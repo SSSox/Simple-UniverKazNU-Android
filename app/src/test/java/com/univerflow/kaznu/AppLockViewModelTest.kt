@@ -55,6 +55,33 @@ class AppLockViewModelTest {
 
     private fun model(repository: SessionRepository) = UniverViewModel(repository).also { store.put("session", it) }
 
+    @Test fun privacySurfacesAreUpdatedOnlyAfterThePinSettingIsCommitted() = runTest(dispatcher) {
+        val repository = ProtectedRepository(account, "493827", enabled = false)
+        val published = mutableListOf<Boolean>()
+        val model = UniverViewModel(repository) { enabled ->
+            assertEquals(enabled, repository.enabled)
+            published += enabled
+        }.also { store.put("session", it) }
+        val pin = "493827"
+
+        model.enableLock(pin.toCharArray())
+        assertEquals(listOf(true), published)
+        assertTrue(model.disableLock("111222".toCharArray()) is UnlockResult.WrongPin)
+        assertEquals(listOf(true), published)
+        assertTrue(model.disableLock(pin.toCharArray()) is UnlockResult.Success)
+        assertEquals(listOf(true, false), published)
+    }
+
+    @Test fun aFailingWidgetOrNotificationUpdateDoesNotUndoTheSavedPinResult() = runTest(dispatcher) {
+        val repository = ProtectedRepository(account, "493827", enabled = false)
+        val model = UniverViewModel(repository) { throw IllegalStateException("widget host gone") }.also { store.put("session", it) }
+
+        model.enableLock("493827".toCharArray())
+        assertTrue(model.state.value.lock.enabled)
+        assertTrue(model.disableLock("493827".toCharArray()) is UnlockResult.Success)
+        assertFalse(model.state.value.lock.enabled)
+    }
+
     @Test fun aProtectedAccountStartsLockedWithNothingInMemory() = runTest(dispatcher) {
         val model = model(ProtectedRepository(account, "493827", enabled = true))
         advanceUntilIdle()

@@ -32,11 +32,21 @@ data class ExamPlan(val saved: Long, val items: List<ExamItem>) {
      * up again) for an exam that has not started. Each exam has two: at [EVENING_MINUTE] the evening before, and [lead]
      * before its start.
      */
-    fun next(now: Long, zone: TimeZone, lead: Long, after: Long = Long.MIN_VALUE): ExamReminder? = items.flatMap { item ->
+    fun next(now: Long, zone: TimeZone, lead: Long, after: Long = Long.MIN_VALUE): ExamReminder? =
+        reminders(now, zone, lead).filter { it.at > now && it.at > after }.minByOrNull { it.at }
+
+    /**
+     * Every reminder due at [at] for an exam not started by [now], soonest start first: two exams on one day share the
+     * evening reminder, and two at one time share the lead one, so all of them go into a single notification.
+     */
+    fun due(at: Long, now: Long, zone: TimeZone, lead: Long): List<ExamReminder> =
+        reminders(now, zone, lead).filter { it.at == at }.sortedBy { it.item.startAt(zone) }
+
+    private fun reminders(now: Long, zone: TimeZone, lead: Long) = items.flatMap { item ->
         val start = item.startAt(zone)
         if (start <= now) emptyList() else listOf(
             ExamReminder(Timetable.at(item.date - 1, EVENING_MINUTE, zone), item, true), ExamReminder(start - lead, item, false))
-    }.filter { it.at > now && it.at > after }.minByOrNull { it.at }
+    }
 
     companion object {
         const val MESSAGE_PREFIX = "univer-exams:"

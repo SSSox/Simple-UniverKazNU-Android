@@ -13,7 +13,10 @@ import com.univerflow.kaznu.grades.GradeCheck
 import com.univerflow.kaznu.grades.GradeCheck.Outcome
 import com.univerflow.kaznu.grades.JournalPage
 import com.univerflow.kaznu.ui.context
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,13 +52,13 @@ class GradeCheckTest {
             "<tr class=\"mid\"><td class=\"ts\"><a class=\"lt\" href=\"/student/attendance/show/$id/2026/1\">лекция - Teacher $id</a></td></tr>" +
             "<tr><td><table class=\"inner\"><tr><th rowspan=\"2\">РК1</th><th>01.09</th><th>Сумма</th></tr><tr><td>5</td><td>5</td></tr></table></td></tr>"
 
-    private fun check(fetch: suspend (() -> Boolean) -> JournalPage, allowed: Boolean = true, signedOut: () -> Unit = {}) =
+    private fun check(fetch: suspend () -> JournalPage, allowed: Boolean = true, signedOut: () -> Unit = {}) =
         GradeCheck(context, store, allowed = { allowed }, fetch = fetch, language = { "ru" }, notify = { notified += it },
             withdraw = { withdrawn++ }, signedOut = signedOut)
 
     private var withdrawn = 0
 
-    private fun found(second: String): suspend (() -> Boolean) -> JournalPage = { JournalPage.Found(journal(second)) }
+    private fun found(second: String): suspend () -> JournalPage = { JournalPage.Found(journal(second)) }
 
     @Test
     fun theFirstLookKeepsTheBaseAndLaterOnesAnnounceOnlyWhatIsNew() = runBlocking {
@@ -90,18 +93,33 @@ class GradeCheckTest {
         assertEquals(Outcome.SKIPPED, check({ assertTrue(store.keep(seen, store.generation)); JournalPage.Found(journal("71")) }).run())
         assertTrue(notified.isEmpty())
         assertEquals("71", store.base(seen)?.get(GradeTotals.key("Социология", "РК2")))
-        // A sign-out while the request was out: nothing is kept after it, and its renewed cookie would not be kept either.
-        var current = true
-        assertEquals(Outcome.SKIPPED, check({ store.erase(); current = it(); JournalPage.Found(journal("90")) }).run())
-        assertFalse(current)
-        assertNull(store.base(seen))
-        assertTrue(notified.isEmpty())
         // A sign-out between the write and the notification takes the notification back.
+        store.erase()
         assertEquals(Outcome.BASED, check(found("")).run())
         val late = GradeCheck(context, store, allowed = { true }, fetch = found("71"), language = { "ru" },
             notify = { notified += it; store.erase() }, withdraw = { withdrawn++ })
         assertEquals(Outcome.SKIPPED, late.run())
         assertEquals(1, withdrawn)
+    }
+
+    @Test
+    fun onlyTheCurrentAccountCanKeepCookiesFromTheJournalResponse() = runBlocking {
+        val headers = mutableListOf<List<String>>()
+        val response = JournalPage.Found(journal("90"), "fixture=current", listOf("fixture=renewed"))
+        val started = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<JournalPage>()
+        fun checker(fetch: suspend () -> JournalPage) = GradeCheck(context, store, allowed = { true }, fetch = fetch,
+            language = { "ru" }, renewCookies = { headers += it.renewedCookies })
+
+        val late = async { checker { started.complete(Unit); answer.await() }.run() }
+        started.await()
+        withContext(GradeAlerts.lane) { store.erase() }
+        answer.complete(response)
+        assertEquals(Outcome.SKIPPED, late.await())
+        assertTrue(headers.isEmpty())
+
+        assertEquals(Outcome.BASED, checker { response }.run())
+        assertEquals(listOf(response.renewedCookies), headers)
     }
 
     private fun Notification.title() = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()

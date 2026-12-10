@@ -25,6 +25,15 @@ class ReviewRegressionsTest {
         assertEquals("0." + "3".repeat(15), CellFormat.format(CellValue.Number(1.0 / 3), "0." + "0".repeat(15), false, Locale.ROOT))
     }
 
+    @Test(timeout = 10_000) fun anOverlongFormatCodeReadsAsGeneralAndAHugeCellIsShortened() {
+        // Thousands of zeros in the integer part used to pad every number cell to the code's length.
+        val code = "0".repeat(200_000)
+        repeat(2_000) { assertEquals("7", CellFormat.format(CellValue.Number(7.0), code, false, Locale.ROOT)) }
+        val shown = CellFormat.format(CellValue.Text("x".repeat(60_000)), "General", false, Locale.ROOT)
+        assertEquals(CellFormat.MAX_SHOWN + 1, shown.length)
+        assertTrue(shown.endsWith("…"))
+    }
+
     @Test(timeout = 10_000) fun thousandsOfSmallTablesAreMeasuredWithinTheirOwnMarkup() {
         val small = "<div class=\"table\" role=\"region\" tabindex=\"0\"><table><tbody><tr><td>a</td></tr><tr><td>b</td></tr></tbody></table></div>"
         assertEquals(0, DocumentTables.find(small.repeat(150_000), "open").count)

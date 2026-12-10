@@ -34,8 +34,15 @@ internal object CellFormat {
         is CellValue.Text -> value.value
         is CellValue.Bool -> if (value.value) "TRUE" else "FALSE"
         is CellValue.Error -> value.code
-        is CellValue.Number -> runCatching { number(value.value, code, date1904, locale) }.getOrElse { general(value.value, locale) }
-    }
+        // Excel keeps a format code within 255 characters; a longer one comes only from a crafted file and would be
+        // split and tokenised again for every number cell, so it reads as General.
+        is CellValue.Number -> if (code.length > MAX_CODE) general(value.value, locale)
+            else runCatching { number(value.value, code, date1904, locale) }.getOrElse { general(value.value, locale) }
+    }.let { if (it.length > MAX_SHOWN) it.take(MAX_SHOWN) + "…" else it }
+
+    /** One string may sit in thousands of cells; a preview shows each cell's first characters only. */
+    const val MAX_SHOWN = 4_000
+    private const val MAX_CODE = 255
 
     private fun number(value: Double, code: String, date1904: Boolean, locale: Locale): String {
         if (value.isNaN() || value.isInfinite()) return "#NUM!"

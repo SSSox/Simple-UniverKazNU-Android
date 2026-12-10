@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.univerflow.kaznu.data.ExamStore
 import com.univerflow.kaznu.data.TimetableStore
+import com.univerflow.kaznu.ui.StudentNotification
 
 /** Keeps the widget and the class reminder in step with the saved week, the settings and the phone's clock. */
 object TodaySync {
@@ -13,6 +14,12 @@ object TodaySync {
         TodayWidget.refresh(context)
         ClassReminders.schedule(context)
         ExamReminders.schedule(context)
+    }
+
+    /** Invalidate the launcher's rows as soon as the PIN setting is saved. */
+    fun pinChanged(context: Context, enabled: Boolean) {
+        if (enabled) StudentNotification.withdrawPrevious(context)
+        TodayWidget.refresh(context)
     }
 
     /** Sign-out: the week, its alarm and its reminder go, and the widget shows that nothing is saved. */

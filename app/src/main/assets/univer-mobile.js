@@ -1903,6 +1903,7 @@
         delete kit.Bvi;
         (document.head || document.documentElement).appendChild(script);
     }
+    function releaseSafely(module) { try { module?.release(); } catch (_) {} }
     function disable(language) {
         enabled = false; helpless = new WeakSet();
         if (observer) observer.disconnect();
@@ -1913,8 +1914,8 @@
         window.visualViewport?.removeEventListener('scroll', viewportChanged);
         ['--univer-dialog-top','--univer-dialog-height','--univer-frame-height'].forEach(function (key) { document.documentElement.style.removeProperty(key); });
         document.documentElement.classList.remove('univer-mobile','univer-app-document','univer-native-chrome','univer-app-schedule-page','univer-app-unified');
-        window.__univerMaterialsV1?.release();
-        window.__univerSyllabusV1?.release();
+        // One module failing to let go must not leave the rest of the page half restored: Original is not offered twice.
+        releaseSafely(window.__univerMaterialsV1); releaseSafely(window.__univerSyllabusV1);
         document.querySelectorAll('.univer-app-native-heading').forEach(function (node) { node.classList.remove('univer-app-native-heading'); });
         punctuation.forEach(function (value, node) { node.data = value; }); punctuation.clear();
         removeClasses(RECORD_CLASSES);
@@ -1929,7 +1930,7 @@
         document.querySelectorAll('[data-univer-label]').forEach(function (node) { node.removeAttribute('aria-label'); node.removeAttribute('data-univer-label'); });
         removeClasses(MODULE_CLASSES);
         restoreViewport();
-        window.__univerTablesV1?.release();
+        releaseSafely(window.__univerTablesV1);
         document.querySelectorAll('.univer-app-table-scroll').forEach(function (box) { box.replaceWith(...box.childNodes); });
         document.querySelectorAll('.univer-app-scroll-hint').forEach(function (hint) { hint.remove(); });
         document.querySelectorAll('.univer-app-catalog tr.file').forEach(function (row) { if (catalogHidden.has(row)) row.hidden = catalogHidden.get(row); }); catalogHidden = new WeakMap();
@@ -1937,7 +1938,7 @@
         pageMarkers.forEach(function (value, node) { if (value === null) node.removeAttribute('aria-current'); else node.setAttribute('aria-current', value); }); pageMarkers.clear();
         adaptSurveyBadges(false);
         [window.__univerNewsV1, window.__univerShortcutsV1, window.__univerStudyV1, window.__univerAttendanceV1,
-            window.__univerTermsV1, window.__univerAttestationV1, window.__univerDiscussionV1, window.__univerFoldsV1, window.__univerPolishV1, window.__univerScreensV1].forEach(function (module) { module?.release(); });
+            window.__univerTermsV1, window.__univerAttestationV1, window.__univerDiscussionV1, window.__univerFoldsV1, window.__univerPolishV1, window.__univerScreensV1].forEach(releaseSafely);
         document.querySelectorAll('.univer-app-menu-close,.univer-app-menu-collapse,.univer-app-quick,.univer-app-menu-return,.univer-app-catalog,.univer-app-catalog-search,.univer-app-catalog-empty,.univer-app-catalog-download,.univer-app-faq,.univer-app-sort-toggle,.univer-app-semester-nav,.univer-app-academic-meta,.univer-app-video-link').forEach(function (node) { node.remove(); });
         restoreMenu();
         restoreDialogs();

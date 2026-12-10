@@ -18,13 +18,13 @@ import com.univerflow.kaznu.AppState
 import com.univerflow.kaznu.UniverViewModel
 import com.univerflow.kaznu.web.LinkProfile
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.univerflow.kaznu.domain.AppLanguage
 import com.univerflow.kaznu.domain.AppTheme
 import com.univerflow.kaznu.domain.StartPage
 import com.univerflow.kaznu.ui.LanguageResources
 import com.univerflow.kaznu.ui.ThemeMode
+import com.univerflow.kaznu.ui.attempt
 import com.univerflow.kaznu.ui.launchCatching
 import com.univerflow.kaznu.databinding.SettingsSheetBinding
 import com.univerflow.kaznu.ui.BiometricUi
@@ -355,7 +355,7 @@ class SettingsForms(private val activity: AppCompatActivity, private val model: 
     private fun clearLinkData(form: SettingsSheetBinding) {
         form.linkDataClear.isEnabled = false
         activity.lifecycleScope.launch {
-            val cleared = try { LinkProfile.clear() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { false }
+            val cleared = attempt(false) { LinkProfile.clear(); true }
             form.linkDataClear.isEnabled = true
             form.linkDataHint.tag = if (cleared) R.string.link_data_cleared else R.string.link_data_clear_failed
             form.linkDataHint.text = host.text(form.linkDataHint.tag as Int)

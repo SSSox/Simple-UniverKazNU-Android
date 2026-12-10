@@ -82,3 +82,20 @@ test('the grouped menu returns its footer rows without an empty class', async ()
   assert.equal(w.document.getElementById('tools').outerHTML, original);
   w.close();
 });
+
+test('a module that fails to release still lets Original restore the schedule', async () => {
+  const w = page('/student/myschedule/', schedule());
+  const source = w.document.querySelector('table.schedule');
+  const original = source.innerHTML;
+  w.__univerMobileV1.setEnabled(true, 'ru');
+  await wait(300);
+  // Materials is released first: everything after it used to be skipped for good.
+  w.__univerMaterialsV1 = { release() { throw new Error('broken module'); } };
+  assert.throws(() => w.__univerMaterialsV1.release());
+  w.__univerMobileV1.setEnabled(false, 'ru');
+  await wait(300);
+  assert.equal(source.innerHTML, original);
+  assert.ok(!w.document.documentElement.classList.contains('univer-mobile'));
+  assert.equal(w.document.getElementById('univer-app-mobile-style'), null);
+  w.close();
+});

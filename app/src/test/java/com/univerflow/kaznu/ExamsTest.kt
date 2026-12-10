@@ -103,6 +103,17 @@ class ExamsTest {
         assertNull(plan.next(at(11, 24, 9, 1), zone, 20 * minute))
     }
 
+    @Test fun twoExamsOnOneDayShareTheEveningReminderAndBothAreDue() {
+        val plan = plan("2026-12-15T14:00" to "Поздний", "2026-12-15T09:00" to "Ранний", "2026-12-16T09:00" to "Другой день")
+        val evening = plan.next(now, zone, 10 * minute)!!
+        assertEquals(at(12, 14, 19), evening.at)
+        val due = plan.due(evening.at, now, zone, 10 * minute)
+        assertEquals(listOf("Ранний", "Поздний"), due.map { it.item.subject })
+        assertTrue(due.all { it.evening })
+        // Once that moment is shown, the next one is the first exam's lead reminder, not the other evening twin.
+        assertEquals(at(12, 15, 8, 50), plan.next(now, zone, 10 * minute, after = evening.at)!!.at)
+    }
+
     @Test fun theSoonestReminderOfSeveralExamsComesFirst() {
         val plan = plan("2026-12-20T10:00" to "Поздний", "2026-12-15T13:00" to "Ранний")
         assertEquals("Ранний", plan.next(now, zone, 10 * minute)!!.item.subject)

@@ -90,7 +90,8 @@ internal class CompoundFile(private val source: ByteSource) {
         }
         val directory = chain(file.i32(0x30), Long.MAX_VALUE)
         val table = LittleEndian(directory)
-        nodes = (0 until directory.size / 128).map { index ->
+        // Office files hold a few dozen entries; a directory chain as long as the file is not read entry by entry.
+        nodes = (0 until minOf(directory.size / 128, MAX_ENTRIES)).map { index ->
             val base = index * 128
             val nameBytes = table.u16(base + 0x40).coerceIn(0, 64)
             Entry(
@@ -215,6 +216,7 @@ internal class CompoundFile(private val source: ByteSource) {
         /** Streams kept in memory (text, tables, workbook records); pictures are read in place through [reader]. */
         const val STREAM_LIMIT = 192L * 1024 * 1024
         private const val MINI_STREAM_LIMIT = 64L * 1024 * 1024
+        private const val MAX_ENTRIES = 32_768
         private val SIGNATURE = byteArrayOf(0xD0.toByte(), 0xCF.toByte(), 0x11, 0xE0.toByte(), 0xA1.toByte(), 0xB1.toByte(), 0x1A, 0xE1.toByte())
 
         fun isCompound(bytes: ByteArray) = bytes.size >= 512 && SIGNATURE.indices.all { bytes[it] == SIGNATURE[it] }

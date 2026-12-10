@@ -589,7 +589,8 @@ class AutomationController(private val web: WebView, private val model: UniverVi
          */
         fun onSite(seal: String, call: String): String {
             require(HEX.matches(seal))
-            return "(function(){var a=window.__univerAutomationV1;if(location.origin!==${jsString(SitePolicy.ORIGIN)})return null;" +
+            // Strict, like the channel's wrapper: a page function it ever came to call could not read it through `.caller`.
+            return "(function(){'use strict';var a=window.__univerAutomationV1;if(location.origin!==${jsString(SitePolicy.ORIGIN)})return null;" +
                 "if(!a||a.seal!=='$seal')return '$UNPROTECTED';return a.$call;})()"
         }
     }

@@ -6,28 +6,27 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.WebViewCompat
+import androidx.webkit.ProfileStore
 import com.univerflow.kaznu.domain.AppLanguage
 import com.univerflow.kaznu.ui.LinkViewerActivity
 import com.univerflow.kaznu.web.LinkPolicy
 import com.univerflow.kaznu.web.LinkProfile
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /** The link window's profile keeps its own cookies, clears them alone, and hands back only a tapped Univer page. */
 @RunWith(AndroidJUnit4::class)
 class LinkWindowTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
-    private fun main(block: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
 
     @Test fun cookiesOfTheLinkWindowAndOfUniverNeverMeetAndClearingRemovesOnlyTheWindowsOnes() {
         assumeTrue("WebView without separate profiles: links open in the browser", LinkProfile.available())
@@ -38,22 +37,23 @@ class LinkWindowTest {
                 profile = WebViewCompat.getProfile(web).name
             }
             assertEquals(LinkPolicy.PROFILE, profile)
-            main {
-                LinkProfile.cookies().setCookie("https://links.example/", "window=1")
-                CookieManager.getInstance().setCookie("https://univer.example/", "univer=1")
-                assertNull(CookieManager.getInstance().getCookie("https://links.example/"))
-                assertNull(LinkProfile.cookies().getCookie("https://univer.example/"))
-                assertEquals("window=1", LinkProfile.cookies().getCookie("https://links.example/"))
-            }
-            val done = CountDownLatch(1)
-            var cleared = false
-            scenario.onActivity { activity -> activity.lifecycleScope.launch { cleared = LinkProfile.clear(); done.countDown() } }
-            assertTrue("clearing answered", done.await(30, TimeUnit.SECONDS))
-            assertTrue(cleared)
-            main {
-                assertNull(LinkProfile.cookies().getCookie("https://links.example/"))
-                assertEquals("univer=1", CookieManager.getInstance().getCookie("https://univer.example/"))
-                CookieManager.getInstance().setCookie("https://univer.example/", "univer=; Max-Age=0")
+            runBlocking {
+                withContext(Dispatchers.Main) {
+                    val fixture = ProfileStore.getInstance().getOrCreateProfile("qa-link-erase")
+                    val mainCookies = CookieManager.getInstance()
+                    val address = "https://link-cleanup.example/"
+                    try {
+                        fixture.cookieManager.setCookie(address, "window=1")
+                        mainCookies.setCookie(address, "univer=1")
+                        assertEquals("window=1", fixture.cookieManager.getCookie(address))
+                        assertEquals("univer=1", mainCookies.getCookie(address))
+                        LinkProfile.clearProfile(fixture)
+                        assertNull(fixture.cookieManager.getCookie(address))
+                        assertEquals("univer=1", mainCookies.getCookie(address))
+                    } finally {
+                        mainCookies.setCookie(address, "univer=; Max-Age=0")
+                    }
+                }
             }
         }
     }

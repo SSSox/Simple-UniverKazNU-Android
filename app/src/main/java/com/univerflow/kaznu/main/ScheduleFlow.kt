@@ -48,12 +48,15 @@ class ScheduleFlow(private val activity: AppCompatActivity, private val model: U
     /** A dialog with [message] and «Открыть»; [then] runs only on the student's yes. */
     fun confirm(message: String, then: () -> Unit, declined: () -> Unit = {}) {
         val labels = model.state.value.language.context(activity)
-        asking = MaterialAlertDialogBuilder(activity).setIcon(R.drawable.ic_share)
+        var answered = false
+        val dialog = MaterialAlertDialogBuilder(activity).setIcon(R.drawable.ic_share)
             .setMessage(message)
-            .setPositiveButton(labels.getString(R.string.schedule_part_open)) { _, _ -> then() }
-            .setNegativeButton(labels.getString(R.string.cancel)) { _, _ -> declined() }
-            .setOnCancelListener { declined() }
-            .show().also(host::track)
+            .setPositiveButton(labels.getString(R.string.schedule_part_open)) { _, _ -> answered = true; then() }
+            .setNegativeButton(labels.getString(R.string.cancel)) { _, _ -> answered = true; declined() }
+            .show()
+        // Back, a tap outside, the lock or a logout closing it: a no as well, so the waiting file is not left behind.
+        host.track(dialog) { if (!answered) { answered = true; declined() } }
+        asking = dialog
     }
 
     /** Ends a file on its way: logout or a new session. */

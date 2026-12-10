@@ -17,7 +17,7 @@ import androidx.core.content.edit
 import com.univerflow.kaznu.R
 import com.univerflow.kaznu.data.AppPreferences
 import com.univerflow.kaznu.data.GradeStore
-import com.univerflow.kaznu.data.LockVault
+import com.univerflow.kaznu.ui.StudentNotification
 import com.univerflow.kaznu.domain.GradeChange
 import com.univerflow.kaznu.launch.LaunchTarget
 import com.univerflow.kaznu.ui.context
@@ -65,7 +65,6 @@ object GradeAlerts {
     const val AFTER_LEAVING = 7403
     /** One-shot retry after a failed background read (1 min, then 5 min). */
     const val RETRY = 7404
-    private const val NOTIFICATION = 7402
     // Measured on 19 Nov 2026: a session idle since the student left was over within 24 minutes.
     private const val LEAVING_DELAY = 10 * 60_000L
     private const val CHANNEL = "grades"
@@ -124,9 +123,10 @@ object GradeAlerts {
      * tracking is still allowed and [current] still matches the session that started the check. Must run on [lane].
      */
     internal fun record(context: Context, outcome: GradeCheck.Outcome, current: () -> Boolean = { true }) {
+        if (!current()) return
         val app = context.applicationContext
         val prefs = state(app)
-        val mayRetry = current() && allowed(app)
+        val mayRetry = allowed(app)
         val decision = GradeRetry.next(prefs.getInt(FAILURES, 0), outcome, mayRetry)
         prefs.edit(commit = true) {
             if (decision.failures == 0) remove(FAILURES) else putInt(FAILURES, decision.failures)
@@ -154,7 +154,7 @@ object GradeAlerts {
         withdraw(app)
     }
 
-    fun withdraw(context: Context) = NotificationManagerCompat.from(context.applicationContext).cancel(NOTIFICATION)
+    fun withdraw(context: Context) = StudentNotification.GRADE.withdraw(context.applicationContext)
 
     /** May a background look go out now? Reads preferences: off the main thread. */
     fun allowed(context: Context): Boolean =
@@ -183,8 +183,7 @@ object GradeAlerts {
         if (changes.isEmpty() || !NotificationManagerCompat.from(app).areNotificationsEnabled()) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        val hidden = runCatching { LockVault(app).exists() }.getOrDefault(true)
-        try { NotificationManagerCompat.from(app).notify(NOTIFICATION, notification(app, changes, hidden)) } catch (_: SecurityException) {}
+        StudentNotification.GRADE.post(app) { hidden -> notification(app, changes, hidden) }
     }
 
     /** [hidden]: a PIN is set, so no course and no grade show. */

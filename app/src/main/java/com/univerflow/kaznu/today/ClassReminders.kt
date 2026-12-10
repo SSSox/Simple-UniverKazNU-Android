@@ -17,7 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.univerflow.kaznu.R
 import com.univerflow.kaznu.data.AppPreferences
-import com.univerflow.kaznu.data.LockVault
+import com.univerflow.kaznu.ui.StudentNotification
 import com.univerflow.kaznu.data.TimetableStore
 import com.univerflow.kaznu.domain.LessonTime
 import com.univerflow.kaznu.domain.Timetable
@@ -34,7 +34,6 @@ import java.util.TimeZone
  */
 object ClassReminders {
     private const val CHANNEL = "classes"
-    private const val NOTIFICATION = 7301
     private const val EXTRA_START = "start"
     private const val MINUTE = 60_000L
     private const val WINDOW = 10 * MINUTE
@@ -63,7 +62,7 @@ object ClassReminders {
     fun cancel(context: Context) {
         val app = context.applicationContext
         app.getSystemService(AlarmManager::class.java)?.cancel(alarm(app, 0))
-        NotificationManagerCompat.from(app).cancel(NOTIFICATION)
+        StudentNotification.CLASS.withdraw(app)
         state(app).edit(commit = true) { clear() }
     }
 
@@ -80,8 +79,7 @@ object ClassReminders {
             TimetableStore.read(app)?.times(Timetable.epochDay(start, zone), zone)?.firstOrNull { it.startAt == start } else null
         if (lesson != null) state(app).edit(commit = true) { putLong(SHOWN, start) }
         if (lesson != null && allowed(app)) {
-            // The permission can be taken away between the check and the call.
-            try { NotificationManagerCompat.from(app).notify(NOTIFICATION, notification(app, lesson, now, runCatching { LockVault(app).exists() }.getOrDefault(true))) } catch (_: SecurityException) {}
+            StudentNotification.CLASS.post(app) { hidden -> notification(app, lesson, now, hidden) }
         }
         schedule(app)
     }

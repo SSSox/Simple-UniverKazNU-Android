@@ -194,9 +194,12 @@ internal object PptReader {
             val runs = entry.style?.let { paragraphRuns(it, entry.text.length) }.orEmpty()
             val result = ArrayList<SlideParagraph>()
             var offset = 0
+            // Offsets only grow, so one cursor walks the runs once: a box of a million short lines stays linear.
+            var runIndex = 0
+            var runEnd = runs.firstOrNull()?.first?.toLong() ?: 0L
             entry.text.split('\r').forEach { line ->
-                var covered = 0
-                val run = runs.firstOrNull { covered += it.first; offset < covered }
+                while (runIndex < runs.size && offset >= runEnd) { runIndex++; if (runIndex < runs.size) runEnd += runs[runIndex].first }
+                val run = runs.getOrNull(runIndex)
                 result += SlideParagraph(line.replace('\u000B', '\n'), run?.second?.coerceIn(0, 8) ?: 0,
                     kind != TextKind.TITLE && SlideView.bullet(kind, run?.third))
                 offset += line.length + 1

@@ -820,7 +820,7 @@ var __univerWeekPair = null;
             await ticker.update();
             // A grid built again in the same generation (the site replaced the old one) keeps a single ticker.
             if (epoch === generation) { clearInterval(scheduleTimer); scheduleTimer = setInterval(ticker.update, REFRESH); }
-        }, function () { if (epoch === generation) fail(today.body); });
+        }).catch(function () { if (epoch === generation) fail(today.body); });
         listed(grades, 'grades', '/student/attendance/full/', isCourses, function (doc) { saveGrades(doc); return courseScores(doc); }, renderGrades);
     }
     function desk() {

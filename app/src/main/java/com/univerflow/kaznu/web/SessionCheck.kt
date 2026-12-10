@@ -72,24 +72,15 @@ object SessionCheck {
     }
 
     /**
-     * Whether a cookie the check's answer renews may be kept: never. The check only asks; it never signs anyone in. A
-     * response that arrives after a sign-out cleared the cookies, after another account signed in, or after the check
-     * was dropped must not bring the old session back, and the WebView keeps a live session going on its own.
-     */
-    val KEEP_NO_COOKIE: () -> Boolean = { false }
-
-    /**
      * The journal GET with [web]'s user agent, off the main thread, sending exactly the Cookie header it is given (the
-     * [Key.session] the answer is for), never one read again from the cookie jar; it writes no cookie (see [KEEP_NO_COOKIE]).
+     * [Key.session] the answer is for). Cookie updates in the response are discarded.
      */
-    fun journal(web: WebView): suspend (cookie: String?) -> Boolean? = journal({ web.settings.userAgentString }) { agent, cookie, current ->
-        JournalFetch.get(agent, header = cookie, current = current)
-    }
+    fun journal(web: WebView): suspend (cookie: String?) -> Boolean? =
+        journal({ web.settings.userAgentString }, JournalFetch::get)
 
-    /** [fetch] as [journal] calls it: on the IO dispatcher, with the [cookie] snapshot it was asked for and [KEEP_NO_COOKIE]. */
-    fun journal(agent: () -> String, fetch: (agent: String, cookie: String?, current: () -> Boolean) -> JournalPage): suspend (cookie: String?) -> Boolean? = { cookie ->
+    fun journal(agent: () -> String, fetch: (agent: String, cookie: String?) -> JournalPage): suspend (cookie: String?) -> Boolean? = { cookie ->
         val userAgent = agent()
-        of(withContext(Dispatchers.IO) { fetch(userAgent, cookie, KEEP_NO_COOKIE) })
+        of(withContext(Dispatchers.IO) { fetch(userAgent, cookie) })
     }
 
     /**

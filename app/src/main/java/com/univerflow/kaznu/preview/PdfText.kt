@@ -278,7 +278,7 @@ internal object PdfText {
             if (data < bytes.size && bytes[data] == 0x0D.toByte()) data++
             if (data < bytes.size && bytes[data] == 0x0A.toByte()) data++
             val declared = (value["Length"] as? Number)?.value?.toInt()
-            val end = declared?.takeIf { it >= 0 && data + it <= bytes.size && endsStream(data + it) }?.let { data + it }
+            val end = declared?.takeIf { it >= 0 && data.toLong() + it <= bytes.size && endsStream(data + it) }?.let { data + it }
                 ?: indexOf(ENDSTREAM, data).takeIf { it >= 0 }?.let { trimEol(data, it) }
                 ?: bytes.size
             return Stream(value, data, end, bytes)

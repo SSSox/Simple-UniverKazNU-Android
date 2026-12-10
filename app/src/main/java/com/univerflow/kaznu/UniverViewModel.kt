@@ -54,7 +54,10 @@ data class AppState(val ready: Boolean = false, val language: AppLanguage = AppL
     val canBrowse: Boolean get() = hasCredentials || manualLogin
 }
 
-class UniverViewModel(private val repository: SessionRepository) : ViewModel() {
+class UniverViewModel(
+    private val repository: SessionRepository,
+    private val onPinProtectionChanged: suspend (Boolean) -> Unit = {},
+) : ViewModel() {
     private val mutableState = MutableStateFlow(AppState())
     val state = mutableState.asStateFlow()
     var credentials: Credentials? = null
@@ -439,6 +442,12 @@ class UniverViewModel(private val repository: SessionRepository) : ViewModel() {
         val current = credentials ?: error("No account to protect")
         repository.enableLock(current, digits)
         mutableState.update { it.copy(lock = it.lock.copy(enabled = true, offerHandled = true), locked = false) }
+        pinProtectionChanged(true)
+    }
+
+    /** The PIN is already saved: a failure to tidy the widget or notifications must not report the PIN change as failed. */
+    private suspend fun pinProtectionChanged(enabled: Boolean) {
+        try { onPinProtectionChanged(enabled) } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }
     }
 
     suspend fun changePin(oldPin: CharArray, newPin: CharArray): UnlockResult =
@@ -451,7 +460,10 @@ class UniverViewModel(private val repository: SessionRepository) : ViewModel() {
         val disabled = repository.disableLock(digits)
         settle {
             val result = handle(disabled)
-            if (result is UnlockResult.Success) mutableState.update { it.copy(lock = it.lock.copy(enabled = false, biometric = false)) }
+            if (result is UnlockResult.Success) {
+                mutableState.update { it.copy(lock = it.lock.copy(enabled = false, biometric = false)) }
+                pinProtectionChanged(false)
+            }
             result
         }
     }

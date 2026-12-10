@@ -1,6 +1,7 @@
 package com.univerflow.kaznu.grades
 
 import android.content.Context
+import android.webkit.CookieManager
 import android.webkit.WebSettings
 import com.univerflow.kaznu.data.AppPreferences
 import com.univerflow.kaznu.data.GradeStore
@@ -19,9 +20,11 @@ class GradeCheck(
     private val context: Context,
     private val store: GradeStore = GradeStore.of(context),
     private val allowed: suspend () -> Boolean = { withContext(Dispatchers.IO) { GradeAlerts.allowed(context) } },
-    /** Gets the journal; a renewed session cookie is kept only while `current()` says no sign-out came meanwhile. */
-    private val fetch: suspend (current: () -> Boolean) -> JournalPage = { current ->
-        withContext(Dispatchers.IO) { JournalFetch.get(WebSettings.getDefaultUserAgent(context), current = current) }
+    private val fetch: suspend () -> JournalPage = {
+        withContext(Dispatchers.IO) {
+            val header = CookieManager.getInstance().getCookie(JournalFetch.ADDRESS)
+            JournalFetch.get(WebSettings.getDefaultUserAgent(context), header)
+        }
     },
     private val read: suspend (String) -> GradeTotals? = { JournalReader(context).read(it) },
     /** The app's language names the base, as on the page: the site's own lang attribute is not relied on. */
@@ -29,6 +32,13 @@ class GradeCheck(
     private val notify: (List<GradeChange>) -> Unit = { GradeAlerts.notify(context, it) },
     private val withdraw: () -> Unit = { GradeAlerts.withdraw(context) },
     private val signedOut: () -> Unit = { GradeAlerts.signedOut(context) },
+    private val renewCookies: (JournalPage.Found) -> Unit = { page ->
+        val cookies = CookieManager.getInstance()
+        if (cookies.getCookie(JournalFetch.ADDRESS) == page.requestCookie) {
+            page.renewedCookies.forEach { cookies.setCookie(JournalFetch.ADDRESS, it) }
+            cookies.flush()
+        }
+    },
 ) {
     enum class Outcome { SKIPPED, SIGNED_OUT, FAILED, BASED, UNCHANGED, NOTIFIED }
 
@@ -37,8 +47,19 @@ class GradeCheck(
         val since = store.generation
         val version = store.version
         if (!allowed()) return Outcome.SKIPPED
-        val page = fetch { store.generation == since }
-        if (page is JournalPage.SignedOut) { signedOut(); return Outcome.SIGNED_OUT }
+        val page = fetch()
+        // Sign-out invalidates the generation on this lane before it clears WebView cookies. A cookie update is
+        // either finished before invalidation, or discarded. Keep this block free of suspension points.
+        val stale = withContext(GradeAlerts.lane) {
+            if (store.generation != since) true
+            else {
+                if (page is JournalPage.SignedOut) signedOut()
+                if (page is JournalPage.Found && page.renewedCookies.isNotEmpty()) renewCookies(page)
+                false
+            }
+        }
+        if (stale) return Outcome.SKIPPED
+        if (page is JournalPage.SignedOut) return Outcome.SIGNED_OUT
         if (page !is JournalPage.Found) return Outcome.FAILED
         val found = read(page.html) ?: return Outcome.FAILED
         return withContext(Dispatchers.IO) {

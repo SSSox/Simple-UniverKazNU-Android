@@ -221,7 +221,7 @@ internal object XlsReader {
                 val runs = if (flags and 8 != 0) reader.u16() else 0
                 val extra = if (flags and 4 != 0) reader.i32() else 0
                 strings += reader.characters(count, flags and 1 != 0)
-                reader.skip(runs * 4 + extra.coerceAtLeast(0))
+                reader.skip((runs * 4L + extra.coerceAtLeast(0)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
             }
         }
 

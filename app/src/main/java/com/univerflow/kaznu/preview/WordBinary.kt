@@ -70,9 +70,11 @@ internal object WordBinary {
             // ccpText, ccpFtn, ccpHdd, ccpAtn, ccpEdn, ccpTxbx, ccpHdrTxbx (index 6 is reserved).
             val counts = (3..10).filter { it != 6 }.map { fib.i32(rgLw + it * 4).coerceAtLeast(0) }
             mainLength = counts[0]
-            val subdocuments = counts.drop(1).sum()
-            allLength = mainLength + subdocuments + if (subdocuments > 0) 1 else 0
-            if (allLength > CHAR_LIMIT) throw PreviewLimitException()
+            // Summed as Long: seven counts near Int.MAX_VALUE would wrap to a negative length and pass the limit.
+            val subdocuments = counts.drop(1).sumOf { it.toLong() }
+            val total = mainLength + subdocuments + if (subdocuments > 0) 1 else 0
+            if (total > CHAR_LIMIT) throw PreviewLimitException()
+            allLength = total.toInt()
             text = CharArray(allLength)
             positions = IntArray(allLength) { -1 }
             readPieces()

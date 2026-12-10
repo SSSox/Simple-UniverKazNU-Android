@@ -136,6 +136,8 @@
         if (!count) return;
         var owner = '', store = null, visited = false, now = Date.now(), term = termOf(), key = term ? term.year + '/' + term.term : 'current';
         try { owner = localStorage.getItem('univer.app.account.v1') || ''; store = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); } catch (_) { store = null; }
+        // Without the account mark nothing is kept, as for UMKD's marks: two accounts must not share one base.
+        if (!owner) { fresh = new Set(); return; }
         try { visited = sessionStorage.getItem(VISIT_KEY) === '1'; } catch (_) {}
         if (!store || typeof store !== 'object' || store.owner !== owner || !store.terms || typeof store.terms !== 'object') store = {owner, at:0, terms:{}};
         if (!visited || !(now - store.at >= 0 && now - store.at < VISIT_AGE)) {
