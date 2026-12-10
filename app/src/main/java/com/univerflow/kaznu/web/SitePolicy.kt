@@ -51,7 +51,7 @@ object SitePolicy {
      * which sets [language] and redirects to the start page, so no Kazakh page shows first. An existing session keeps
      * its language: an unconditional switch would add a request and a redirect to every launch.
      */
-    fun startUrl(cookies: String?, language: AppLanguage, page: StartPage = StartPage.NEWS): String =
+    fun startUrl(cookies: String?, language: AppLanguage, page: StartPage = StartPage.DEFAULT): String =
         if (hasSession(cookies)) startPageUrl(page) else "$ORIGIN/lang/change/${language.siteCode}/"
     fun hasSession(cookies: String?): Boolean = cookies.orEmpty().split(';').any { it.trim().startsWith("ASP.NET_SessionId=") }
     /** The student's chosen start page. News is the site's own start route, which is also where the read notice is re-posted. */

@@ -38,7 +38,7 @@ class SitePolicyTest {
         assertEquals("https://univer.kaznu.kz/lang/change/en/", SitePolicy.startUrl("_ga=GA1.1; user_login=x", AppLanguage.ENGLISH))
         assertEquals("https://univer.kaznu.kz/lang/change/kz/", SitePolicy.startUrl("", AppLanguage.KAZAKH))
         // An existing session keeps its language and opens the start page directly.
-        assertEquals(SitePolicy.HOME, SitePolicy.startUrl("_ga=GA1.1; ASP.NET_SessionId=abc; cookiesession1=x", AppLanguage.RUSSIAN))
+        assertEquals(SitePolicy.startPageUrl(StartPage.DEFAULT), SitePolicy.startUrl("_ga=GA1.1; ASP.NET_SessionId=abc; cookiesession1=x", AppLanguage.RUSSIAN))
         assertEquals("https://univer.kaznu.kz/lang/change/ru/", SitePolicy.startUrl("my.ASP.NET_SessionId=abc", AppLanguage.RUSSIAN))
     }
 
@@ -160,9 +160,9 @@ class SitePolicyTest {
         assertEquals(LinkOpening.APP, LinkPolicy.open(portal, preferBrowser = false, windowAvailable = true))
         assertEquals(LinkOpening.BROWSER, LinkPolicy.open(portal, preferBrowser = true, windowAvailable = true))
     }
-    @Test fun theChosenStartPageOpensOnlyWithASessionAndNewsStaysTheDefault() {
+    @Test fun theChosenStartPageOpensOnlyWithASessionAndBachelorIsTheDefault() {
         val session = "ASP.NET_SessionId=abc; _ga=1"
-        assertEquals("https://univer.kaznu.kz/", SitePolicy.startUrl(session, AppLanguage.RUSSIAN))
+        assertEquals("https://univer.kaznu.kz/student/bachelor/", SitePolicy.startUrl(session, AppLanguage.RUSSIAN))
         assertEquals("https://univer.kaznu.kz/", SitePolicy.startUrl(session, AppLanguage.RUSSIAN, StartPage.NEWS))
         assertEquals("https://univer.kaznu.kz/student/bachelor/", SitePolicy.startUrl(session, AppLanguage.RUSSIAN, StartPage.BACHELOR))
         // Without the server session the flag link comes first, whatever the choice, so no Kazakh page shows.
@@ -172,8 +172,10 @@ class SitePolicyTest {
         assertTrue(SitePolicy.trusted(SitePolicy.startPageUrl(StartPage.BACHELOR)))
         assertEquals(PageShape.BACHELOR, PageShapes.of(SitePolicy.startPageUrl(StartPage.BACHELOR)))
         assertEquals(PageShape.NEWS, PageShapes.of(SitePolicy.startPageUrl(StartPage.NEWS)))
-        assertEquals(StartPage.NEWS, StartPage.fromCode(null))
-        assertEquals(StartPage.NEWS, StartPage.fromCode("unknown"))
+        // Nothing saved (a new install, or an update by someone who never chose) opens Бакалавр; a saved choice of news stays.
+        assertEquals(StartPage.BACHELOR, StartPage.fromCode(null))
+        assertEquals(StartPage.BACHELOR, StartPage.fromCode("unknown"))
+        assertEquals(StartPage.NEWS, StartPage.fromCode(StartPage.NEWS.code))
         assertEquals(StartPage.BACHELOR, StartPage.fromCode(StartPage.BACHELOR.code))
     }
 }

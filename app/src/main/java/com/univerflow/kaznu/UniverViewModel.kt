@@ -42,7 +42,7 @@ data class AppState(val ready: Boolean = false, val language: AppLanguage = AppL
     /** The protected account exists but the PIN (or biometrics) has not opened it in this run: nothing is loaded or shown. */
     val locked: Boolean = false,
     val theme: AppTheme = AppTheme.SYSTEM,
-    val startPage: StartPage = StartPage.NEWS,
+    val startPage: StartPage = StartPage.DEFAULT,
     val notices: List<SiteNotice> = emptyList(),
     val manualLogin: Boolean = false,
     /** Links to other sites open in the system browser, not in the app's link window. */

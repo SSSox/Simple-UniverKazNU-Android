@@ -22,12 +22,13 @@ enum class AppTheme(val code: String) {
     }
 }
 
-/** The page the app opens first: the site's news (default) or Кабинет, which loads much faster. */
+/** The page the app opens first: Бакалавр (default, loads much faster) or the site's news. A saved choice is kept. */
 enum class StartPage(val code: String) {
     NEWS("news"), BACHELOR("bachelor");
 
     companion object {
-        fun fromCode(code: String?) = entries.firstOrNull { it.code == code } ?: NEWS
+        val DEFAULT = BACHELOR
+        fun fromCode(code: String?) = entries.firstOrNull { it.code == code } ?: DEFAULT
     }
 }
 
@@ -59,7 +60,7 @@ data class StoredSession(
     val externalLinks: Boolean = false,
     val reminders: ReminderSettings = ReminderSettings(),
     val gradeAlerts: Boolean = false,
-    val startPage: StartPage = StartPage.NEWS,
+    val startPage: StartPage = StartPage.DEFAULT,
 )
 
 /** Persistence owns dispatching and serialization; callers never access the Keystore directly. */
