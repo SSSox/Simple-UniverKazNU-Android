@@ -17,9 +17,10 @@ import java.util.TimeZone
  * exported); [RemoteViewsFactory.onDataSetChanged] runs off the main thread, so the file is read there.
  */
 class TodayWidgetService : RemoteViewsService() {
-    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Rows(applicationContext)
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
+        Rows(applicationContext, intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID))
 
-    private class Rows(private val context: Context) : RemoteViewsFactory {
+    private class Rows(private val context: Context, private val id: Int) : RemoteViewsFactory {
         private var rows: List<RemoteViews> = emptyList()
 
         override fun onCreate() {}
@@ -27,9 +28,18 @@ class TodayWidgetService : RemoteViewsService() {
         override fun onDataSetChanged() {
             val now = System.currentTimeMillis()
             val zone = TimeZone.getDefault()
-            val list = TimetableStore.read(context)?.let { TodayPlan.list(it, now, zone) }
+            val timetable = TimetableStore.read(context)
+            val list = timetable?.let { TodayPlan.list(it, now, zone) }
             val hidden = runCatching { LockVault(context).exists() }.getOrDefault(true)
-            rows = TodayWidget.rows(context, list, hidden, AppPreferences(context).language, zone)
+            val language = AppPreferences(context).language
+            rows = TodayWidget.rows(context, list, hidden, language, zone)
+            // The launcher asks for rows whenever it binds the list again (after the app's process ended, on waking), at
+            // a time of its own, while a heading drawn earlier may never have reached the screen (an update sent with the
+            // screen off is deferred). So the heading is drawn for the same moment as the rows: «Сегодня» never stands
+            // over tomorrow's classes. The same adapter intent does not make the launcher ask for rows again.
+            if (id != AppWidgetManager.INVALID_APPWIDGET_ID) runCatching {
+                AppWidgetManager.getInstance(context).updateAppWidget(id, TodayWidget.draw(context, timetable, now, zone, language, id))
+            }
         }
 
         override fun onDestroy() { rows = emptyList() }
