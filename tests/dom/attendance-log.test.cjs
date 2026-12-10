@@ -52,7 +52,9 @@ test('the mobile adapter groups interleaved lesson types and hides only empty ma
   const button = d.querySelector(toggle), log = d.getElementById(button.getAttribute('aria-controls'));
   assert.equal(log.hidden, true);
   assert.equal(log.closest('tr').hidden, true);
-  assert.strictEqual(d.getElementById('lesson-note').closest('[hidden]'), log);
+  assert.strictEqual(d.getElementById('lesson-note').closest(classLog + '[hidden]'), log);
+  // Inside the log the tables by date wait behind their own button.
+  assert.equal(d.getElementById('lesson-note').closest('.univer-app-attendance-dates').hidden, true);
   assert.equal(d.getElementById('next-term').closest(classLog), null, 'term navigation remains outside the last lesson');
   assert.equal(d.getElementById('journal-footer').closest(classLog), null);
   button.focus();

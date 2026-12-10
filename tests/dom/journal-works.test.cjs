@@ -49,11 +49,11 @@ function page(options) {
   };
   o.scripts.forEach(name => w.eval(read(name)));
   const apply = () => { w.__univerStudyV1?.apply('ru'); w.__univerAttendanceV1.apply('ru'); };
-  const settle = async () => { for (let i = 0; i < 600 && w.document.querySelector('ul.univer-app-works[data-plan=pending]'); i++) await new Promise(resolve => setTimeout(resolve, 5)); };
-  const home = id => w.document.getElementById(id).closest('.univer-app-attendance-log-type') || w.document.getElementById(id).closest('td');
-  const rows = id => Array.from(home(id).querySelectorAll('li.univer-app-work')).map(says);
+  const settle = async () => { for (let i = 0; i < 600 && w.document.querySelector('.univer-app-works[data-plan=pending]'); i++) await new Promise(resolve => setTimeout(resolve, 5)); };
+  // The course's list: one group per control period, its heading first, then the rows as they read.
+  const rows = () => Array.from(w.document.querySelectorAll('.univer-app-works-group')).map(group => [says(group.querySelector('h4'))].concat(Array.from(group.querySelectorAll('li.univer-app-work')).map(says)));
   const note = () => w.document.querySelector('.univer-app-work-note');
-  const plan = () => w.document.querySelector('ul.univer-app-works').dataset.plan;
+  const plan = () => w.document.querySelector('.univer-app-works').dataset.plan;
   return {w, d: w.document, requests, apply, settle, rows, note, plan, close: () => w.close()};
 }
 
@@ -72,25 +72,40 @@ test('a syllabus row matches the journal label by its name, a combined СРО/С
   dom.window.close();
 });
 
-test('an open course lists each grade under its class type with the syllabus topic and maximum, with no explaining note', async () => {
+test('an open course lists its grades by control period: the class label first, then the syllabus topic and the date', async () => {
   const p = page(), original = p.d.querySelector('#l4').innerHTML;
   p.apply();
   assert.equal(p.plan(), 'pending');
-  assert.deepEqual(p.rows('seminars'), ['19.10 Семинар 2 20', '23.10 Семинар 9 7'], 'the label stands alone until the syllabus is read; an absence is not a grade');
+  // The label stands alone until the syllabus is read; a missed class is a row of its own with its date.
+  assert.deepEqual(p.rows(), [['РК1 27 из 100', 'Семинар 2 19.10 20', 'Семинар 9 23.10 7', 'Семинар 3 30.10 Пропуск'], ['РК2 19 из 100', 'СРО/СРОП 8 05.11 19']]);
   await p.settle(); p.apply();
   assert.equal(p.plan(), 'ready');
   assert.equal(p.note(), null, 'no line about where the topics come from, with or without the syllabus');
-  // The topic leads, the label under it; a class the syllabus does not list keeps its label alone.
-  assert.deepEqual(p.rows('seminars'), ['19.10 Источники по истории степи Семинар 2 20 из 25', '23.10 Семинар 9 7']);
-  assert.deepEqual(p.rows('sro'), ['05.11 Эссе о городах Великого шёлкового пути СРО/СРОП 8 19 из 20']);
-  assert.deepEqual(p.rows('lectures'), [], 'a table without graded cells gets no list');
+  // The label leads, the topic and the date under it; a class the syllabus does not list keeps its label alone.
+  assert.deepEqual(p.rows(), [['РК1 27 из 100', 'Семинар 2 Источники по истории степи 19.10 20 из 25', 'Семинар 9 23.10 7', 'Семинар 3 30.10 Пропуск'],
+    ['РК2 19 из 100', 'СРО/СРОП 8 Эссе о городах Великого шёлкового пути 05.11 19 из 20']]);
+  const first = p.d.querySelector('li.univer-app-work');
+  assert.deepEqual(Array.from(first.querySelector('.univer-app-work-main').children).map(n => n.className), ['univer-app-work-kind', 'univer-app-work-topic', 'univer-app-work-date']);
+  assert.equal(p.d.querySelector('.univer-app-work-absent').dataset.kind, 'unexcused');
   assert.ok(p.requests.includes('/student/interactive/syllabus/print/9001/2'), 'the printed syllabus is read with GET');
-  // The class-type filter hides the other types' lists with their tables.
-  p.d.querySelector('[data-kind=seminar]').click();
-  const shown = id => { const list = p.d.getElementById(id).closest('.univer-app-attendance-log-type').querySelector('ul.univer-app-works'); return !!list && !list.closest('[hidden]'); };
-  assert.equal(shown('seminars'), true); assert.equal(shown('sro'), false);
+  // The list comes before the tables by date, which wait behind a button.
+  const dates = p.d.querySelector('.univer-app-attendance-dates'), fold = p.d.querySelector('.univer-app-attendance-dates-toggle');
+  assert.equal(dates.hidden, true);
+  assert.ok(dates.contains(p.d.getElementById('seminars')) && dates.contains(p.d.getElementById('lectures')));
+  assert.equal(fold.textContent, 'Таблицы по датам');
+  assert.ok(p.d.querySelector('.univer-app-works').compareDocumentPosition(fold) & 4);
+  fold.click();
+  assert.equal(dates.hidden, false);
+  assert.equal(fold.getAttribute('aria-expanded'), 'true');
+  assert.equal(fold.textContent, 'Скрыть таблицы по датам');
+  // The choice holds for the next pass of the same page.
+  p.apply();
+  assert.equal(p.d.querySelector('.univer-app-attendance-dates').hidden, false);
+  // The class-type filter keeps that type's rows, with that type's own sum of the period.
+  p.d.querySelector('[data-kind=sro]').click();
+  assert.deepEqual(p.rows(), [['РК2 0', 'СРО/СРОП 8 Эссе о городах Великого шёлкового пути 05.11 19 из 20']]);
   p.w.__univerAttendanceV1.release(); p.w.__univerStudyV1.release();
-  assert.equal(p.d.querySelector('.univer-app-works'), null);
+  assert.equal(p.d.querySelector('.univer-app-works,.univer-app-attendance-dates,.univer-app-attendance-dates-toggle'), null);
   assert.equal(p.d.querySelector('#l4').innerHTML, original, 'Original keeps the site\'s journal as it was');
   p.close();
 });
@@ -100,12 +115,13 @@ test('in English the score reads "of", and without a syllabus the grades keep th
   p.w.__univerStudyV1.apply('en'); p.w.__univerAttendanceV1.apply('en');
   await new Promise(resolve => setTimeout(resolve, 100)); p.w.__univerAttendanceV1.apply('en'); // a failed reading is asked again a few seconds later
   assert.equal(p.note(), null);
-  assert.deepEqual(p.rows('seminars'), ['19.10 Семинар 2 20', '23.10 Семинар 9 7']);
+  assert.deepEqual(p.rows()[0], ['РК1 27 of 100', 'Семинар 2 19.10 20', 'Семинар 9 23.10 7', 'Семинар 3 30.10 Absent']);
+  assert.equal(p.d.querySelector('.univer-app-attendance-dates-toggle').textContent, 'Tables by date');
   p.close();
   const q = page();
   q.w.__univerStudyV1.apply('en'); q.w.__univerAttendanceV1.apply('en');
   await q.settle(); q.w.__univerAttendanceV1.apply('en');
-  assert.deepEqual(q.rows('sro'), ['05.11 Эссе о городах Великого шёлкового пути СРО/СРОП 8 19 of 20']);
+  assert.deepEqual(q.rows()[1], ['РК2 19 of 100', 'СРО/СРОП 8 Эссе о городах Великого шёлкового пути 05.11 19 of 20']);
   q.close();
 });
 
@@ -114,7 +130,7 @@ test('a reading that fails for a moment is asked again and the topics still arri
   const p = page({flaky: 1});
   p.apply(); await p.settle(); p.apply();
   assert.equal(p.plan(), 'ready');
-  assert.deepEqual(p.rows('seminars'), ['19.10 Источники по истории степи Семинар 2 20 из 25', '23.10 Семинар 9 7']);
+  assert.equal(p.rows()[0][1], 'Семинар 2 Источники по истории степи 19.10 20 из 25');
   p.close();
 });
 
@@ -123,7 +139,7 @@ test('a page without the study links module (or the syllabus module) shows the g
   p.w.__univerAttendanceV1.apply('ru');
   assert.equal(p.plan(), 'none');
   assert.equal(p.note(), null);
-  assert.deepEqual(p.rows('seminars'), ['19.10 Семинар 2 20', '23.10 Семинар 9 7']);
+  assert.deepEqual(p.rows()[0].slice(1, 3), ['Семинар 2 19.10 20', 'Семинар 9 23.10 7']);
   assert.equal(p.requests.length, 0);
   p.close();
 });

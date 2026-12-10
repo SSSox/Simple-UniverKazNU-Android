@@ -1277,15 +1277,13 @@ ${P} #l4 a.univer-scr-action-call::before { ${mask(phone)}; }
 ${P} #l4 .univer-scr-flat { overflow:visible; padding:0; border:0; border-radius:0; background:none; box-shadow:none; }
 ${P} #l4 .univer-scr-flat+.univer-app-scroll-hint, ${P} #l4 .univer-app-scroll-hint:has(+.univer-scr-flat) { display:none; }
 ${P} #l4 table.univer-scr-gpa-layout, ${P} #l4 table.univer-scr-gpa-layout>tbody, ${P} #l4 table.univer-scr-gpa-layout>tbody>tr, ${P} #l4 table.univer-scr-gpa-layout>tbody>tr>td:not(.univer-scr-source) { display:block; width:auto; min-width:0; margin:0; padding:0; border:0; }
-/* Credits and grade side by side where both fit; the narrowest phones keep the layout's single column. */
-@media (min-width:361px) {
-${P} #l4 #gpa-table tr.univer-app-card-row { grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); align-items:end; }
-${P} #l4 #gpa-table tr.univer-app-card-row>td:not(:first-child) { grid-column:auto; }
-}
-${P} #l4 .univer-scr-gpa-bar { position:sticky; bottom:12px; z-index:3; display:flex; flex-wrap:wrap; align-items:baseline; column-gap:8px; row-gap:2px; width:100%; box-shadow:var(--u-shadow-pop); }
-/* The site's assistant button (#kc-launch, fixed at the bottom right) keeps its corner: the total ends before it. */
-${P}:has(#kc-launch) #l4 .univer-scr-gpa-bar { width:calc(100% - 70px); }
-${P} #l4 .univer-scr-gpa-meta { flex-basis:100%; color:var(--u-muted); font-size:var(--u-fs-meta); font-weight:400; line-height:1.3; font-variant-numeric:tabular-nums; }
+/* The total is a strip docked to the bottom edge, as wide as the screen: the page scrolls under it like under a bar,
+   and no card shows through or beside it. */
+${P} #l4 .univer-scr-gpa-bar { position:sticky; bottom:0; z-index:3; display:flex; flex-wrap:wrap; align-items:baseline; column-gap:8px; row-gap:0; width:100%; max-width:none; min-height:56px; margin:12px 0 0; padding:8px 2px; border:0; border-top:1px solid var(--u-line); border-radius:0; background:var(--u-bg); box-shadow:0 0 0 100vmax var(--u-bg); clip-path:inset(-1px -100vmax 0); align-content:center; }
+${P} #l4 .univer-scr-gpa-bar>#resultCell { font-size:22px; }
+/* The site's assistant button (#kc-launch, fixed at the bottom right) keeps its corner: the words end before it. */
+${P}:has(#kc-launch) #l4 .univer-scr-gpa-bar { min-height:74px; padding-right:72px; }
+${P} #l4 .univer-scr-gpa-meta { margin-left:auto; color:var(--u-muted); font-size:var(--u-fs-meta); font-weight:400; line-height:1.3; font-variant-numeric:tabular-nums; }
 ${P} #l4 .univer-scr-gpa-meta:empty { display:none; }
 ${P} #l4 .univer-scr-grades { margin:16px 0 0; border:1px solid var(--u-line); border-radius:14px; background:var(--u-surface); overflow:hidden; }
 ${P} #l4 button.univer-scr-grades-toggle { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:52px; margin:0; padding:0 16px; border:0; border-radius:0; background:none; color:var(--u-ink); font:500 var(--u-fs-strong)/1.3 var(--u-font); text-align:start; cursor:pointer; }

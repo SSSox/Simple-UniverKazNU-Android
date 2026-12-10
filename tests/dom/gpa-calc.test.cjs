@@ -41,7 +41,8 @@ const attestation = rows => '<table class="mt"><tr><td class="ct">Аттеста
   rows + '<tr><td>GPA(2026-2027 уч. год)- 2.71</td><td colspan="8">Освоено кредитов - 15</td></tr></table></td></tr></table>';
 const done = '<tr><td>Алгоритмы</td><td>5</td><td>98</td><td>96</td><td>92</td><td>94</td><td>4</td><td>A</td><td>отл.</td></tr>' +
   '<tr><td>Дискретная математика</td><td>4</td><td>88</td><td>84</td><td>76*</td><td>86</td><td>3.33</td><td>B+</td><td>хор.</td></tr>' +
-  '<tr><td>Психология</td><td>3</td><td>60</td><td>0</td><td>—</td><td>18</td><td>0</td><td>F</td><td>неуд.</td></tr>';
+  '<tr><td>Психология</td><td>3</td><td>60</td><td>0</td><td>—</td><td>18</td><td>0</td><td>F</td><td>неуд.</td></tr>' +
+  '<tr><td>Философия</td><td>2</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>F</td><td>неуд.</td></tr>';
 
 function page(answer) {
   const html = '<table class="wrappertable"><tr id="l1"><td class="header">КазНУ</td></tr><tr id="l4"><td>' + calculator + '</td></tr></table>';
@@ -55,7 +56,7 @@ function page(answer) {
   const p = { w, d: w.document, asked: [], quiet: 0, loud: 0, close: () => w.close() };
   // Only the calculator's own nodes are watched: the site rewrites its total by itself.
   let observer = null;
-  const mine = list => list.filter(r => (r.target.nodeType === 1 ? r.target : r.target.parentElement)?.closest('.univer-app-gpa-extra,.univer-app-gpa-tools')).length;
+  const mine = list => list.filter(r => (r.target.nodeType === 1 ? r.target : r.target.parentElement)?.closest('.univer-app-gpa-extra,.univer-app-gpa-tools,.univer-app-gpa-name,.univer-app-gpa-add,#gpa-table tr')).length;
   w.__univerMobileV1 = { quiet(action) { p.quiet++; if (observer) p.loud += mine(observer.takeRecords()); action(); if (observer) observer.takeRecords(); } };
   p.watch = () => {
     observer = new w.MutationObserver(list => { p.loud += mine(list); });
@@ -74,51 +75,115 @@ const records = p => Array.from(p.d.querySelectorAll('#gpa-table tr')).filter(r 
 const notes = p => records(p).map(r => r.querySelector('.univer-app-gpa-note').textContent);
 const meta = p => p.d.querySelector('.univer-scr-gpa-meta').textContent;
 const type = (p, node, value, kind = 'input') => { node.value = value; node.dispatchEvent(new p.w.Event(kind, { bubbles: true })); return tick(); };
-async function fill(p) { trustedClick(p.w, p.d.querySelector('.univer-app-gpa-fill')); for (let i = 0; i < 5; i++) await tick(); }
+const settle = async () => { for (let i = 0; i < 5; i++) await tick(); };
+async function fill(p) { trustedClick(p.w, p.d.querySelector('.univer-app-gpa-fill')); await settle(); }
+const shownRows = p => records(p).filter(r => !r.hasAttribute('data-univer-gpa-off'));
+const hints = p => records(p).map(r => r.querySelector('.univer-app-gpa-hint').textContent);
+const status = p => p.d.querySelector('.univer-app-gpa-status').textContent;
+const values = r => [r.querySelector('input[type=text]').value, r.querySelector('.credit-input').value, r.querySelector('.mark-select').value];
 
-test('fills courses, credits and final letters from the current attestation; the site counts the total', async () => {
+test('opening the page reads the attestation by itself: courses, credits and final letters; the site counts the total', async () => {
   const p = page(attestation(done)); apply(p);
-  await fill(p);
+  await settle();
   assert.equal(p.asked.length, 1);
   assert.equal(p.asked[0][0], '/student/attestation/');
   assert.equal(p.asked[0][1].redirect, 'error');
   assert.equal(p.asked[0][1].method, undefined);
   const rows = records(p);
-  assert.deepEqual(rows.slice(0, 4).map(r => [r.querySelector('input[type=text]').value, r.querySelector('.credit-input').value, r.querySelector('.mark-select').value]),
-    [['Алгоритмы', '5', '4'], ['Дискретная математика', '4', '3,33'], ['Психология', '3', ''], ['', '', '']]);
-  // The site's own handler counted A×5 + B+×4; the F without an exam waits for the student's letter.
-  assert.equal(p.d.getElementById('resultCell').textContent, ((4 * 5 + 3.33 * 4) / 9).toFixed(2));
-  assert.equal(notes(p)[0], 'A · вклад 4 × 5 = 20');
-  assert.equal(notes(p)[1], 'B+ · вклад 3,33 × 4 = 13,32');
-  assert.match(notes(p)[2], /Итоговой оценки ещё нет/);
-  assert.equal(records(p)[2].querySelector('.univer-app-gpa-note').dataset.state, 'wait');
-  assert.equal(meta(p), '2 дисциплины · 9 кредитов');
-  assert.equal(p.d.querySelector('.univer-app-gpa-status').textContent, 'Заполнено из текущей аттестации: 3 дисциплины. Меняйте любую оценку, чтобы посмотреть, что получится. Итоговой оценки ещё нет у 1 дисциплины: выберите букву или введите балл.');
+  assert.deepEqual(rows.slice(0, 5).map(values), [['Алгоритмы', '5', '4'], ['Дискретная математика', '4', '3,33'], ['Психология', '3', '1,67'], ['Философия', '2', ''], ['', '', '']]);
+  // A course without a final mark takes the letter of the midterm set so far, and says where it came from.
+  assert.equal(rows[2].querySelector('.univer-app-gpa-score').value, '60');
+  assert.equal(notes(p)[2], 'C- · вклад 1,67 × 3 = 5,01');
+  assert.equal(hints(p)[2], 'По текущим баллам (РК1 60), итога ещё нет');
+  assert.equal(hints(p)[0], '');
+  // No final mark and no scores: the row waits with «--» and the reason.
+  assert.match(notes(p)[3], /^Ни итога, ни баллов ещё нет/);
+  assert.equal(rows[3].querySelector('.univer-app-gpa-note').dataset.state, 'wait');
+  // The site's own handler counted the three rows with a letter.
+  assert.equal(p.d.getElementById('resultCell').textContent, ((4 * 5 + 3.33 * 4 + 1.67 * 3) / 12).toFixed(2));
+  assert.equal(meta(p), '3 дисциплины · 12 кредитов');
+  assert.equal(status(p), 'Из текущей аттестации: 4 дисциплины. У 1 итога ещё нет: буква стоит по текущим баллам. У 1 нет ни итога, ни баллов: выберите букву или введите балл.');
+  // A card per course, the name as text, no empty cards; the button reads the attestation again.
+  assert.equal(shownRows(p).length, 4);
+  assert.equal(rows[0].querySelector('.univer-app-gpa-name').textContent, 'Алгоритмы');
+  assert.equal(rows[0].querySelector('.univer-app-gpa-name').hidden, false);
+  assert.equal(p.d.querySelector('.univer-app-gpa-fill').textContent, 'Обновить из аттестации');
+  // Another pass asks nothing again.
+  apply(p); await settle();
+  assert.equal(p.asked.length, 1);
+  p.close();
+});
+
+test('two midterms give their mean; a changed letter drops the «current scores» note', async () => {
+  const p = page(attestation('<tr><td>Физика</td><td>5</td><td>77</td><td>70</td><td>0</td><td>44</td><td>0</td><td>F</td><td>неуд.</td></tr>')); apply(p);
+  await settle();
+  const row = records(p)[0];
+  assert.equal(row.querySelector('.univer-app-gpa-score').value, '74');
+  assert.equal(row.querySelector('.mark-select').value, '2,33');
+  assert.equal(hints(p)[0], 'По текущим баллам (РК1 77, РК2 70), итога ещё нет');
+  await type(p, row.querySelector('.mark-select'), '4', 'change');
+  assert.equal(hints(p)[0], '');
+  assert.equal(row.querySelector('.univer-app-gpa-score').value, '');
+  p.close();
+});
+
+test('what the student entered first is not overwritten by the page’s own read; the button still reads', async () => {
+  let release;
+  const p = page(() => attestation(done));
+  const fetchNow = p.w.fetch; p.w.fetch = (...args) => new Promise(resolve => { release = () => resolve(fetchNow(...args)); });
+  apply(p);
+  const first = records(p)[0];
+  trustedClick(p.w, p.d.querySelector('.univer-app-gpa-add')); await tick();
+  await type(p, first.querySelector('input[type=text]'), 'Моя');
+  await type(p, first.querySelector('.credit-input'), '6');
+  release(); await settle();
+  assert.deepEqual(values(first), ['Моя', '6', '']);
+  assert.equal(status(p), '');
+  p.w.fetch = fetchNow;
+  await fill(p);
+  assert.equal(values(records(p)[0])[0], 'Алгоритмы');
   p.close();
 });
 
 test('an untrusted click reads nothing, and a sign-in page is said, not filled', async () => {
   const p = page('<form id="login_frm"></form>'); apply(p);
-  p.d.querySelector('.univer-app-gpa-fill').click(); await tick();
-  assert.equal(p.asked.length, 0);
+  await settle();
+  assert.equal(p.asked.length, 1);
+  assert.match(status(p), /войдите на сайт заново/);
+  assert.equal(p.d.querySelector('.univer-app-gpa-status').dataset.state, 'error');
+  p.d.querySelector('.univer-app-gpa-fill').click(); await settle();
+  assert.equal(p.asked.length, 1);
   await fill(p);
-  assert.match(p.d.querySelector('.univer-app-gpa-status').textContent, /войдите на сайт заново/);
+  assert.equal(p.asked.length, 2);
   assert.equal(records(p)[0].querySelector('input[type=text]').value, '');
+  assert.equal(shownRows(p).length, 0);
   p.close();
 });
 
 test('more courses than rows: the rest is named, nothing is lost silently', async () => {
   const many = Array.from({ length: 8 }, (_, i) => `<tr><td>Курс ${i + 1}</td><td>5</td><td>90</td><td>90</td><td>90</td><td>90</td><td>3.67</td><td>A-</td><td>отл.</td></tr>`).join('');
   const p = page(attestation(many)); apply(p);
-  await fill(p);
+  await settle();
   assert.equal(records(p)[5].querySelector('input[type=text]').value, 'Курс 6');
-  assert.match(p.d.querySelector('.univer-app-gpa-status').textContent, /^Заполнено из текущей аттестации: 6 дисциплин\..* Не поместилось: 2 \(в калькуляторе 6 строк\)\.$/);
+  assert.equal(status(p), 'Из текущей аттестации: 6 дисциплин. Не поместилось: 2 (в калькуляторе 6 строк).');
+  assert.equal(p.d.querySelector('.univer-app-gpa-add').hidden, true);
   p.close();
 });
 
-test('a 0–100 score picks the letter from the page scale; FX and F are not counted, and the credits line agrees', async () => {
+test('no empty cards: «Добавить дисциплину» opens one; a 0–100 score picks the letter from the page scale', async () => {
   const p = page(''); apply(p);
+  await settle();
+  assert.equal(shownRows(p).length, 0);
+  assert.equal(status(p), 'В текущей аттестации нет дисциплин.');
+  const add = p.d.querySelector('.univer-app-gpa-add');
+  assert.equal(add.textContent, 'Добавить дисциплину');
+  trustedClick(p.w, add); trustedClick(p.w, add); await tick();
+  assert.equal(shownRows(p).length, 2);
   const [first, second] = records(p);
+  assert.equal(p.d.activeElement, second.querySelector('input[type=text]'));
+  // A row added by hand keeps the name as a field.
+  assert.equal(first.querySelector('.univer-app-gpa-name').hidden, true);
+  assert.equal(first.querySelector('input[type=text]').placeholder, 'Название дисциплины');
   await type(p, first.querySelector('.credit-input'), '5');
   const score = first.querySelector('.univer-app-gpa-score');
   await type(p, score, '91');
@@ -142,7 +207,7 @@ test('a 0–100 score picks the letter from the page scale; FX and F are not cou
   assert.equal(notes(p)[1], 'Не считается: выберите оценку или введите балл');
   await type(p, second.querySelector('.mark-select'), '0', 'change');
   assert.equal(notes(p)[1], 'Калькулятор сайта не считает F (0)');
-  // The F row is in neither the site's total nor the credits under it.
+  // The F row is in neither the site's total nor the credits beside it.
   assert.equal(p.d.getElementById('resultCell').textContent, '2.00');
   assert.equal(meta(p), '1 дисциплина · 5 кредитов');
   // A blank choice drops a score that would say otherwise.
@@ -152,36 +217,44 @@ test('a 0–100 score picks the letter from the page scale; FX and F are not cou
   p.close();
 });
 
-test('typing starts no adapter pass; a fill does, so spare rows are looked at again', async () => {
+test('the calculator starts no adapter pass: typing, a read, an added and a removed row are all quiet', async () => {
   const p = page(attestation(done)); apply(p);
   p.watch();
+  await settle();
   const first = records(p)[0];
   await type(p, first.querySelector('.credit-input'), '5');
   await type(p, first.querySelector('.univer-app-gpa-score'), '91');
-  await tick();
+  trustedClick(p.w, p.d.querySelector('.univer-app-gpa-add')); await tick();
+  trustedClick(p.w, first.querySelector('.univer-app-gpa-remove')); await tick();
+  await fill(p); await tick();
   assert.ok(p.quiet > 0);
   assert.equal(p.loud, 0);
-  await fill(p); await tick();
-  assert.ok(p.loud > 0);
   p.close();
 });
 
 test('«Убрать» moves the rows below up and the site counts again; release removes every addition', async () => {
   const p = page(attestation(done)); apply(p);
-  await fill(p);
-  trustedClick(p.w, records(p)[0].querySelector('.univer-app-gpa-remove')); await tick();
-  assert.deepEqual(records(p).slice(0, 3).map(r => r.querySelector('input[type=text]').value), ['Дискретная математика', 'Психология', '']);
-  assert.equal(p.d.getElementById('resultCell').textContent, '3.33');
-  assert.equal(meta(p), '1 дисциплина · 4 кредита');
-  assert.equal(records(p)[2].querySelector('.univer-app-gpa-remove').hidden, true);
+  await settle();
+  const remove = records(p)[0].querySelector('.univer-app-gpa-remove');
+  assert.equal(remove.getAttribute('aria-label'), 'Убрать строку: Алгоритмы');
+  trustedClick(p.w, remove); await tick();
+  assert.deepEqual(records(p).slice(0, 4).map(r => r.querySelector('input[type=text]').value), ['Дискретная математика', 'Психология', 'Философия', '']);
+  assert.equal(p.d.getElementById('resultCell').textContent, ((3.33 * 4 + 1.67 * 3) / 7).toFixed(2));
+  assert.equal(meta(p), '2 дисциплины · 7 кредитов');
+  assert.equal(shownRows(p).length, 3);
+  assert.equal(hints(p)[1], 'По текущим баллам (РК1 60), итога ещё нет');
   // The scale is the screens' folded one; the calculator still reads the site's table behind it.
   assert.ok(p.d.querySelector('.univer-scr-grades') && p.d.getElementById('scale').closest('.univer-scr-source'));
   release(p);
-  assert.equal(p.d.querySelectorAll('[class*=univer-app-gpa],#univer-gpa-style').length, 0);
+  assert.equal(p.d.querySelectorAll('[class*=univer-app-gpa],#univer-gpa-style,[data-univer-gpa-off],#gpa-table [placeholder]').length, 0);
   assert.equal(records(p)[0].querySelector('input[type=text]').value, 'Дискретная математика');
-  // A new width releases and applies again: the row still waits for its final grade, and a typed score is back.
-  apply(p);
-  assert.match(notes(p)[1], /Итоговой оценки ещё нет/);
+  // A new width releases and applies again: nothing is read anew, the cards and their notes are back.
+  apply(p); await settle();
+  assert.equal(p.asked.length, 1);
+  assert.equal(shownRows(p).length, 3);
+  assert.equal(records(p)[0].querySelector('.univer-app-gpa-name').textContent, 'Дискретная математика');
+  assert.equal(hints(p)[1], 'По текущим баллам (РК1 60), итога ещё нет');
+  assert.match(notes(p)[2], /^Ни итога, ни баллов ещё нет/);
   await type(p, records(p)[0].querySelector('.univer-app-gpa-score'), '77');
   release(p); apply(p);
   assert.equal(records(p)[0].querySelector('.univer-app-gpa-score').value, '77');
@@ -191,12 +264,15 @@ test('«Убрать» moves the rows below up and the site counts again; releas
 
 test('Kazakh and English words', async () => {
   const p = page(attestation(done)); apply(p, 'kz');
-  assert.equal(p.d.querySelector('.univer-app-gpa-fill').textContent, 'Аттестациядан толтыру');
-  await fill(p);
+  assert.equal(p.d.querySelector('.univer-app-gpa-fill').textContent, 'Аттестациядан жаңарту');
+  await settle();
   assert.equal(notes(p)[0], 'A · үлесі 4 × 5 = 20');
+  assert.match(p.d.getElementById('univer-gpa-style').textContent, /content:"Кредит"/);
   apply(p, 'en');
-  assert.equal(p.d.querySelector('.univer-app-gpa-fill').textContent, 'Fill in from attestation');
-  assert.equal(p.d.querySelector('.univer-app-gpa-remove').textContent, 'Remove');
+  assert.equal(p.d.querySelector('.univer-app-gpa-fill').textContent, 'Refresh from attestation');
+  assert.equal(p.d.querySelector('.univer-app-gpa-add').textContent, 'Add a course');
   assert.equal(notes(p)[1], 'B+ · share 3.33 × 4 = 13.32');
+  assert.equal(hints(p)[2], 'From the current scores (РК1 60), no final grade yet');
+  assert.match(p.d.getElementById('univer-gpa-style').textContent, /content:"Credits"/);
   p.close();
 });

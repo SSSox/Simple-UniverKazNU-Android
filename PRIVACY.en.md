@@ -27,7 +27,7 @@ The app is an unofficial client of the [Univer KazNU](https://univer.kaznu.kz/) 
 - The app does **not** collect analytics, show ads, use third-party tracking SDKs or send data to the developer.
 - The Univer site puts Google Analytics on its pages. The app does not load it: in the site window and in the documents and Moodle window, requests to Google Analytics and Google Tag Manager never reach the network, so Google Analytics does not receive which pages you open. The links window does not block them. Pages may still include other third-party services themselves; the app does not add them. Third-party cookies are disabled in the WebView.
 - Distance-course task information is read from the same Univer pages you would open manually and cached for 5 minutes in the site tab only.
-- In the GPA calculator, «Fill in from attestation» reads Univer's current attestation page (one read request, on your tap) and puts the courses, credits and letters into the calculator's fields. These values are stored nowhere and are gone once the page is closed.
+- When it opens, the GPA calculator reads Univer's current attestation page (one read request, and one more for each tap on «Refresh from attestation») and puts the courses, credits, letters and midterm scores into the calculator's fields. These values are stored nowhere and are gone once the page is closed.
 - The update file is downloaded only after you tap "Install", is kept in the app's temporary folder and is deleted after installation.
 - Cloud backup of app data and transfer to another device are disabled.
 
