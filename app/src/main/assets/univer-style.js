@@ -515,6 +515,12 @@
 :root.univer-mobile.univer-app-document, :root.univer-mobile.univer-app-document body { background:var(--u-bg)!important; }
 :root.univer-mobile.univer-app-document body { box-sizing:border-box; max-width:1040px!important; margin:24px auto!important; padding:40px 48px!important; background:#fff!important; border:1px solid var(--u-line); border-radius:12px; box-shadow:var(--u-shadow); color:#1d2b39!important; }
 :root.univer-mobile.univer-app-document .noprint a { border-radius:8px; }
+:root.univer-mobile.univer-app-document #content div:has(> div[style*="width:35.5%"]) { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 16px; }
+:root.univer-mobile.univer-app-document #content div:has(> div[style*="width:35.5%"]) > div { float:none!important; width:auto!important; min-width:0; margin:0!important; padding:0!important; border:0!important; }
+:root.univer-mobile.univer-app-document #content div:has(> div[style*="width:35.5%"]) > div[style*="width:35.5%"] { grid-column:1; grid-row:1; }
+:root.univer-mobile.univer-app-document #content div:has(> div[style*="width:35.5%"]) > div[style*="width:51%"] { grid-column:1; grid-row:2; }
+:root.univer-mobile.univer-app-document #content div:has(> div[style*="width:35.5%"]) > div[style*="width:13%"] { grid-column:2; grid-row:1 / span 2; font-weight:600; font-variant-numeric:tabular-nums; }
+:root.univer-mobile.univer-app-document #content div:has(> div[style*="width:35.5%"]) div { float:none!important; width:auto!important; padding-left:0!important; }
 :root.univer-mobile.univer-app-document .univer-app-table-scroll { box-shadow:none; border-radius:8px!important; }
 :root.univer-mobile.univer-app-document .univer-app-table-scroll .univer-app-table-scroll { border:0!important; margin:0!important; }
 :root.univer-mobile.univer-app-document .univer-app-pairs>tbody>tr { margin:0!important; border:0!important; border-bottom:1px solid var(--u-line)!important; border-radius:0!important; box-shadow:none!important; }
@@ -912,6 +918,15 @@ html:root:root.univer-mobile .univer-app-materials .univer-app-material-details 
 html:root:root.univer-mobile .univer-app-materials .univer-app-material-details svg.star { padding:13px min(13px, calc((100% - 115px) / 10)); }
 /* Room after the last row of a page for «Наверх» (48 px, 28 px over the bottom edge, kept in its corner): the last row scrolls clear of it. */
 html:root.univer-mobile:not(.univer-app-document) body::after { content:''; display:block; height:92px; }
+/* The site's assistant (#kc-root, its window is the site's own iframe): on a phone its bar takes the palette, a roomier close target
+   and the app's type, in the dark too. Below 481 px only, where the site makes the window full screen. */
+@media (max-width:480px) {
+html:root.univer-mobile #kc-root .kc-box { grid-template-rows:56px 1fr!important; background:var(--u-surface)!important; }
+html:root.univer-mobile #kc-root .kc-header { height:56px; padding:4px 4px 4px 16px; background:var(--u-surface); border-bottom:1px solid var(--u-line); }
+html:root.univer-mobile #kc-root .kc-title { font:600 16px/1.25 var(--u-font); color:var(--u-ink); }
+html:root.univer-mobile #kc-root .kc-close { width:48px; height:48px; border-radius:50%; font-size:28px; line-height:1; color:var(--u-muted); }
+html:root.univer-mobile #kc-root .kc-close:active { background:var(--u-surface-2); }
+}
 /* A row's action (Е-услуги → Услуги: «Подать заявку») ends before the button's column, so the button never covers it at any
    scroll stop: the window less the row's start (40 px), the button's edge and gap (24 px) and the widest label, «Back to top»
    (58 px of icon and padding and 5.4em of text, growing with the text size as the button does). A longer label wraps.
@@ -1723,18 +1738,16 @@ html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-type:not([
 html:root:root:root:root.univer-mobile #l4 h3.univer-app-attendance-log-title { margin:0 -12px!important; padding:9px 12px!important; border:0; border-bottom:1px solid var(--u-line); border-radius:11px 11px 0 0; background:var(--u-surface-2); color:var(--u-ink)!important; font-size:var(--u-fs-body)!important; font-weight:600; line-height:1.4; }
 /* Grades by class (univer-attendance.js workList), under each class type's tables: the date, the teacher's label with the syllabus topic under it, the score out of the syllabus maximum. */
 html:root:root:root:root.univer-mobile #l4 ul.univer-app-works { display:block; list-style:none!important; margin:10px 0 2px!important; padding:0!important; border-top:1px solid var(--u-line); }
-html:root:root:root:root.univer-mobile #l4 li.univer-app-work { display:grid; grid-template-columns:52px minmax(0,1fr) auto; align-items:baseline; gap:2px 12px; margin:0!important; padding:8px 4px!important; border:0!important; border-bottom:1px solid var(--u-line)!important; background:none!important; color:var(--u-text); font-size:14px!important; line-height:1.4!important; text-align:start; }
+html:root:root:root:root.univer-mobile #l4 li.univer-app-work { display:grid; grid-template-columns:52px minmax(0,1fr) auto; align-items:start; gap:2px 12px; margin:0!important; padding:8px 4px!important; border:0!important; border-bottom:1px solid var(--u-line)!important; background:none!important; color:var(--u-text); font-size:14px!important; line-height:1.4!important; text-align:start; }
 html:root:root:root:root.univer-mobile #l4 li.univer-app-work::before { content:none!important; }
 html:root:root:root:root.univer-mobile #l4 li.univer-app-work[hidden] { display:none!important; }
-html:root:root:root:root.univer-mobile #l4 .univer-app-work-date { color:var(--u-muted); font-size:13px; font-variant-numeric:tabular-nums; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-work-date { color:var(--u-text); font-size:13.5px; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.45; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-work-main { display:flex; flex-direction:column; gap:2px; min-width:0; }
-html:root:root:root:root.univer-mobile #l4 .univer-app-work-name { color:var(--u-ink); font-weight:600; }
-html:root:root:root:root.univer-mobile #l4 .univer-app-work-topic { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; color:var(--u-muted); font-size:13px; overflow-wrap:anywhere; }
-html:root:root:root:root.univer-mobile #l4 .univer-app-work-topic[data-missing] { font-style:italic; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-work-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; color:var(--u-ink); font-size:15px; font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-work-topic { color:var(--u-muted); font-size:13px; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-work-score { white-space:nowrap; text-align:end; }
-html:root:root:root:root.univer-mobile #l4 .univer-app-work-score>b { color:var(--u-ink); font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-work-score>b { color:var(--u-band-ink,var(--u-ink)); font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-work-score>small { margin-left:4px; color:var(--u-muted); font-size:12.5px; }
-html:root:root:root:root.univer-mobile #l4 p.univer-app-work-note { margin:0!important; padding:8px 0 4px!important; border:0!important; color:var(--u-muted); font-size:12.5px!important; line-height:1.4!important; text-align:start; }
 @media (max-width:420px) { html:root:root:root:root.univer-mobile #l4 li.univer-app-work { grid-template-columns:44px minmax(0,1fr) auto; gap:2px 8px; } }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-rows { width:100%!important; table-layout:fixed!important; border:0!important; border-spacing:0!important; background:none!important; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-rows>tbody>tr>td { height:auto!important; padding:0!important; border:0!important; background:none!important; }

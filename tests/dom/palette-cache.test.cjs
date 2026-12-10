@@ -41,3 +41,13 @@ test('without storage the stylesheet is still darkened', () => {
   assert.equal(fill(w, CSS), w.__univerPaletteV1.darken(CSS));
   w.close();
 });
+
+test('in the dark the printed syllabus control rows and headings take dark counterparts of their inline pink and grey', () => {
+  const w = page();
+  w.document.body.innerHTML = '<table><thead style="background-color: #d5d5d5;"><tr><th>Неделя</th></tr></thead><tbody><tr style="background-color: #f0d1d1;"><td>Рубежный контроль 1</td></tr></tbody></table>';
+  w.__univerPaletteV1.sync(w.document, true);
+  const css = w.document.getElementById('univer-app-site-dark').textContent;
+  assert.match(css, /\[style\*="background-color: #f0d1d1" i\][^{]*\{background-color:#3a2528!important/);
+  assert.match(css, /\[style\*="background-color: #d5d5d5" i\][^{]*\{background-color:#2a3441!important/);
+  w.close();
+});

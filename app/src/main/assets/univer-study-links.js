@@ -149,15 +149,20 @@
     function courseHref(name) { return findCourse(courses, name)?.href || ''; }
     // The rows of the student's own syllabus for one journal course, looked up as the syllabus list does: the course's
     // printed syllabi, the one written for the student's programme, its rows. null when there is none or it cannot be read.
+    // null: there is no such syllabus; undefined: it could not be read now (not switched on, overtaken by a new page, a failed request).
     async function ownPlan(name) {
         var api = syllabus(), epoch = generation, who = owner;
-        if (!enabled || typeof api?.ownPlan !== 'function') return null;
-        var course = findCourse(await loadCourses(), name);
-        if (!course || !current(epoch, who)) return null;
-        var hrefs = printed(await loadItems(course, false, true));
-        if (!hrefs.length || !current(epoch, who)) return null;
-        var rows = await api.ownPlan(hrefs, course.href);
-        return current(epoch, who) ? rows : null;
+        if (!enabled || typeof api?.ownPlan !== 'function') return undefined;
+        try {
+            var course = findCourse(await loadCourses(), name);
+            if (!current(epoch, who)) return undefined;
+            if (!course) return null;
+            var hrefs = printed(await loadItems(course, false, true));
+            if (!current(epoch, who)) return undefined;
+            if (!hrefs.length) return null;
+            var rows = await api.ownPlan(hrefs, course.href);
+            return current(epoch, who) ? rows : undefined;
+        } catch (_) { return undefined; }
     }
     function printed(items) { return items.filter(item => item.print).map(item => item.href); }
     async function warmOwn(api, epoch, who) {

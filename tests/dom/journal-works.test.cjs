@@ -35,23 +35,26 @@ const journal = '<table><tr id="l4"><td><table class="mt"><tr><td class="ct">Ж�
   '<tr><td class="ct"><b>РК1 (100): </b>27 <b>РК2 (100): </b>19</td></tr></table></td></tr></table>';
 
 function page(options) {
-  const o = Object.assign({mark: 'a1', fail: false, scripts: ['univer-dom.js', 'univer-study-links.js', 'univer-syllabus.js', 'univer-attendance.js']}, options);
+  const o = Object.assign({mark: 'a1', fail: false, flaky: 0, scripts: ['univer-dom.js', 'univer-study-links.js', 'univer-syllabus.js', 'univer-attendance.js']}, options);
   const dom = new JSDOM(journal, {url: 'https://univer.kaznu.kz/student/attendance/full/2026/1', runScripts: 'outside-only'});
   const w = dom.window, requests = [];
   Object.defineProperty(w.document, 'readyState', {value: 'complete', configurable: true});
   if (o.mark) w.localStorage.setItem('univer.app.account.v1', o.mark);
+  let dropped = 0;
   w.fetch = async address => {
     requests.push(address);
+    if (dropped < o.flaky) { dropped++; throw new Error('network'); }
     const body = o.fail ? undefined : SITE[address];
     return body === undefined ? {ok: false, status: 404, url: 'https://univer.kaznu.kz' + address, text: async () => ''} : {ok: true, status: 200, url: 'https://univer.kaznu.kz' + address, text: async () => body};
   };
   o.scripts.forEach(name => w.eval(read(name)));
   const apply = () => { w.__univerStudyV1?.apply('ru'); w.__univerAttendanceV1.apply('ru'); };
-  const settle = async () => { for (let i = 0; i < 200 && w.document.querySelector('.univer-app-work-note[data-state=pending]'); i++) await new Promise(resolve => setTimeout(resolve, 5)); };
+  const settle = async () => { for (let i = 0; i < 600 && w.document.querySelector('ul.univer-app-works[data-plan=pending]'); i++) await new Promise(resolve => setTimeout(resolve, 5)); };
   const home = id => w.document.getElementById(id).closest('.univer-app-attendance-log-type') || w.document.getElementById(id).closest('td');
   const rows = id => Array.from(home(id).querySelectorAll('li.univer-app-work')).map(says);
   const note = () => w.document.querySelector('.univer-app-work-note');
-  return {w, d: w.document, requests, apply, settle, rows, note, close: () => w.close()};
+  const plan = () => w.document.querySelector('ul.univer-app-works').dataset.plan;
+  return {w, d: w.document, requests, apply, settle, rows, note, plan, close: () => w.close()};
 }
 
 test('a syllabus row matches the journal label by its name, a combined СРО/СРОП label by its week, and a consultation never', () => {
@@ -69,16 +72,17 @@ test('a syllabus row matches the journal label by its name, a combined СРО/С
   dom.window.close();
 });
 
-test('an open course lists each grade under its class type with the syllabus topic and maximum, and says where topics come from', async () => {
+test('an open course lists each grade under its class type with the syllabus topic and maximum, with no explaining note', async () => {
   const p = page(), original = p.d.querySelector('#l4').innerHTML;
   p.apply();
-  assert.equal(p.note().textContent, 'Ищу темы в вашем силлабусе…');
-  assert.deepEqual(p.rows('seminars'), ['19.10 семинар 2 20', '23.10 семинар 9 7'], 'the label stands alone until the syllabus is read; an absence is not a grade');
+  assert.equal(p.plan(), 'pending');
+  assert.deepEqual(p.rows('seminars'), ['19.10 Семинар 2 20', '23.10 Семинар 9 7'], 'the label stands alone until the syllabus is read; an absence is not a grade');
   await p.settle(); p.apply();
-  assert.equal(p.note().dataset.state, 'ready');
-  assert.equal(p.note().textContent, 'Темы взяты из вашего силлабуса по номеру занятия. В журнале их нет.');
-  assert.deepEqual(p.rows('seminars'), ['19.10 семинар 2 Источники по истории степи 20 из 25', '23.10 семинар 9 в силлабусе нет такого занятия 7']);
-  assert.deepEqual(p.rows('sro'), ['05.11 СРО/СРОП 8 Эссе о городах Великого шёлкового пути 19 из 20']);
+  assert.equal(p.plan(), 'ready');
+  assert.equal(p.note(), null, 'no line about where the topics come from, with or without the syllabus');
+  // The topic leads, the label under it; a class the syllabus does not list keeps its label alone.
+  assert.deepEqual(p.rows('seminars'), ['19.10 Источники по истории степи Семинар 2 20 из 25', '23.10 Семинар 9 7']);
+  assert.deepEqual(p.rows('sro'), ['05.11 Эссе о городах Великого шёлкового пути СРО/СРОП 8 19 из 20']);
   assert.deepEqual(p.rows('lectures'), [], 'a table without graded cells gets no list');
   assert.ok(p.requests.includes('/student/interactive/syllabus/print/9001/2'), 'the printed syllabus is read with GET');
   // The class-type filter hides the other types' lists with their tables.
@@ -91,25 +95,35 @@ test('an open course lists each grade under its class type with the syllabus top
   p.close();
 });
 
-test('in English the score reads "of", and without a syllabus the grades keep their labels with an honest note', async () => {
+test('in English the score reads "of", and without a syllabus the grades keep their labels and no note', async () => {
   const p = page({fail: true});
   p.w.__univerStudyV1.apply('en'); p.w.__univerAttendanceV1.apply('en');
-  await p.settle(); p.w.__univerAttendanceV1.apply('en');
-  assert.equal(p.note().textContent, 'No topics: your syllabus was not found.');
-  assert.deepEqual(p.rows('seminars'), ['19.10 семинар 2 20', '23.10 семинар 9 7']);
+  await new Promise(resolve => setTimeout(resolve, 100)); p.w.__univerAttendanceV1.apply('en'); // a failed reading is asked again a few seconds later
+  assert.equal(p.note(), null);
+  assert.deepEqual(p.rows('seminars'), ['19.10 Семинар 2 20', '23.10 Семинар 9 7']);
   p.close();
   const q = page();
   q.w.__univerStudyV1.apply('en'); q.w.__univerAttendanceV1.apply('en');
   await q.settle(); q.w.__univerAttendanceV1.apply('en');
-  assert.deepEqual(q.rows('sro'), ['05.11 СРО/СРОП 8 Эссе о городах Великого шёлкового пути 19 of 20']);
+  assert.deepEqual(q.rows('sro'), ['05.11 Эссе о городах Великого шёлкового пути СРО/СРОП 8 19 of 20']);
   q.close();
+});
+
+test('a reading that fails for a moment is asked again and the topics still arrive', async () => {
+  // The first request of the course list drops (a network hiccup); that is not "no syllabus", so the page asks again.
+  const p = page({flaky: 1});
+  p.apply(); await p.settle(); p.apply();
+  assert.equal(p.plan(), 'ready');
+  assert.deepEqual(p.rows('seminars'), ['19.10 Источники по истории степи Семинар 2 20 из 25', '23.10 Семинар 9 7']);
+  p.close();
 });
 
 test('a page without the study links module (or the syllabus module) shows the grades and never waits', () => {
   const p = page({scripts: ['univer-dom.js', 'univer-attendance.js']});
   p.w.__univerAttendanceV1.apply('ru');
-  assert.equal(p.note().dataset.state, 'none');
-  assert.deepEqual(p.rows('seminars'), ['19.10 семинар 2 20', '23.10 семинар 9 7']);
+  assert.equal(p.plan(), 'none');
+  assert.equal(p.note(), null);
+  assert.deepEqual(p.rows('seminars'), ['19.10 Семинар 2 20', '23.10 Семинар 9 7']);
   assert.equal(p.requests.length, 0);
   p.close();
 });

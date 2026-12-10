@@ -70,9 +70,9 @@
     var expanded = new Map(), moves = [], logAnimations = new Map();
     var TYPES = ['lecture', 'seminar', 'sro'];
     var WORDS = {
-        en: {all:'All classes', lecture:'Lectures', seminar:'Seminars', sro:'Independent work', filter:'Class type', kind:'Class type', total:'Total', outOf:'of', totals:'Totals by class type', overall:'Overall course total', empty:'No classes of this type', ungraded:'No grades yet', none:'none', note:'The overall course total includes every class type.', lectureLabel:'Lecture', seminarLabel:'Seminar', sroLabel:'Independent work', overview:'Course summary', showDetails:'Show class log', hideDetails:'Hide class log', courses:'Courses', allCourses:'All', noClasses:'No classes yet', low:'Below 50', pass:'Satisfactory', good:'Good', top:'Excellent', short:'{left} short of {at}', reached:'Every mark reached', goal:'Goal', noGoal:'None', goalReached:'Goal reached', absences:'Absences', absenceKinds:{lecture:'lectures', seminar:'seminars', sro:'independent work', other:'other'}, fresh:'new', freshSaid:'new since your last visit', legend:'Score colours', legendLow:'below 50: short', legendPass:'50–69: satisfactory, scholarship at risk', legendGood:'70–89: good', legendTop:'90 and above: excellent', report:'Share grades: PDF or image', works:'Grades by class', workNote:'Topics come from your syllabus by class number. The journal does not list them.', workPending:'Looking up topics in your syllabus…', workNone:'No topics: your syllabus was not found.', workMissing:'not in the syllabus'},
-        kz: {all:'Барлық сабақтар', lecture:'Дәрістер', seminar:'Семинарлар', sro:'СӨЖ', filter:'Сабақ түрі', kind:'Сабақ түрі', total:'Барлығы', outOf:'/', totals:'Сабақ түрлері бойынша қорытынды', overall:'Пән бойынша жалпы қорытынды', empty:'Бұл түрдегі сабақтар жоқ', ungraded:'Бағалар әлі қойылмаған', none:'жоқ', note:'Пән бойынша жалпы қорытынды сабақтардың барлық түрін қамтиды.', lectureLabel:'Дәріс', seminarLabel:'Семинар', sroLabel:'СӨЖ', overview:'Пәндер бойынша қорытынды', showDetails:'Сабақ журналын көрсету', hideDetails:'Сабақ журналын жасыру', courses:'Пәндер', allCourses:'Барлығы', noClasses:'Сабақтар әлі жоқ', low:'Балл жетпейді', pass:'Қанағаттанарлық', good:'Жақсы', top:'Өте жақсы', short:'{at} шегіне {left} жетпейді', reached:'Барлық шектен өтті', goal:'Мақсат', noGoal:'Жоқ', goalReached:'Мақсатқа жетті', absences:'Қатыспаған сабақтар', absenceKinds:{lecture:'дәріс', seminar:'семинар', sro:'СӨЖ', other:'басқа'}, fresh:'жаңа', freshSaid:'соңғы кіруден кейін жаңа', legend:'Балл түстері', legendLow:'50-ден төмен: балл жетпейді', legendPass:'50–69: қанағаттанарлық, стипендия қауіпте', legendGood:'70–89: жақсы', legendTop:'90 және жоғары: өте жақсы', report:'Үлгерімді бөлісу: PDF не сурет', works:'Сабақтар бойынша бағалар', workNote:'Тақырыптар силлабусыңыздан сабақ нөмірі бойынша алынды. Журналда олар жоқ.', workPending:'Силлабусыңыздан тақырыптар ізделуде…', workNone:'Тақырып жоқ: силлабусыңыз табылмады.', workMissing:'силлабуста бұл сабақ жоқ'},
-        ru: {all:'Все занятия', lecture:'Лекции', seminar:'Семинары', sro:'СРО', filter:'Тип занятий', kind:'Вид занятий', total:'Итого', outOf:'из', totals:'Итоги по видам занятий', overall:'Общий итог предмета', empty:'Нет занятий этого вида', ungraded:'Оценки пока не выставлены', none:'нет', note:'Общий итог предмета учитывает все виды занятий.', lectureLabel:'Лекция', seminarLabel:'Семинар', sroLabel:'СРО / СРОП', overview:'Сводка по предметам', showDetails:'Показать журнал занятий', hideDetails:'Скрыть журнал занятий', courses:'Предметы', allCourses:'Все', noClasses:'Занятия пока не добавлены', low:'Недобор', pass:'Удовлетворительно', good:'Хорошо', top:'Отлично', short:'ещё {left} до {at}', reached:'Все пороги пройдены', goal:'Цель', noGoal:'Нет', goalReached:'Цель достигнута', absences:'Пропуски', absenceKinds:{lecture:'лекции', seminar:'семинары', sro:'СРО', other:'другие'}, fresh:'новое', freshSaid:'новое с прошлого захода', legend:'Цвета баллов', legendLow:'ниже 50: недобор', legendPass:'50–69: удовлетворительно, стипендия под риском', legendGood:'70–89: хорошо', legendTop:'90 и выше: отлично', report:'Поделиться успеваемостью: PDF или картинка', works:'Оценки по занятиям', workNote:'Темы взяты из вашего силлабуса по номеру занятия. В журнале их нет.', workPending:'Ищу темы в вашем силлабусе…', workNone:'Тем нет: ваш силлабус не найден.', workMissing:'в силлабусе нет такого занятия'}
+        en: {all:'All classes', lecture:'Lectures', seminar:'Seminars', sro:'Independent work', filter:'Class type', kind:'Class type', total:'Total', outOf:'of', totals:'Totals by class type', overall:'Overall course total', empty:'No classes of this type', ungraded:'No grades yet', none:'none', note:'The overall course total includes every class type.', lectureLabel:'Lecture', seminarLabel:'Seminar', sroLabel:'Independent work', overview:'Course summary', showDetails:'Show class log', hideDetails:'Hide class log', courses:'Courses', allCourses:'All', noClasses:'No classes yet', low:'Below 50', pass:'Satisfactory', good:'Good', top:'Excellent', short:'{left} short of {at}', reached:'Every mark reached', goal:'Goal', noGoal:'None', goalReached:'Goal reached', absences:'Absences', absenceKinds:{lecture:'lectures', seminar:'seminars', sro:'independent work', other:'other'}, fresh:'new', freshSaid:'new since your last visit', legend:'Score colours', legendLow:'below 50: short', legendPass:'50–69: satisfactory, scholarship at risk', legendGood:'70–89: good', legendTop:'90 and above: excellent', report:'Share grades: PDF or image', works:'Grades by class',},
+        kz: {all:'Барлық сабақтар', lecture:'Дәрістер', seminar:'Семинарлар', sro:'СӨЖ', filter:'Сабақ түрі', kind:'Сабақ түрі', total:'Барлығы', outOf:'/', totals:'Сабақ түрлері бойынша қорытынды', overall:'Пән бойынша жалпы қорытынды', empty:'Бұл түрдегі сабақтар жоқ', ungraded:'Бағалар әлі қойылмаған', none:'жоқ', note:'Пән бойынша жалпы қорытынды сабақтардың барлық түрін қамтиды.', lectureLabel:'Дәріс', seminarLabel:'Семинар', sroLabel:'СӨЖ', overview:'Пәндер бойынша қорытынды', showDetails:'Сабақ журналын көрсету', hideDetails:'Сабақ журналын жасыру', courses:'Пәндер', allCourses:'Барлығы', noClasses:'Сабақтар әлі жоқ', low:'Балл жетпейді', pass:'Қанағаттанарлық', good:'Жақсы', top:'Өте жақсы', short:'{at} шегіне {left} жетпейді', reached:'Барлық шектен өтті', goal:'Мақсат', noGoal:'Жоқ', goalReached:'Мақсатқа жетті', absences:'Қатыспаған сабақтар', absenceKinds:{lecture:'дәріс', seminar:'семинар', sro:'СӨЖ', other:'басқа'}, fresh:'жаңа', freshSaid:'соңғы кіруден кейін жаңа', legend:'Балл түстері', legendLow:'50-ден төмен: балл жетпейді', legendPass:'50–69: қанағаттанарлық, стипендия қауіпте', legendGood:'70–89: жақсы', legendTop:'90 және жоғары: өте жақсы', report:'Үлгерімді бөлісу: PDF не сурет', works:'Сабақтар бойынша бағалар',},
+        ru: {all:'Все занятия', lecture:'Лекции', seminar:'Семинары', sro:'СРО', filter:'Тип занятий', kind:'Вид занятий', total:'Итого', outOf:'из', totals:'Итоги по видам занятий', overall:'Общий итог предмета', empty:'Нет занятий этого вида', ungraded:'Оценки пока не выставлены', none:'нет', note:'Общий итог предмета учитывает все виды занятий.', lectureLabel:'Лекция', seminarLabel:'Семинар', sroLabel:'СРО / СРОП', overview:'Сводка по предметам', showDetails:'Показать журнал занятий', hideDetails:'Скрыть журнал занятий', courses:'Предметы', allCourses:'Все', noClasses:'Занятия пока не добавлены', low:'Недобор', pass:'Удовлетворительно', good:'Хорошо', top:'Отлично', short:'ещё {left} до {at}', reached:'Все пороги пройдены', goal:'Цель', noGoal:'Нет', goalReached:'Цель достигнута', absences:'Пропуски', absenceKinds:{lecture:'лекции', seminar:'семинары', sro:'СРО', other:'другие'}, fresh:'новое', freshSaid:'новое с прошлого захода', legend:'Цвета баллов', legendLow:'ниже 50: недобор', legendPass:'50–69: удовлетворительно, стипендия под риском', legendGood:'70–89: хорошо', legendTop:'90 и выше: отлично', report:'Поделиться успеваемостью: PDF или картинка', works:'Оценки по занятиям',}
     };
     // The journal opens with every course and class type each time; the choice is not kept. A tap on a course in the
     // home overview or in Текущая аттестация hands that course over once: it is read and removed here, so a refresh or
@@ -341,33 +341,40 @@
         else { known = {state:'pending', entries:null}; planQueue.push(group); }
         plans.set(group.token, known); pumpPlans(); return known;
     }
+    // A reading that failed or was overtaken (undefined) is asked again a few times; only a syllabus that is not there (null) ends as none.
+    var planTries = new Map();
     function pumpPlans() {
         if (planBusy || !planQueue.length) return;
         planBusy = true;
         var group = planQueue.shift(), epoch = planEpoch;
-        Promise.resolve().then(() => window.__univerStudyV1.ownPlan(group.name)).then(rows => Array.isArray(rows) ? rows : null, () => null).then(rows => {
+        Promise.resolve().then(() => window.__univerStudyV1.ownPlan(group.name)).then(rows => rows === null || Array.isArray(rows) ? rows : undefined, () => undefined).then(rows => {
             if (epoch !== planEpoch) return;
-            planBusy = false; plans.set(group.token, {state:rows ? 'ready' : 'none', entries:rows});
-            if (state) redraw();
+            planBusy = false;
+            var tries = (planTries.get(group.token) || 0) + 1;
+            if (rows === undefined && tries < 4) {
+                planTries.set(group.token, tries);
+                setTimeout(() => { if (epoch === planEpoch) { planQueue.push(group); pumpPlans(); } }, 1500 * tries);
+            } else { plans.set(group.token, {state:Array.isArray(rows) ? 'ready' : 'none', entries:Array.isArray(rows) ? rows : null}); if (state) redraw(); }
             pumpPlans();
         });
     }
+    // One row per grade: the date, what it was for (the syllabus topic when known, else the teacher's label, which is
+    // then the only line) with the label under the topic, and the score against its maximum in the colour of its band.
     function workList(lesson, plan) {
         var items = [].concat(...lesson.tables.map(worksOf)); if (!items.length) return null;
-        var t = text(), list = el('ul', 'univer-app-works'); list.setAttribute('aria-label', t.works);
+        var t = text(), list = el('ul', 'univer-app-works'); list.setAttribute('aria-label', t.works); list.dataset.plan = plan.state;
         items.forEach(item => {
             var li = el('li', 'univer-app-work'), main = el('span', 'univer-app-work-main');
-            main.appendChild(el('b', 'univer-app-work-name', item.label));
             var api = window.__univerSyllabusV1, entry = plan.state === 'ready' && api && api.matchWork ? api.matchWork(plan.entries, item.label) : null;
-            if (plan.state === 'ready') {
-                var topic = el('span', 'univer-app-work-topic');
-                if (entry) { topic.textContent = entry.topic.length > 220 ? entry.topic.slice(0, 220).replace(/\s+\S*$/, '') + '…' : entry.topic; topic.title = entry.topic; }
-                else { topic.textContent = t.workMissing; topic.dataset.missing = 'true'; }
-                main.appendChild(topic);
-            }
+            var label = item.label.charAt(0).toUpperCase() + item.label.slice(1);
+            if (entry) {
+                var topic = entry.topic.length > 220 ? entry.topic.slice(0, 220).replace(/\s+\S*$/, '') + '…' : entry.topic;
+                var name = el('b', 'univer-app-work-name', topic); name.title = entry.topic;
+                main.append(name, el('span', 'univer-app-work-topic', label));
+            } else main.appendChild(el('b', 'univer-app-work-name', label));
             var score = el('span', 'univer-app-work-score');
             score.appendChild(el('b', '', item.value));
-            if (entry && entry.score > 0) score.appendChild(el('small', '', t.outOf + ' ' + number(entry.score)));
+            if (entry && entry.score > 0) { score.appendChild(el('small', '', t.outOf + ' ' + number(entry.score))); band(score, item.value, entry.score); }
             li.append(el('span', 'univer-app-work-date', item.date), main, score); list.appendChild(li);
         });
         return list;
@@ -384,12 +391,6 @@
             anchor.after(list);
         }
         owned.push(list);
-    }
-    function workNote(group) {
-        var plan = planFor(group), t = text(), note = el('p', 'univer-app-work-note');
-        note.dataset.state = plan.state;
-        note.textContent = plan.state === 'ready' ? t.workNote : plan.state === 'pending' ? t.workPending : t.workNone;
-        return note;
     }
     function matrixFacts(table) {
         var rows = ownRows(table), entries = [], grid = [];
@@ -836,8 +837,6 @@
             // Where the topics under the grades come from, shown with the class log.
             var plan = group.heading && hasWorks(group) ? planFor(group) : {state:'none', entries:null};
             group.lessons.forEach(lesson => placeWork(lesson, plan, log));
-            var noteHost = log ? log.log.firstElementChild : open ? box : null;
-            if (noteHost && group.heading && hasWorks(group)) noteHost.insertBefore(workNote(group), noteHost.firstChild);
             if (!log) group.lessons.forEach(lesson => {
                 var nodes = rangeNodes(elements, lesson.start, lesson.end);
                 var show = !excludeCourse && open && (selected === 'all' || selected === lesson.type);
@@ -945,7 +944,7 @@
     }
     function release() {
         restoreLogs(); resetVisibility(); restoreAbsenceMarks(); removeOwned(); restoreLabels();
-        plans.clear(); planQueue = []; planBusy = false; planEpoch++;
+        plans.clear(); planTries.clear(); planQueue = []; planBusy = false; planEpoch++;
         state?.host.remove(); state = null;
     }
     window.__univerAttendanceV1 = {apply, release};

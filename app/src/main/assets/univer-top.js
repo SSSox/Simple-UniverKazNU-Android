@@ -114,7 +114,7 @@
     // phone's row actions end before its column.
     function findSpot() {
         var size = view(), width = Math.ceil(button.getBoundingClientRect().width) || 120;
-        if (anchored) return { side: 'right', lift: raised };
+        if (anchored) return { side: 'right', lift: raised, beside: assistant(size) };
         var sides = [{ side: 'right', left: size.width - edge - width }, { side: 'left', left: edge }];
         for (var s = 0; s < sides.length; s++) {
             if (sides[s].left < 0) continue;
@@ -127,8 +127,24 @@
         }
         return null;
     }
+    // The site's assistant button stands in the same corner: the phone's button goes to its left, level with it, and
+    // comes back to the corner while the assistant's window covers the page.
+    function assistant(size) {
+        var chat = document.getElementById('kc-launch');
+        if (!chat || chat.classList.contains('is-hidden')) return null;
+        var box = chat.getBoundingClientRect();
+        if (!(box.width > 0) || box.right < size.width / 2) return null;
+        return { right: Math.round(size.width - box.left + 10), bottom: Math.round(size.height - box.bottom + (box.height - tall) / 2) };
+    }
     function place(spot) {
         var style = button.style, bottom = spot.lift + 'px';
+        if (spot.beside) {
+            var next = spot.beside.right + 'px';
+            if (style.right !== next) { style.right = next; style.left = 'auto'; }
+            bottom = spot.beside.bottom + 'px';
+            if (style.bottom !== bottom) style.bottom = bottom;
+            return;
+        }
         if (spot.side === 'left') { if (style.left !== edge + 'px') { style.left = edge + 'px'; style.right = 'auto'; } }
         else if (style.right !== edge + 'px') { style.right = edge + 'px'; style.left = 'auto'; }
         if (style.bottom !== bottom) style.bottom = bottom;

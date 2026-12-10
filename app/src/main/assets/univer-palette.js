@@ -192,7 +192,11 @@
             // Notices written as style="color:Green" and the like keep their meaning in a lighter shade.
             ':root.univer-app-dark body :is([style*="color:green" i],[style*="color: green" i],[color="green" i]){color:#7fd6a2!important}',
             ':root.univer-app-dark body :is([style*="color:red" i],[style*="color: red" i],[color="red" i]){color:#ff8c82!important}',
-            ':root.univer-app-dark body :is([style*="color:blue" i],[style*="color: blue" i],[style*="color:navy" i],[style*="color: navy" i],[color="blue" i],[color="navy" i]){color:#8ebbf0!important}');
+            ':root.univer-app-dark body :is([style*="color:blue" i],[style*="color: blue" i],[style*="color:navy" i],[style*="color: navy" i],[color="blue" i],[color="navy" i]){color:#8ebbf0!important}',
+            // The printed syllabus paints its control rows pink and its headings grey with inline colours: the dark counterparts of the same roles.
+            ':root.univer-app-dark body :is([style*="background-color: #f0d1d1" i],[style*="background-color:#f0d1d1" i]){background-color:#3a2528!important;color:#f1dcdc!important}',
+            ':root.univer-app-dark body :is([style*="background-color: #d5d5d5" i],[style*="background-color:#d5d5d5" i]){background-color:#2a3441!important;color:#e6ecf3!important}',
+            ':root.univer-app-dark body :is([style*="background-color: #f0d1d1" i],[style*="background-color: #d5d5d5" i]) :is(td,th,div,span,label,b){color:inherit!important}');
         return out.join('\n');
     }
     function siteStyle(doc, on) {
