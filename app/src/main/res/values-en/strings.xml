@@ -90,6 +90,10 @@
     <string name="schedule_picture_part_other">The neighbouring week could not be read: the picture marks it and shows only the classes of the shown week.</string>
     <string name="nav_attestation">Current attestation</string>
     <string name="nav_distance">Distance courses</string>
+    <string name="tab_schedule">Schedule</string>
+    <string name="tab_grades">Grades</string>
+    <string name="tab_materials">Materials</string>
+    <string name="tab_more">More</string>
     <string name="nav_all_sections">All website sections</string>
     <string name="navigation_menu">Navigation menu</string>
     <string name="refresh">Refresh page</string>

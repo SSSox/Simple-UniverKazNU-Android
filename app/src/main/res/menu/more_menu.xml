@@ -1,0 +1,6 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/more_settings" android:icon="@drawable/ic_settings" android:title="@string/settings" />
+    <item android:id="@+id/more_all_sections" android:icon="@drawable/ic_apps" android:title="@string/nav_all_sections" />
+    <item android:id="@+id/more_downloads" android:icon="@drawable/ic_downloads" android:title="@string/downloads" />
+    <item android:id="@+id/more_notices" android:icon="@drawable/ic_notifications" android:title="@string/notices" />
+</menu>

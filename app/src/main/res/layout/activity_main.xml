@@ -86,6 +86,15 @@
                     android:indeterminate="true" app:trackThickness="3dp" app:showDelay="120"
                     app:showAnimationBehavior="outward" app:hideAnimationBehavior="inward" />
             </FrameLayout>
+            <LinearLayout android:id="@+id/bottom_bar" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/app_bar_line"
+                    android:importantForAccessibility="no" />
+                <com.google.android.material.bottomnavigation.BottomNavigationView android:id="@+id/bottom_nav"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/app_bar"
+                    app:elevation="0dp" app:paddingBottomSystemWindowInsets="false" app:paddingLeftSystemWindowInsets="false" app:paddingRightSystemWindowInsets="false" app:labelVisibilityMode="labeled" app:itemTextAppearanceActive="@style/Univer.BottomLabel" app:itemTextAppearanceInactive="@style/Univer.BottomLabel" app:itemPaddingTop="4dp" app:itemPaddingBottom="4dp"
+                    app:activeIndicatorLabelPadding="2dp" app:menu="@menu/bottom_nav" />
+            </LinearLayout>
         </LinearLayout>
         <FrameLayout android:id="@+id/setup_container" android:layout_width="match_parent"
             android:layout_height="match_parent" android:background="?attr/colorSurface" android:visibility="gone" />

@@ -90,6 +90,10 @@
     <string name="schedule_picture_part_other">Көрші апта оқылмады: суретте ол белгіленген, тек көрсетілген аптаның сабақтары көрсетілген.</string>
     <string name="nav_attestation">Ағымдағы аттестация</string>
     <string name="nav_distance">Қашықтан оқыту курстары</string>
+    <string name="tab_schedule">Кесте</string>
+    <string name="tab_grades">Бағалар</string>
+    <string name="tab_materials">ОӘК</string>
+    <string name="tab_more">Тағы</string>
     <string name="nav_all_sections">Сайттың барлық бөлімдері</string>
     <string name="navigation_menu">Бөлімдер мәзірі</string>
     <string name="refresh">Бетті жаңарту</string>

@@ -166,4 +166,9 @@
         <item name="cornerSizeTopLeft">16dp</item>
         <item name="cornerSizeTopRight">16dp</item>
     </style>
+    <!-- Bottom bar labels: 11sp so "Расписание" fits one of five tabs at 320 dp. -->
+    <style name="Univer.BottomLabel" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">11sp</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
 </resources>

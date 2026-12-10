@@ -350,6 +350,7 @@ class MainActivity : AppCompatActivity() {
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             view.paintSystemBands(bars.top)
+            chrome.keyboard(insets.isVisible(WindowInsetsCompat.Type.ime()))
             insets
         }
     }
@@ -541,7 +542,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindControls() {
-        chrome.configure(canOpenDrawer = { !documents.isOpen }, onToolbar = ::toolbarAction, onNavigation = ::navigationAction)
+        chrome.configure(canOpenDrawer = { !documents.isOpen }, onToolbar = ::toolbarAction, onNavigation = ::navigationAction,
+            onTab = ::tabAction, onMore = ::moreAction)
+        // Reading down hides the bottom bar, a pull back up or the page's top shows it (a few pixels of jitter do not).
+        binding.webView.setOnScrollChangeListener { _, _, y, _, oldY ->
+            val dy = y - oldY
+            if (y <= 0 || dy < -SCROLL_SLOP) chrome.scrolled(false) else if (dy > SCROLL_SLOP) chrome.scrolled(true)
+        }
         binding.errorRetry.setOnClickListener { retryFailedPage() }
         binding.errorBack.setOnClickListener {
             if (sessionChanging) return@setOnClickListener
@@ -659,6 +666,24 @@ class MainActivity : AppCompatActivity() {
             R.id.nav_browser -> { openInBrowser(); return false }
         }
         return true
+    }
+
+    private fun tabAction(id: Int) {
+        when (id) {
+            R.id.tab_home -> openSection(AppSection.HOME)
+            R.id.tab_schedule -> openSection(AppSection.SCHEDULE)
+            R.id.tab_journal -> openSection(AppSection.JOURNAL)
+            R.id.tab_materials -> openSection(AppSection.MATERIALS)
+        }
+    }
+
+    private fun moreAction(id: Int) {
+        when (id) {
+            R.id.more_settings -> forms.show()
+            R.id.more_all_sections -> showSiteSections()
+            R.id.more_downloads -> openDownloads()
+            R.id.more_notices -> notices.show()
+        }
     }
 
     private fun downloadEvent(event: DownloadEvent) {
@@ -911,6 +936,7 @@ class MainActivity : AppCompatActivity() {
     private fun startPageUrl() = SitePolicy.startPageUrl(model.state.value.startPage)
 
     private fun leavePage(url: String) {
+        chrome.barPage()
         binding.pageSkeleton.show(url)
         cover.leave(covered = model.state.value.mobileLayout && SitePolicy.trusted(url))
         chrome.heading(SitePolicy.section(url), pageTitle, true, ::text)
@@ -1742,6 +1768,7 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         /** How long a tapped link may take to start a page before the screen goes back to the page it left. */
         const val LEAVE_TIMEOUT_MS = 15_000L
+        const val SCROLL_SLOP = 12
         /** How long a pull waits for the page to say it has typed text or an open window. */
         const val PULL_GUARD_MS = 1_500L
         /** The pull's circle goes away by then even if the page neither shows nor fails. */

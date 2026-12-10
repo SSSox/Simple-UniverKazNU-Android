@@ -1,0 +1,10 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Checked by MainChrome.heading from the open page; a tap only opens the page (the listener returns false). -->
+    <group android:checkableBehavior="all">
+        <item android:id="@+id/tab_home" android:icon="@drawable/ic_home" android:title="@string/nav_home" />
+        <item android:id="@+id/tab_schedule" android:icon="@drawable/ic_calendar" android:title="@string/tab_schedule" />
+        <item android:id="@+id/tab_journal" android:icon="@drawable/ic_grades" android:title="@string/tab_grades" />
+        <item android:id="@+id/tab_materials" android:icon="@drawable/ic_book" android:title="@string/tab_materials" />
+        <item android:id="@+id/tab_more" android:icon="@drawable/ic_more_horiz" android:title="@string/tab_more" />
+    </group>
+</menu>

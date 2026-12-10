@@ -91,6 +91,10 @@
     <string name="schedule_picture_part_other">Соседняя неделя не прочитана: на картинке она отмечена, показаны только занятия показанной недели.</string>
     <string name="nav_attestation">Текущая аттестация</string>
     <string name="nav_distance">Дистанционные курсы</string>
+    <string name="tab_schedule">Расписание</string>
+    <string name="tab_grades">Оценки</string>
+    <string name="tab_materials">УМКД</string>
+    <string name="tab_more">Ещё</string>
     <string name="nav_all_sections">Все разделы сайта</string>
     <string name="navigation_menu">Меню разделов</string>
     <string name="refresh">Обновить страницу</string>
