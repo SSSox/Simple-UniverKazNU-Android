@@ -146,14 +146,19 @@ class TimetableTest {
         assertEquals(timetable, timetable.keepingAlternateOf(null))
     }
 
-    @Test fun theWidgetListStartsAtTheClassUnderWayAndRunsAWeekAheadUnderDayHeadings() {
+    @Test fun theWidgetListShowsOneDayFromTheClassUnderWayOrThePickedDay() {
         val list = TodayPlan.list(timetable, at(16, 10, 30), almaty)!!
         assertFalse(list.lastKnown)
         val first = list.rows.first() as com.univerflow.kaznu.domain.WidgetRow.Lesson
         assertEquals("Политология", first.time.lesson.subject)
         assertTrue("the class under way is marked", first.current)
-        val headings = list.rows.filterIsInstance<com.univerflow.kaznu.domain.WidgetRow.Day>().map { it.date }
-        assertEquals("Wednesday, then next Monday: a week ahead, only days with classes", listOf(day(18), day(23)), headings)
+        assertTrue("only today while it has classes left", list.rows.none { it is com.univerflow.kaznu.domain.WidgetRow.Day })
+        assertEquals(day(16), list.shown)
+        // A day picked with the arrows: its classes alone, named in the heading.
+        val wednesday = TodayPlan.list(timetable, at(16, 10, 30), almaty, picked = day(18))!!
+        assertEquals(day(18), wednesday.shown)
+        assertEquals(listOf("История"), wednesday.rows.map { (it as com.univerflow.kaznu.domain.WidgetRow.Lesson).time.lesson.subject })
+        assertTrue("Tuesday has none", TodayPlan.list(timetable, at(16, 10, 30), almaty, picked = day(17))!!.rows.isEmpty())
         // After Monday's classes the shown day is Wednesday: the widget's heading still names today, so Wednesday's
         // classes start under their own heading row, and nothing finished is left in the list.
         val evening = TodayPlan.list(timetable, at(16, 20), almaty)!!
@@ -168,8 +173,11 @@ class TimetableTest {
         assertNull(TodayPlan.of(timetable, february, almaty))
         val list = TodayPlan.list(timetable, february, almaty)!!
         assertTrue(list.lastKnown)
-        val subjects = list.rows.filterIsInstance<com.univerflow.kaznu.domain.WidgetRow.Lesson>().map { it.time.lesson.subject }
-        assertTrue(subjects.containsAll(listOf("Политология", "Культурология", "История")))
+        // Wednesday 10 February: its saved class, and the arrows reach Monday's two.
+        fun subjects(picked: Long?) = TodayPlan.list(timetable, february, almaty, picked)!!.rows
+            .filterIsInstance<com.univerflow.kaznu.domain.WidgetRow.Lesson>().map { it.time.lesson.subject }
+        assertEquals(listOf("История"), subjects(null))
+        assertEquals(setOf("Политология", "Культурология"), subjects(Timetable.epochDay(february, almaty) + 5).toSet())
         assertNull("reminders keep to the dates", timetable.next(february, almaty))
         assertNotNull(TodayPlan.source(timetable, february, almaty).next(february, almaty))
     }

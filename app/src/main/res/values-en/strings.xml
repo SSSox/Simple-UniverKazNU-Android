@@ -389,6 +389,10 @@
     <string name="timetable_saved">Saved %s</string>
     <string name="timetable_free_day">No classes on this day</string>
     <string name="timetable_none">The schedule is not saved yet. Open it in the app when you are online.</string>
+    <string name="widget_day_free">No classes on this day</string>
+    <string name="widget_previous">Previous day</string>
+    <string name="widget_next">Next day</string>
+    <string name="widget_back_today">Tap to go back to today</string>
     <string name="widget_now">Happening now</string>
     <string name="timetable_now">Now</string>
     <string name="timetable_note">The offline schedule shows the week you opened last.</string>

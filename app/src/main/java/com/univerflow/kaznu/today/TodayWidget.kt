@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.text.format.DateFormat
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.net.toUri
 import com.univerflow.kaznu.R
 import com.univerflow.kaznu.data.AppPreferences
 import com.univerflow.kaznu.data.TimetableStore
@@ -27,8 +28,9 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * «Пары на сегодня» on the home screen, drawn from the saved week only: the widget never reaches the network. Its classes
- * scroll (the day's, then a week ahead under day headings; [TodayWidgetService] makes the rows), and once the saved week
+ * «Пары на сегодня» on the home screen, drawn from the saved week only: the widget never reaches the network. It shows one
+ * day at a time, named in its heading (today, or a day of the week ahead picked with its ‹ › arrows, see [WidgetDays]);
+ * the day's classes scroll ([TodayWidgetService] makes the rows), and once the saved week
  * has run out it keeps showing that week's classes, marked as the last saved schedule. With a PIN set, the classes show
  * their times alone, as the student chose. A tap opens the schedule (behind the PIN as usual).
  */
@@ -39,33 +41,57 @@ class TodayWidget : AppWidgetProvider() {
         Background.run(this) { refresh(context) }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_TICK) Background.run(this) { refresh(context) } else super.onReceive(context, intent)
+        val step = when (intent.action) { ACTION_PREVIOUS -> -1; ACTION_NEXT -> 1; ACTION_TODAY -> WidgetDays.TODAY; else -> 0 }
+        when {
+            intent.action == ACTION_TICK -> Background.run(this) { refresh(context) }
+            step != 0 -> {
+                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                Background.run(this) {
+                    if (id in placed(context)) WidgetDays.move(context, id, step, System.currentTimeMillis(), TimeZone.getDefault())
+                    refresh(context)
+                }
+            }
+            else -> super.onReceive(context, intent)
+        }
     }
+
+    override fun onDeleted(context: Context, ids: IntArray) = WidgetDays.forget(context, ids)
 
     override fun onDisabled(context: Context) = cancelTick(context)
 
     companion object {
         private const val ACTION_TICK = "com.univerflow.kaznu.action.WIDGET_TICK"
+        private const val ACTION_PREVIOUS = "com.univerflow.kaznu.action.WIDGET_PREVIOUS"
+        private const val ACTION_NEXT = "com.univerflow.kaznu.action.WIDGET_NEXT"
+        private const val ACTION_TODAY = "com.univerflow.kaznu.action.WIDGET_TODAY"
+
+        private fun placed(context: Context): IntArray = runCatching {
+            AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context.applicationContext, TodayWidget::class.java))
+        }.getOrNull() ?: IntArray(0)
 
         /** Draws every placed widget again, refills its list and sets the next redraw. Reads a file: off the main thread. */
         @Suppress("DEPRECATION") // notifyAppWidgetViewDataChanged: the list's adapter is a RemoteViewsService (see draw).
         fun refresh(context: Context) {
             val app = context.applicationContext
             val manager = AppWidgetManager.getInstance(app)
-            val ids = runCatching { manager.getAppWidgetIds(ComponentName(app, TodayWidget::class.java)) }.getOrNull() ?: IntArray(0)
+            val ids = placed(app)
             if (ids.isEmpty()) { cancelTick(app); return }
             val timetable = TimetableStore.read(app)
             val now = System.currentTimeMillis()
             val zone = TimeZone.getDefault()
             val language = AppPreferences(app).language
-            ids.forEach { id -> runCatching { manager.updateAppWidget(id, draw(app, timetable, now, zone, language, id)) } }
+            ids.forEach { id ->
+                runCatching { manager.updateAppWidget(id, draw(app, timetable, now, zone, language, id, WidgetDays.picked(app, id, now, zone))) }
+            }
             runCatching { manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list) }
-            scheduleTick(app, TodayPlan.nextChange(timetable?.let { TodayPlan.source(it, now, zone) }, now, zone))
+            val change = TodayPlan.nextChange(timetable?.let { TodayPlan.source(it, now, zone) }, now, zone)
+            scheduleTick(app, minOf(change, WidgetDays.expiry(app, ids, now, zone) ?: change))
         }
 
         /** The widget's frame: heading, note, the list (filled by [TodayWidgetService] for widget [id]) and the footer. */
         @Suppress("DEPRECATION") // setRemoteAdapter(Int, Intent): RemoteCollectionItems needs API 31, this widget runs from 24.
-        internal fun draw(context: Context, timetable: Timetable?, now: Long, zone: TimeZone, language: AppLanguage, id: Int): RemoteViews {
+        internal fun draw(context: Context, timetable: Timetable?, now: Long, zone: TimeZone, language: AppLanguage, id: Int,
+                          picked: Long? = null): RemoteViews {
             val words = language.context(context)
             val locale = Locale.forLanguageTag(language.localeCode)
             val views = RemoteViews(context.packageName, R.layout.widget_today)
@@ -74,23 +100,42 @@ class TodayWidget : AppWidgetProvider() {
             // The rows add nothing to the intent: an immutable template opens the schedule as it is.
             views.setPendingIntentTemplate(R.id.widget_list, open)
             views.setRemoteAdapter(R.id.widget_list, TodayWidgetService.intent(context, id))
-            val list = timetable?.let { TodayPlan.list(it, now, zone) }
+            val today = Timetable.epochDay(now, zone)
+            val list = timetable?.let { TodayPlan.list(it, now, zone, picked) }
+            // Without a list (no saved week, or none since a sign-out) there is no day to pick: the heading says today.
+            val shown = list?.shown ?: today
             val plan = list?.plan
             val note = when {
                 timetable == null -> words.getString(R.string.widget_empty)
                 list == null || plan == null -> words.getString(R.string.widget_none_week)
+                shown != today && list.rows.isEmpty() -> words.getString(R.string.widget_day_free)
                 list.lastKnown -> words.getString(R.string.widget_last_known)
+                shown != today -> null
                 plan.free -> words.getString(R.string.widget_free)
                 plan.finished -> words.getString(R.string.widget_finished)
                 else -> null
             }
-            // Always today: «Сегодня · чт, 10 декабря». Tomorrow or a later day, when today has nothing left, is a heading
-            // row in the list under the note («Пары на сегодня закончились»).
-            views.setTextViewText(R.id.widget_title, words.getString(R.string.widget_today))
-            views.setTextViewText(R.id.widget_date, format(pattern(locale, "EEEdMMMM"), now, zone, locale))
+            // The day on screen: «Сегодня · чт, 10 декабря», «Завтра · пт, 11 декабря», «Понедельник · 14 декабря». When
+            // today has nothing left, the next day with classes is a heading row under the note («Пары на сегодня закончились»).
+            val (title, date) = heading(shown, today, zone, words, locale)
+            views.setTextViewText(R.id.widget_title, title)
+            views.setTextViewText(R.id.widget_date, date)
+            // ‹ › move through today and the six days after it; an arrow with nowhere to go is hidden, keeping its place.
+            val arrows = timetable != null
+            views.setViewVisibility(R.id.widget_previous, if (arrows && shown > today) View.VISIBLE else View.INVISIBLE)
+            views.setViewVisibility(R.id.widget_next, if (arrows && shown < today + TodayPlan.DAYS - 1) View.VISIBLE else View.INVISIBLE)
+            views.setOnClickPendingIntent(R.id.widget_previous, step(context, id, ACTION_PREVIOUS))
+            views.setOnClickPendingIntent(R.id.widget_next, step(context, id, ACTION_NEXT))
+            // Another day's heading is a way back: a tap on «Завтра · пт, 11 декабря» shows today again. Today's heading
+            // opens the schedule like the rest of the widget.
+            views.setOnClickPendingIntent(R.id.widget_heading, if (shown == today) open else step(context, id, ACTION_TODAY))
+            views.setContentDescription(R.id.widget_heading, if (shown == today) null else "$title, $date. ${words.getString(R.string.widget_back_today)}")
+            views.setContentDescription(R.id.widget_previous, words.getString(R.string.widget_previous))
+            views.setContentDescription(R.id.widget_next, words.getString(R.string.widget_next))
             views.setTextViewText(R.id.widget_note, note.orEmpty())
             views.setViewVisibility(R.id.widget_note, if (note == null) View.GONE else View.VISIBLE)
-            views.setViewVisibility(R.id.widget_list, if (list?.rows.isNullOrEmpty()) View.GONE else View.VISIBLE)
+            // An empty day keeps the list's place, so the footer stays at the bottom as on every other day.
+            views.setViewVisibility(R.id.widget_list, if (list?.rows.isNullOrEmpty()) View.INVISIBLE else View.VISIBLE)
             views.setTextViewText(R.id.widget_footer, timetable?.let { words.getString(R.string.widget_from, shortDate(it.saved, zone, locale)) }.orEmpty())
             return views
         }
@@ -104,10 +149,9 @@ class TodayWidget : AppWidgetProvider() {
                 when (row) {
                     // Drawn like the widget's heading: «Завтра  пт, 11 декабря», «Понедельник  14 декабря».
                     is WidgetRow.Day -> RemoteViews(context.packageName, R.layout.widget_day).apply {
-                        val noon = Timetable.at(row.date, 12 * 60, zone)
-                        val next = row.date == tomorrow
-                        setTextViewText(R.id.widget_day, if (next) words.getString(R.string.widget_tomorrow) else dayName(row.date, zone, locale))
-                        setTextViewText(R.id.widget_day_date, if (next) format(pattern(locale, "EEEdMMMM"), noon, zone, locale) else shortDate(noon, zone, locale))
+                        val (title, date) = heading(row.date, tomorrow - 1, zone, words, locale)
+                        setTextViewText(R.id.widget_day, title)
+                        setTextViewText(R.id.widget_day_date, date)
                         setOnClickFillInIntent(R.id.widget_day_row, Intent())
                     }
                     is WidgetRow.Lesson -> lesson(context, row.time, row.current, hidden, words)
@@ -132,6 +176,23 @@ class TodayWidget : AppWidgetProvider() {
                 setContentDescription(R.id.widget_lesson, if (current) "${words.getString(R.string.widget_now)}, ${Timetable.clock(time.lesson.start)}" else null)
                 setOnClickFillInIntent(R.id.widget_lesson, Intent())
             }
+
+        /** «Сегодня» / «Завтра» with the weekday and date, or a later day's name with its date. */
+        private fun heading(date: Long, today: Long, zone: TimeZone, words: Context, locale: Locale): Pair<String, String> {
+            val noon = Timetable.at(date, 12 * 60, zone)
+            return when (date) {
+                today -> words.getString(R.string.widget_today) to format(pattern(locale, "EEEdMMMM"), noon, zone, locale)
+                today + 1 -> words.getString(R.string.widget_tomorrow) to format(pattern(locale, "EEEdMMMM"), noon, zone, locale)
+                else -> dayName(date, zone, locale) to shortDate(noon, zone, locale)
+            }
+        }
+
+        /** An arrow's press: one broadcast per widget and direction, to this app's own non-exported receiver. */
+        private fun step(context: Context, id: Int, action: String) = PendingIntent.getBroadcast(context,
+            100 + id * 3 + when (action) { ACTION_NEXT -> 1; ACTION_TODAY -> 2; else -> 0 },
+            Intent(context, TodayWidget::class.java).setAction(action).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .setData("univer-widget://step/$id/$action".toUri()),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
         private fun pattern(locale: Locale, skeleton: String) = DateFormat.getBestDateTimePattern(locale, skeleton)
 

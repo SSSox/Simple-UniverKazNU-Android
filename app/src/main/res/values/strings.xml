@@ -396,6 +396,10 @@
     <string name="timetable_saved">Сохранено %s</string>
     <string name="timetable_free_day">В этот день пар нет</string>
     <string name="timetable_none">Расписание ещё не сохранено. Откройте его в приложении, когда будет сеть.</string>
+    <string name="widget_day_free">В этот день пар нет</string>
+    <string name="widget_previous">Предыдущий день</string>
+    <string name="widget_next">Следующий день</string>
+    <string name="widget_back_today">Нажмите, чтобы вернуться к сегодняшнему дню</string>
     <string name="widget_now">Идёт сейчас</string>
     <string name="timetable_now">Идёт</string>
     <string name="timetable_note">Расписание без сети показывает неделю, которую вы открывали последней.</string>

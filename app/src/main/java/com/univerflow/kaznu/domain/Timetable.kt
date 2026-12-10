@@ -210,23 +210,28 @@ data class TodayPlan(val date: Long, val today: Boolean, val lessons: List<Lesso
             if (of(timetable, now, zone) != null) timetable else timetable.unbounded()
 
         /**
-         * The widget's scrolling list: the shown day's classes from the one under way or next (finished ones are gone),
-         * then each later day up to [days] ahead under its heading. The widget's own heading always names today, so a shown
-         * day that is not today («Завтра» after the last class, or a later day) gets its heading row first as well. [WidgetList.lastKnown]: drawn from [Timetable.unbounded].
-         * Null when the week has no classes at all.
+         * The widget's list for one day, so its heading always names what is on screen. [picked] null (or today): today's
+         * classes from the one under way or next (finished ones are gone); once today has nothing left, the next day with
+         * classes follows under its own heading row, as «Сегодня · Пары на сегодня закончились · Завтра …». A [picked] later
+         * day (within [DAYS], chosen with the widget's arrows): that day's classes alone. [WidgetList.lastKnown]: drawn from
+         * [Timetable.unbounded]. Null when the week has no classes at all.
          */
-        fun list(timetable: Timetable, now: Long, zone: TimeZone, days: Int = DAYS): WidgetList? {
+        fun list(timetable: Timetable, now: Long, zone: TimeZone, picked: Long? = null): WidgetList? {
             val source = source(timetable, now, zone)
             val plan = of(source, now, zone, Int.MAX_VALUE) ?: return null
-            val first = plan.lessons.filter { !plan.today || it.endAt > now }.map { WidgetRow.Lesson(it, it == plan.current) }
-            val later = (plan.date + 1..Timetable.epochDay(now, zone) + days).flatMap { date ->
-                val lessons = source.times(date, zone)
-                if (lessons.isEmpty()) emptyList() else listOf(WidgetRow.Day(date)) + lessons.map { WidgetRow.Lesson(it, false) }
+            val today = Timetable.epochDay(now, zone)
+            val lastKnown = source !== timetable
+            if (picked != null && picked > today) {
+                val lessons = source.times(picked, zone)
+                return WidgetList(TodayPlan(picked, false, lessons, null, finished = false, free = lessons.isEmpty()),
+                    lessons.map { WidgetRow.Lesson(it, false) }, lastKnown, shown = picked)
             }
+            val first = plan.lessons.filter { !plan.today || it.endAt > now }.map { WidgetRow.Lesson(it, it == plan.current) }
             val head = if (plan.today) emptyList() else listOf(WidgetRow.Day(plan.date))
-            return WidgetList(plan, head + first + later, lastKnown = source !== timetable)
+            return WidgetList(plan, head + first, lastKnown, shown = today)
         }
 
+        /** The arrows reach today and the six days after it: a week. */
         const val DAYS = 7
 
         /** The next moment the widget changes on its own: a class beginning or ending today, or the next midnight. */
@@ -245,5 +250,8 @@ sealed interface WidgetRow {
     data class Lesson(val time: LessonTime, val current: Boolean) : WidgetRow
 }
 
-/** What the widget shows: the day in its heading ([plan]), the rows under it, and whether they repeat a past week. */
-data class WidgetList(val plan: TodayPlan, val rows: List<WidgetRow>, val lastKnown: Boolean)
+/**
+ * What the widget shows: the day in its heading ([shown]: today or the picked day), the plan behind the rows, the rows,
+ * and whether they repeat a past week.
+ */
+data class WidgetList(val plan: TodayPlan, val rows: List<WidgetRow>, val lastKnown: Boolean, val shown: Long)

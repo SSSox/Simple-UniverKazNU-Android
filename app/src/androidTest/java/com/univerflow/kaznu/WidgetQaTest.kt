@@ -63,16 +63,16 @@ class WidgetQaTest {
     }
 
     private fun render(name: String, timetable: Timetable?, now: Long, dark: Boolean = false, hidden: Boolean = false, heightDp: Int = TALL,
-        language: AppLanguage = AppLanguage.RUSSIAN, check: (View, List<View>) -> Unit = { _, _ -> }) {
+        language: AppLanguage = AppLanguage.RUSSIAN, picked: Long? = null, check: (View, List<View>) -> Unit = { _, _ -> }) {
         instrumentation.runOnMainSync {
             val context = themed(dark)
             val density = context.resources.displayMetrics.density
             val width = (300 * density).toInt()
             val height = (heightDp * density).toInt()
             val parent = FrameLayout(context)
-            val view = TodayWidget.draw(context, timetable, now, zone, language, 0).apply(context, parent)
+            val view = TodayWidget.draw(context, timetable, now, zone, language, 0, picked).apply(context, parent)
             // What the launcher does with TodayWidgetService's rows.
-            val rows = TodayWidget.rows(context, timetable?.let { TodayPlan.list(it, now, zone) }, hidden, language, zone, now).map { it.apply(context, parent) }
+            val rows = TodayWidget.rows(context, timetable?.let { TodayPlan.list(it, now, zone, picked) }, hidden, language, zone, now).map { it.apply(context, parent) }
             view.findViewById<ListView>(R.id.widget_list).adapter = object : BaseAdapter() {
                 override fun getCount() = rows.size
                 override fun getItem(position: Int) = rows[position]
@@ -105,25 +105,24 @@ class WidgetQaTest {
         val now = Timetable.at(wednesday, 10 * 60 + 20, zone)
         listOf(false, true).forEach { dark ->
             render(if (dark) "dark" else "light", week, now, dark = dark) { view, rows ->
-                // The two finished classes are gone; the one under way leads and is marked; Thursday follows under its heading.
-                assertEquals(listOf("Введение в информационную безопасность и защиту данных", "Алгоритмы и структуры данных", "Английский язык", "Философия"), rows.subjects().take(4))
-                assertEquals("a week ahead: next Wednesday ends the list", "Английский язык", rows.subjects().last())
+                // The two finished classes are gone; the one under way leads and is marked; only today is on screen, as
+                // the heading says: tomorrow is one press of › away.
+                assertEquals(listOf("Введение в информационную безопасность и защиту данных", "Алгоритмы и структуры данных", "Английский язык"), rows.subjects())
+                assertEquals(words().getString(R.string.widget_today), view.text(R.id.widget_title))
+                assertFalse("no day before today", view.shown(R.id.widget_previous))
+                assertTrue(view.shown(R.id.widget_next))
                 assertTrue(rows[0].contentDescription.toString().startsWith(words().getString(R.string.widget_now)))
                 // Only the class under way says so in words; the next classes do not.
                 assertEquals("Идёт сейчас", rows[0].findViewById<TextView>(R.id.widget_now).text.toString())
                 assertTrue(rows[0].shown(R.id.widget_now))
                 assertTrue(rows.drop(1).none { it.findViewById<View>(R.id.widget_now)?.visibility == View.VISIBLE })
                 assertTrue("the room comes first", rows[0].findViewById<TextView>(R.id.widget_detail).text.startsWith(words().getString(R.string.widget_room, "416а")))
-                // Thursday is tomorrow: «Завтра  чт, 19 ноября».
-                val thursday = rows.first { it.findViewById<TextView>(R.id.widget_day) != null }
-                assertEquals(words().getString(R.string.widget_tomorrow), thursday.text(R.id.widget_day))
-                assertTrue(thursday.text(R.id.widget_day_date).contains("19"))
                 assertFalse(view.shown(R.id.widget_note))
             }
         }
         render("kazakh", week, now, language = AppLanguage.KAZAKH)
         render("home", week, now, heightDp = HOME) { view, _ ->
-            assertTrue("a 3×2 widget scrolls to the rest", view.findViewById<ListView>(R.id.widget_list).canScrollVertically(1))
+            assertTrue("a 3×2 widget scrolls to today's last class", view.findViewById<ListView>(R.id.widget_list).canScrollVertically(1))
         }
     }
 
@@ -159,12 +158,53 @@ class WidgetQaTest {
     }
 
     @Test
+    fun theArrowsShowOneDayAndTheHeadingNamesIt() {
+        val now = Timetable.at(wednesday, 10 * 60 + 20, zone)
+        render("next-day", week, now, heightDp = HOME, picked = wednesday + 1) { view, rows ->
+            assertEquals(words().getString(R.string.widget_tomorrow), view.text(R.id.widget_title))
+            assertTrue(view.text(R.id.widget_date).contains("19"))
+            assertEquals("Thursday's classes alone, no other day's heading", listOf("Философия"), rows.subjects())
+            assertTrue(rows.none { it.findViewById<View>(R.id.widget_day) != null })
+            assertTrue(view.shown(R.id.widget_previous))
+            assertTrue(view.shown(R.id.widget_next))
+        }
+        // The last day the arrows reach, a Tuesday without classes: named, said to be free, no › further.
+        render("free-day", week, now, heightDp = HOME, picked = wednesday + 6) { view, rows ->
+            assertEquals("Вторник", view.text(R.id.widget_title))
+            assertEquals(words().getString(R.string.widget_day_free), view.text(R.id.widget_note))
+            assertTrue(rows.isEmpty())
+            assertFalse(view.shown(R.id.widget_next))
+        }
+    }
+
+    @Test
+    fun aPickedDayStaysWithinTheWeekAndGoesBackToToday() {
+        val context = instrumentation.targetContext
+        val id = 987_654
+        val now = Timetable.at(wednesday, 10 * 60, zone)
+        try {
+            com.univerflow.kaznu.today.WidgetDays.move(context, id, -1, now, zone)
+            assertEquals("never before today", null, com.univerflow.kaznu.today.WidgetDays.picked(context, id, now, zone))
+            repeat(10) { com.univerflow.kaznu.today.WidgetDays.move(context, id, 1, now, zone) }
+            assertEquals("six days ahead at most", wednesday + 6, com.univerflow.kaznu.today.WidgetDays.picked(context, id, now, zone))
+            val later = now + com.univerflow.kaznu.today.WidgetDays.HOLD
+            assertEquals("back to today after a while", null, com.univerflow.kaznu.today.WidgetDays.picked(context, id, later, zone))
+            assertEquals(now + com.univerflow.kaznu.today.WidgetDays.HOLD, com.univerflow.kaznu.today.WidgetDays.expiry(context, intArrayOf(id), now, zone))
+            // A tap on another day's heading: today at once.
+            com.univerflow.kaznu.today.WidgetDays.move(context, id, com.univerflow.kaznu.today.WidgetDays.TODAY, now, zone)
+            assertEquals(null, com.univerflow.kaznu.today.WidgetDays.picked(context, id, now, zone))
+        } finally {
+            com.univerflow.kaznu.today.WidgetDays.forget(context, intArrayOf(id))
+        }
+    }
+
+    @Test
     fun onceTheSavedWeekHasRunOutItKeepsShowingItsClasses() {
         // Three months on: an undated class is kept three weeks, so only the last saved schedule is left to show.
         val later = Timetable.at(wednesday + 91, 9 * 60, zone)
         render("last-known", week, later, heightDp = HOME) { view, rows ->
             assertEquals(words().getString(R.string.widget_last_known), view.text(R.id.widget_note))
-            assertTrue(rows.subjects().contains("Политология"))
+            assertTrue("the day's classes still ahead, from the last saved week", rows.subjects().contains("Английский язык"))
             assertTrue(view.text(R.id.widget_footer).isNotEmpty())
         }
     }
@@ -177,7 +217,7 @@ class WidgetQaTest {
         val published = mutableListOf<Pair<Int, android.widget.RemoteViews>>()
         val context = instrumentation.targetContext
         val factory = com.univerflow.kaznu.today.TodayWidgetService.Rows(context, 7, read = { week }, clock = { evening },
-            zoneOf = { zone }, publish = { id, views -> published += id to views })
+            zoneOf = { zone }, pickedOf = { _, _ -> null }, publish = { id, views -> published += id to views })
         factory.onDataSetChanged()
         assertEquals(1, published.size)
         assertEquals(7, published[0].first)

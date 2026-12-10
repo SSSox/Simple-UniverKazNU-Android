@@ -21,13 +21,14 @@ class TodayWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
         Rows(applicationContext, intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID))
 
-    /** [read], [clock], [zoneOf] and [publish] are the saved week, the time, the time zone and the launcher; tests pass their own. */
+    /** [read], [clock], [zoneOf], [pickedOf] and [publish]: the saved week, time, zone, the arrows' day and the launcher; tests pass their own. */
     internal class Rows(
         private val context: Context,
         private val id: Int,
         private val read: () -> Timetable? = { TimetableStore.read(context) },
         private val clock: () -> Long = System::currentTimeMillis,
         private val zoneOf: () -> TimeZone = TimeZone::getDefault,
+        private val pickedOf: (Long, TimeZone) -> Long? = { now, zone -> WidgetDays.picked(context, id, now, zone) },
         private val publish: (Int, RemoteViews) -> Unit = { widget, views -> AppWidgetManager.getInstance(context).updateAppWidget(widget, views) },
     ) : RemoteViewsFactory {
         private var rows: List<RemoteViews> = emptyList()
@@ -38,7 +39,8 @@ class TodayWidgetService : RemoteViewsService() {
             val now = clock()
             val zone = zoneOf()
             val timetable = read()
-            val list = timetable?.let { TodayPlan.list(it, now, zone) }
+            val picked = pickedOf(now, zone)
+            val list = timetable?.let { TodayPlan.list(it, now, zone, picked) }
             val hidden = runCatching { LockVault(context).exists() }.getOrDefault(true)
             val language = AppPreferences(context).language
             rows = TodayWidget.rows(context, list, hidden, language, zone, now)
@@ -47,7 +49,7 @@ class TodayWidgetService : RemoteViewsService() {
             // screen off is deferred). So the heading is drawn for the same moment as the rows: «Сегодня» never stands
             // over tomorrow's classes. The same adapter intent does not make the launcher ask for rows again.
             if (id != AppWidgetManager.INVALID_APPWIDGET_ID) runCatching {
-                publish(id, TodayWidget.draw(context, timetable, now, zone, language, id))
+                publish(id, TodayWidget.draw(context, timetable, now, zone, language, id, picked))
             }
         }
 
