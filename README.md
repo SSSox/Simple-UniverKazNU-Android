@@ -102,7 +102,7 @@
 - [Android Studio](https://developer.android.com/studio) со встроенным JDK (`jbr`);
 - Android SDK Platform 37 и Platform Tools (ставятся через SDK Manager).
 
-Gradle 9.9.2 скачивается обёрткой `gradlew` сам; JDK 25 для демона Gradle подбирается автоматически ([gradle/gradle-daemon-jvm.properties](gradle/gradle-daemon-jvm.properties)). Плагин Android Gradle 9.5.3, Kotlin встроен в него. Все зависимости закреплены в [gradle/libs.versions.toml](gradle/libs.versions.toml): это только AndroidX, Material Components и kotlinx-coroutines.
+Gradle 9.9.3 скачивается обёрткой `gradlew` сам; JDK 25 для демона Gradle подбирается автоматически ([gradle/gradle-daemon-jvm.properties](gradle/gradle-daemon-jvm.properties)). Плагин Android Gradle 9.5.3, Kotlin встроен в него. Все зависимости закреплены в [gradle/libs.versions.toml](gradle/libs.versions.toml): это только AndroidX, Material Components и kotlinx-coroutines.
 
 **В Android Studio:** File → Open → папка проекта, дождитесь Gradle Sync, выберите конфигурацию `app` и нажмите Run.
 
