@@ -211,7 +211,8 @@ data class TodayPlan(val date: Long, val today: Boolean, val lessons: List<Lesso
 
         /**
          * The widget's scrolling list: the shown day's classes from the one under way or next (finished ones are gone),
-         * then each later day up to [days] ahead under its heading. [WidgetList.lastKnown]: drawn from [Timetable.unbounded].
+         * then each later day up to [days] ahead under its heading. The widget's own heading always names today, so a shown
+         * day that is not today («Завтра» after the last class, or a later day) gets its heading row first as well. [WidgetList.lastKnown]: drawn from [Timetable.unbounded].
          * Null when the week has no classes at all.
          */
         fun list(timetable: Timetable, now: Long, zone: TimeZone, days: Int = DAYS): WidgetList? {
@@ -222,7 +223,8 @@ data class TodayPlan(val date: Long, val today: Boolean, val lessons: List<Lesso
                 val lessons = source.times(date, zone)
                 if (lessons.isEmpty()) emptyList() else listOf(WidgetRow.Day(date)) + lessons.map { WidgetRow.Lesson(it, false) }
             }
-            return WidgetList(plan, first + later, lastKnown = source !== timetable)
+            val head = if (plan.today) emptyList() else listOf(WidgetRow.Day(plan.date))
+            return WidgetList(plan, head + first + later, lastKnown = source !== timetable)
         }
 
         const val DAYS = 7
@@ -237,7 +239,7 @@ data class TodayPlan(val date: Long, val today: Boolean, val lessons: List<Lesso
     }
 }
 
-/** One row of the widget's list: a later day's heading, or a class ([current]: under way now). */
+/** One row of the widget's list: a day's heading (never today's), or a class ([current]: under way now). */
 sealed interface WidgetRow {
     data class Day(val date: Long) : WidgetRow
     data class Lesson(val time: LessonTime, val current: Boolean) : WidgetRow

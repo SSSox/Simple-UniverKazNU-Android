@@ -154,10 +154,12 @@ class TimetableTest {
         assertTrue("the class under way is marked", first.current)
         val headings = list.rows.filterIsInstance<com.univerflow.kaznu.domain.WidgetRow.Day>().map { it.date }
         assertEquals("Wednesday, then next Monday: a week ahead, only days with classes", listOf(day(18), day(23)), headings)
-        // After Monday's classes the heading's day is Wednesday, and nothing finished is left in the list.
+        // After Monday's classes the shown day is Wednesday: the widget's heading still names today, so Wednesday's
+        // classes start under their own heading row, and nothing finished is left in the list.
         val evening = TodayPlan.list(timetable, at(16, 20), almaty)!!
         assertEquals(day(18), evening.plan.date)
-        assertEquals("История", (evening.rows.first() as com.univerflow.kaznu.domain.WidgetRow.Lesson).time.lesson.subject)
+        assertEquals(com.univerflow.kaznu.domain.WidgetRow.Day(day(18)), evening.rows.first())
+        assertEquals("История", (evening.rows[1] as com.univerflow.kaznu.domain.WidgetRow.Lesson).time.lesson.subject)
     }
 
     @Test fun onceTheSavedWeekRunsOutTheWidgetKeepsItsClasses() {

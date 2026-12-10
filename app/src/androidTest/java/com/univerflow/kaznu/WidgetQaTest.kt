@@ -72,7 +72,7 @@ class WidgetQaTest {
             val parent = FrameLayout(context)
             val view = TodayWidget.draw(context, timetable, now, zone, language, 0).apply(context, parent)
             // What the launcher does with TodayWidgetService's rows.
-            val rows = TodayWidget.rows(context, timetable?.let { TodayPlan.list(it, now, zone) }, hidden, language, zone).map { it.apply(context, parent) }
+            val rows = TodayWidget.rows(context, timetable?.let { TodayPlan.list(it, now, zone) }, hidden, language, zone, now).map { it.apply(context, parent) }
             view.findViewById<ListView>(R.id.widget_list).adapter = object : BaseAdapter() {
                 override fun getCount() = rows.size
                 override fun getItem(position: Int) = rows[position]
@@ -114,7 +114,10 @@ class WidgetQaTest {
                 assertTrue(rows[0].shown(R.id.widget_now))
                 assertTrue(rows.drop(1).none { it.findViewById<View>(R.id.widget_now)?.visibility == View.VISIBLE })
                 assertTrue("the room comes first", rows[0].findViewById<TextView>(R.id.widget_detail).text.startsWith(words().getString(R.string.widget_room, "416а")))
-                assertTrue(rows.any { it.findViewById<TextView>(R.id.widget_day)?.text?.startsWith("Четверг") == true })
+                // Thursday is tomorrow: «Завтра  чт, 19 ноября».
+                val thursday = rows.first { it.findViewById<TextView>(R.id.widget_day) != null }
+                assertEquals(words().getString(R.string.widget_tomorrow), thursday.text(R.id.widget_day))
+                assertTrue(thursday.text(R.id.widget_day_date).contains("19"))
                 assertFalse(view.shown(R.id.widget_note))
             }
         }
@@ -146,7 +149,11 @@ class WidgetQaTest {
     @Test
     fun afterTheLastClassItShowsTomorrow() {
         render("tomorrow", week, Timetable.at(wednesday, 18 * 60, zone), heightDp = HOME) { view, rows ->
-            assertEquals(words().getString(R.string.widget_tomorrow), view.text(R.id.widget_title))
+            // «Сегодня  ср, 18 ноября», «Пары на сегодня закончились», then «Завтра  чт, 19 ноября» over Thursday's class.
+            assertEquals(words().getString(R.string.widget_today), view.text(R.id.widget_title))
+            assertTrue(view.text(R.id.widget_date).contains("18"))
+            assertEquals(words().getString(R.string.widget_finished), view.text(R.id.widget_note))
+            assertEquals(words().getString(R.string.widget_tomorrow), rows[0].text(R.id.widget_day))
             assertEquals("Философия", rows.subjects().first())
         }
     }
@@ -177,9 +184,10 @@ class WidgetQaTest {
         val language = com.univerflow.kaznu.data.AppPreferences(context).language
         instrumentation.runOnMainSync {
             val heading = published[0].second.apply(context, FrameLayout(context))
-            assertEquals(language.context(context).getString(R.string.widget_tomorrow), heading.text(R.id.widget_title))
+            assertEquals(language.context(context).getString(R.string.widget_today), heading.text(R.id.widget_title))
+            assertEquals(language.context(context).getString(R.string.widget_finished), heading.text(R.id.widget_note))
         }
-        // The rows are the next day's: Thursday's one class.
+        // The rows: «Завтра» over Thursday's one class, then the later days.
         assertEquals(TodayPlan.list(week, evening, zone)?.rows?.size, factory.count)
     }
 

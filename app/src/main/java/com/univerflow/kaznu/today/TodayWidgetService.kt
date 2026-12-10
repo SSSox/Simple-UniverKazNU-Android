@@ -41,7 +41,7 @@ class TodayWidgetService : RemoteViewsService() {
             val list = timetable?.let { TodayPlan.list(it, now, zone) }
             val hidden = runCatching { LockVault(context).exists() }.getOrDefault(true)
             val language = AppPreferences(context).language
-            rows = TodayWidget.rows(context, list, hidden, language, zone)
+            rows = TodayWidget.rows(context, list, hidden, language, zone, now)
             // The launcher asks for rows whenever it binds the list again (after the app's process ended, on waking), at
             // a time of its own, while a heading drawn earlier may never have reached the screen (an update sent with the
             // screen off is deferred). So the heading is drawn for the same moment as the rows: «Сегодня» never stands

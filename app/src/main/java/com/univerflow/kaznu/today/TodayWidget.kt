@@ -84,16 +84,10 @@ class TodayWidget : AppWidgetProvider() {
                 plan.finished -> words.getString(R.string.widget_finished)
                 else -> null
             }
-            val today = Timetable.epochDay(now, zone)
-            // "Сегодня · ср, 18 ноября", "Завтра · чт, 19 ноября", or a later day by name: "Понедельник · 23 ноября".
-            val named = plan != null && !plan.today && plan.date != today + 1
-            views.setTextViewText(R.id.widget_title, when {
-                plan == null || plan.today -> words.getString(R.string.widget_today)
-                named -> dayName(plan.date, zone, locale)
-                else -> words.getString(R.string.widget_tomorrow)
-            })
-            val shownDay = plan?.let { Timetable.at(it.date, 12 * 60, zone) } ?: now
-            views.setTextViewText(R.id.widget_date, format(pattern(locale, if (named) "dMMMM" else "EEEdMMMM"), shownDay, zone, locale))
+            // Always today: «Сегодня · чт, 10 декабря». Tomorrow or a later day, when today has nothing left, is a heading
+            // row in the list under the note («Пары на сегодня закончились»).
+            views.setTextViewText(R.id.widget_title, words.getString(R.string.widget_today))
+            views.setTextViewText(R.id.widget_date, format(pattern(locale, "EEEdMMMM"), now, zone, locale))
             views.setTextViewText(R.id.widget_note, note.orEmpty())
             views.setViewVisibility(R.id.widget_note, if (note == null) View.GONE else View.VISIBLE)
             views.setViewVisibility(R.id.widget_list, if (list?.rows.isNullOrEmpty()) View.GONE else View.VISIBLE)
@@ -102,14 +96,19 @@ class TodayWidget : AppWidgetProvider() {
         }
 
         /** The list's rows, as [TodayWidgetService] hands them to the launcher. */
-        internal fun rows(context: Context, list: WidgetList?, hidden: Boolean, language: AppLanguage, zone: TimeZone): List<RemoteViews> {
+        internal fun rows(context: Context, list: WidgetList?, hidden: Boolean, language: AppLanguage, zone: TimeZone, now: Long): List<RemoteViews> {
             val words = language.context(context)
             val locale = Locale.forLanguageTag(language.localeCode)
+            val tomorrow = Timetable.epochDay(now, zone) + 1
             return list?.rows.orEmpty().map { row ->
                 when (row) {
+                    // Drawn like the widget's heading: «Завтра  пт, 11 декабря», «Понедельник  14 декабря».
                     is WidgetRow.Day -> RemoteViews(context.packageName, R.layout.widget_day).apply {
-                        setTextViewText(R.id.widget_day, dayName(row.date, zone, locale) + ", " + shortDate(Timetable.at(row.date, 12 * 60, zone), zone, locale))
-                        setOnClickFillInIntent(R.id.widget_day, Intent())
+                        val noon = Timetable.at(row.date, 12 * 60, zone)
+                        val next = row.date == tomorrow
+                        setTextViewText(R.id.widget_day, if (next) words.getString(R.string.widget_tomorrow) else dayName(row.date, zone, locale))
+                        setTextViewText(R.id.widget_day_date, if (next) format(pattern(locale, "EEEdMMMM"), noon, zone, locale) else shortDate(noon, zone, locale))
+                        setOnClickFillInIntent(R.id.widget_day_row, Intent())
                     }
                     is WidgetRow.Lesson -> lesson(context, row.time, row.current, hidden, words)
                 }
