@@ -388,6 +388,7 @@
     <string name="timetable_saved">Сақталды: %s</string>
     <string name="timetable_free_day">Бұл күні сабақ жоқ</string>
     <string name="timetable_none">Кесте әлі сақталмаған. Желі болғанда оны қолданбада ашыңыз.</string>
+    <string name="widget_now">Қазір жүріп жатыр</string>
     <string name="timetable_now">Жүріп жатыр</string>
     <string name="timetable_note">Желісіз кесте сіз соңғы ашқан аптаны көрсетеді.</string>
     <string name="last_grades">Соңғы бағалар</string>

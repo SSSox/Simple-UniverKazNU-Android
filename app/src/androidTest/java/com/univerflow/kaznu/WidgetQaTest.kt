@@ -108,7 +108,11 @@ class WidgetQaTest {
                 // The two finished classes are gone; the one under way leads and is marked; Thursday follows under its heading.
                 assertEquals(listOf("Введение в информационную безопасность и защиту данных", "Алгоритмы и структуры данных", "Английский язык", "Философия"), rows.subjects().take(4))
                 assertEquals("a week ahead: next Wednesday ends the list", "Английский язык", rows.subjects().last())
-                assertTrue(rows[0].contentDescription.toString().startsWith(words().getString(R.string.timetable_now)))
+                assertTrue(rows[0].contentDescription.toString().startsWith(words().getString(R.string.widget_now)))
+                // Only the class under way says so in words; the next classes do not.
+                assertEquals("Идёт сейчас", rows[0].findViewById<TextView>(R.id.widget_now).text.toString())
+                assertTrue(rows[0].shown(R.id.widget_now))
+                assertTrue(rows.drop(1).none { it.findViewById<View>(R.id.widget_now)?.visibility == View.VISIBLE })
                 assertTrue("the room comes first", rows[0].findViewById<TextView>(R.id.widget_detail).text.startsWith(words().getString(R.string.widget_room, "416а")))
                 assertTrue(rows.any { it.findViewById<TextView>(R.id.widget_day)?.text?.startsWith("Четверг") == true })
                 assertFalse(view.shown(R.id.widget_note))

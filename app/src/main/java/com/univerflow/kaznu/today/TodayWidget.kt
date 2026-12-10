@@ -127,7 +127,10 @@ class TodayWidget : AppWidgetProvider() {
                 setTextViewText(R.id.widget_detail, detail)
                 setViewVisibility(R.id.widget_detail, if (detail.isEmpty()) View.GONE else View.VISIBLE)
                 setInt(R.id.widget_lesson_box, "setBackgroundResource", if (current) R.drawable.widget_row_now else R.drawable.widget_row)
-                setContentDescription(R.id.widget_lesson, if (current) "${words.getString(R.string.timetable_now)}, ${Timetable.clock(time.lesson.start)}" else null)
+                // «Идёт сейчас» over the subject of the class under way; the times stay where they are in every row.
+                setTextViewText(R.id.widget_now, if (current) words.getString(R.string.widget_now) else "")
+                setViewVisibility(R.id.widget_now, if (current) View.VISIBLE else View.GONE)
+                setContentDescription(R.id.widget_lesson, if (current) "${words.getString(R.string.widget_now)}, ${Timetable.clock(time.lesson.start)}" else null)
                 setOnClickFillInIntent(R.id.widget_lesson, Intent())
             }
 
