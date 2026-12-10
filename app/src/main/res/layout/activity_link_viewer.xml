@@ -1,6 +1,7 @@
 <!-- The link window: the bar of the Moodle document panel (close, page title over the site's address, reload, browser),
      then the page with a thin progress line and the panel's own error view. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools" tools:ignore="Overdraw"
     android:id="@+id/link_root" android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="?android:attr/colorBackground" android:orientation="vertical">
     <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:background="@color/app_bar"

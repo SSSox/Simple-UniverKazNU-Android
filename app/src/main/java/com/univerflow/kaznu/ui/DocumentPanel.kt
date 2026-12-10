@@ -56,6 +56,7 @@ class DocumentPanel(context: Context, onBack: () -> Unit, onMode: () -> Unit, on
      * The window just opened over the screen: the keyboard focus ([keyboard]) and TalkBack ([accessibility]) start at
      * its Back button, not on the control under the window that opened it.
      */
+    @android.annotation.SuppressLint("AccessibilityFocus") // Only when TalkBack is on: the reader would stay under the window.
     fun focusEntry(keyboard: Boolean, accessibility: Boolean) {
         if (keyboard) back.requestFocus()
         if (accessibility) back.post {

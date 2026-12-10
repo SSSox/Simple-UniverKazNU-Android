@@ -483,6 +483,7 @@ class DocumentViewer(
     }
     fun resume() { webView?.onResume(); automation?.resume() }
     fun pause() { automation?.pause(); webView?.onPause() }
+    @android.annotation.SuppressLint("AccessibilityFocus") // Only under TalkBack: focus returns to the control that opened the window.
     fun close(notify: Boolean = true) {
         val hadWindow = isOpen
         val wasService = hadWindow && isService

@@ -84,6 +84,7 @@ class LinkViewerActivity : AppCompatActivity() {
         if (savedInstanceState?.let(view::restoreState) == null) { pending = start; view.loadUrl(start) }
     }
 
+    @android.annotation.SuppressLint("SetJavaScriptEnabled") // Study sites need scripts; no JavascriptInterface, own profile.
     private fun createWebView(): WebView {
         val view = WebView(this)
         try { LinkProfile.attach(view) } catch (failed: Exception) { view.destroy(); throw failed }
