@@ -29,6 +29,8 @@ An app for the [Univer KazNU](https://univer.kaznu.kz/) student account with the
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/sections.png" width="240" alt="All sections: search and pinning to the home page">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/cabinet.png" width="240" alt="Bachelor: today's classes and grades">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/grades.png" width="240" alt="Grades: summary by course, score colours and a goal">
 </p>
 
 ### Schedule and studies

@@ -33,6 +33,8 @@
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/sections.png" width="240" alt="«Все разделы»: поиск по разделам и закрепление на главной">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/cabinet.png" width="240" alt="«Бакалавр»: пары на сегодня и успеваемость">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/grades.png" width="240" alt="Успеваемость: сводка по предметам, цвета баллов и цель">
 </p>
 
 ### Расписание и учёба

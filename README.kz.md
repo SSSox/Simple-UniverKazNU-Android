@@ -29,6 +29,8 @@
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/sections.png" width="240" alt="«Барлық бөлімдер»: бөлімдерді іздеу және басты бетке бекіту">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/cabinet.png" width="240" alt="«Бакалавр»: бүгінгі сабақтар және үлгерім">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/grades.png" width="240" alt="Үлгерім: пәндер бойынша жиынтық, балл түстері және мақсат">
 </p>
 
 ### Кесте және оқу
