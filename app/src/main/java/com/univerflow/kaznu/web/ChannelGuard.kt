@@ -30,6 +30,7 @@ class ChannelGuard(web: WebView, val secret: String = newSecret()) {
     enum class Kind { PIN, DOWNLOAD, REPORT, CALENDAR, SCHEDULE, EXPORT, GRADES, EXAMS }
     val active = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) &&
         WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+    @android.annotation.SuppressLint("RequiresFeature") // DOCUMENT_START_SCRIPT is part of [active], checked just above.
     private var script: ScriptHandler? = if (!active) null else WebViewCompat.addDocumentStartJavaScript(web,
         source(web.context.assets.open("univer-channel.js").bufferedReader().use { it.readText() }, secret), setOf(SitePolicy.ORIGIN))
 

@@ -5,6 +5,7 @@ import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebStorageCompat
@@ -77,26 +78,39 @@ object SiteData {
             for (origin in listOf(SitePolicy.ORIGIN, "https://dl.kaznu.kz", "https://dl.kaznu.edu.kz")) withDeadline(5_000) {
                 suspendCancellableCoroutine<Unit> { continuation ->
                     val target = "$origin/"
-                    cleaner.webViewClient = object : WebViewClient() {
-                        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
-                            val expected = request.isForMainFrame && request.url.toString() == target
-                            // Every request is answered here. The clearing document never goes to a server.
-                            return WebResourceResponse("text/html", "UTF-8", if (expected) 200 else 403, if (expected) "OK" else "Blocked",
-                                mapOf("Cache-Control" to "no-store"), ByteArrayInputStream("<html><body></body></html>".toByteArray()))
-                        }
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
-                        override fun onPageFinished(view: WebView, url: String?) {
-                            if (url != target || !continuation.isActive) return
-                            view.evaluateJavascript("(function(){if(location.origin!==${jsString(origin)})return false;localStorage.clear();sessionStorage.clear();return localStorage.length===0&&sessionStorage.length===0;})()") {
-                                if (continuation.isActive) {
-                                    if (it == "true") continuation.resume(Unit) else continuation.resumeWithException(IOException("Site storage could not be cleared"))
-                                }
-                            }
+                    cleaner.webViewClient = cleanerClient(origin) { failure ->
+                        if (continuation.isActive) {
+                            if (failure == null) continuation.resume(Unit) else continuation.resumeWithException(failure)
                         }
                     }
                     cleaner.loadUrl(target)
                 }
             }
         } finally { cleaner.stopLoading(); cleaner.destroy() }
+    }
+
+    /**
+     * The client of the throwaway page that empties one origin's DOM storage; [done] gets null once the storage is empty,
+     * or the failure. Every request is answered here, so the clearing document never goes to a server. A lost renderer
+     * fails the step instead of ending the app (WebView kills the process when no client takes [onRenderProcessGone]).
+     */
+    internal fun cleanerClient(origin: String, done: (Throwable?) -> Unit): WebViewClient = object : WebViewClient() {
+        private val target = "$origin/"
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+            val expected = request.isForMainFrame && request.url.toString() == target
+            return WebResourceResponse("text/html", "UTF-8", if (expected) 200 else 403, if (expected) "OK" else "Blocked",
+                mapOf("Cache-Control" to "no-store"), ByteArrayInputStream("<html><body></body></html>".toByteArray()))
+        }
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+        override fun onPageFinished(view: WebView, url: String?) {
+            if (url != target) return
+            view.evaluateJavascript("(function(){if(location.origin!==${jsString(origin)})return false;localStorage.clear();sessionStorage.clear();return localStorage.length===0&&sessionStorage.length===0;})()") {
+                done(if (it == "true") null else IOException("Site storage could not be cleared"))
+            }
+        }
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail?): Boolean {
+            done(IOException("The storage cleaner's renderer ended"))
+            return true
+        }
     }
 }

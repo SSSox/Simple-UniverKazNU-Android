@@ -12,7 +12,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.resume
 
-/** The link window's own WebView profile ([LinkPolicy.PROFILE]); every call runs on the main thread. */
+/**
+ * The link window's own WebView profile ([LinkPolicy.PROFILE]); every call runs on the main thread. Lint cannot see the
+ * MULTI_PROFILE check across calls: [clear] checks [available] itself, and LinkViewerActivity, the only caller of
+ * [attach] and [cookies], closes before its WebView exists when the profile is not [available].
+ */
+@android.annotation.SuppressLint("RequiresFeature")
 object LinkProfile {
     private val clearing = Mutex()
 

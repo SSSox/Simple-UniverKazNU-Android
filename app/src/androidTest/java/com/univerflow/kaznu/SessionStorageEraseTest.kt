@@ -73,4 +73,25 @@ class SessionStorageEraseTest {
             scenario.close()
         }
     }
+
+    @Test
+    fun aLostRendererFailsTheStorageStepInsteadOfEndingTheApp() {
+        // No other WebView may share the renderer here: chrome://crash ends it for every view of the process.
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val ended = CountDownLatch(1)
+        var failure: Throwable? = null
+        lateinit var web: WebView
+        instrumentation.runOnMainSync {
+            web = WebView(instrumentation.targetContext)
+            web.configureSecureSettings()
+            web.webViewClient = SiteData.cleanerClient("https://univer.kaznu.kz") { failure = it; ended.countDown() }
+            web.loadUrl("chrome://crash")
+        }
+        try {
+            assertTrue("the cleaner heard of the lost renderer", ended.await(20, TimeUnit.SECONDS))
+            assertTrue(failure is java.io.IOException)
+        } finally {
+            instrumentation.runOnMainSync { web.destroy() }
+        }
+    }
 }

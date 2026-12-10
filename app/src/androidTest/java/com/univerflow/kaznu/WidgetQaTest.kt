@@ -158,6 +158,27 @@ class WidgetQaTest {
         }
     }
 
+    @Test
+    fun whenTheLauncherAsksForRowsTheHeadingIsDrawnForTheSameMoment() {
+        // Seen 10 Dec 2026: the noon heading «Сегодня» was deferred with the screen off, the launcher fetched the rows
+        // later in the evening, and Thursday's heading stood over Friday's classes. Fetching rows must redraw the heading.
+        val evening = Timetable.at(wednesday, 18 * 60, zone)
+        val published = mutableListOf<Pair<Int, android.widget.RemoteViews>>()
+        val context = instrumentation.targetContext
+        val factory = com.univerflow.kaznu.today.TodayWidgetService.Rows(context, 7, read = { week }, clock = { evening },
+            zoneOf = { zone }, publish = { id, views -> published += id to views })
+        factory.onDataSetChanged()
+        assertEquals(1, published.size)
+        assertEquals(7, published[0].first)
+        val language = com.univerflow.kaznu.data.AppPreferences(context).language
+        instrumentation.runOnMainSync {
+            val heading = published[0].second.apply(context, FrameLayout(context))
+            assertEquals(language.context(context).getString(R.string.widget_tomorrow), heading.text(R.id.widget_title))
+        }
+        // The rows are the next day's: Thursday's one class.
+        assertEquals(TodayPlan.list(week, evening, zone)?.rows?.size, factory.count)
+    }
+
     private companion object {
         const val HOME = 210
         const val TALL = 290

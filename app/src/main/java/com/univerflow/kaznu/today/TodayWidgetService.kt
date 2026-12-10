@@ -9,6 +9,7 @@ import androidx.core.net.toUri
 import com.univerflow.kaznu.data.AppPreferences
 import com.univerflow.kaznu.data.LockVault
 import com.univerflow.kaznu.data.TimetableStore
+import com.univerflow.kaznu.domain.Timetable
 import com.univerflow.kaznu.domain.TodayPlan
 import java.util.TimeZone
 
@@ -20,15 +21,23 @@ class TodayWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
         Rows(applicationContext, intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID))
 
-    private class Rows(private val context: Context, private val id: Int) : RemoteViewsFactory {
+    /** [read], [clock], [zoneOf] and [publish] are the saved week, the time, the time zone and the launcher; tests pass their own. */
+    internal class Rows(
+        private val context: Context,
+        private val id: Int,
+        private val read: () -> Timetable? = { TimetableStore.read(context) },
+        private val clock: () -> Long = System::currentTimeMillis,
+        private val zoneOf: () -> TimeZone = TimeZone::getDefault,
+        private val publish: (Int, RemoteViews) -> Unit = { widget, views -> AppWidgetManager.getInstance(context).updateAppWidget(widget, views) },
+    ) : RemoteViewsFactory {
         private var rows: List<RemoteViews> = emptyList()
 
         override fun onCreate() {}
 
         override fun onDataSetChanged() {
-            val now = System.currentTimeMillis()
-            val zone = TimeZone.getDefault()
-            val timetable = TimetableStore.read(context)
+            val now = clock()
+            val zone = zoneOf()
+            val timetable = read()
             val list = timetable?.let { TodayPlan.list(it, now, zone) }
             val hidden = runCatching { LockVault(context).exists() }.getOrDefault(true)
             val language = AppPreferences(context).language
@@ -38,7 +47,7 @@ class TodayWidgetService : RemoteViewsService() {
             // screen off is deferred). So the heading is drawn for the same moment as the rows: «Сегодня» never stands
             // over tomorrow's classes. The same adapter intent does not make the launcher ask for rows again.
             if (id != AppWidgetManager.INVALID_APPWIDGET_ID) runCatching {
-                AppWidgetManager.getInstance(context).updateAppWidget(id, TodayWidget.draw(context, timetable, now, zone, language, id))
+                publish(id, TodayWidget.draw(context, timetable, now, zone, language, id))
             }
         }
 
