@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The periodic look at the journal, the one after leaving the app, and short retries after a failed read
+ * The periodic look at the journal, the ones after leaving the app, and short retries after a failed read
  * ([GradeAlerts]): bound by JobScheduler only (BIND_JOB_SERVICE), not exported. Only a failed read schedules a short
  * retry (1 min, then 5 min); one stopped by the system is not retried early.
  */

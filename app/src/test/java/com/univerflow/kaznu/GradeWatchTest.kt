@@ -6,6 +6,7 @@ import com.univerflow.kaznu.domain.GradeReport
 import com.univerflow.kaznu.domain.GradeTotals
 import com.univerflow.kaznu.grades.GradeCheck.Outcome
 import com.univerflow.kaznu.grades.GradeRetry
+import com.univerflow.kaznu.grades.GradeWindow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -61,6 +62,42 @@ class GradeWatchTest {
         // Skipped never schedules a retry.
         assertNull(GradeRetry.next(0, Outcome.SKIPPED, allowed = true).retryAfterMs)
         assertNull(GradeRetry.next(1, Outcome.SKIPPED, allowed = false).retryAfterMs)
+    }
+
+    @Test fun afterLeavingLooksComeEveryFifteenMinutesForTwoHoursAndThenStop() {
+        val minute = 60_000L
+        val leftAt = 5_000_000L
+        // The first look runs 10 minutes after leaving; each one that reads the journal asks for the next in 15.
+        var now = leftAt + GradeWindow.FIRST_MS
+        val looks = mutableListOf(10L)
+        while (true) {
+            val next = GradeWindow.next(Outcome.UNCHANGED, leftAt, now, allowed = true) ?: break
+            assertEquals(15 * minute, next)
+            now += next
+            looks += (now - leftAt) / minute
+        }
+        assertEquals(listOf(10L, 25L, 40L, 55L, 70L, 85L, 100L, 115L), looks)
+        // A new grade, a first base and a read that failed after its short retries keep the window going.
+        for (outcome in listOf(Outcome.NOTIFIED, Outcome.BASED, Outcome.FAILED)) {
+            assertEquals(15 * minute, GradeWindow.next(outcome, leftAt, leftAt + 10 * minute, allowed = true))
+        }
+        // A look due later than two hours after leaving is not asked for, even when the system ran this one late.
+        assertNull(GradeWindow.next(Outcome.UNCHANGED, leftAt, leftAt + 106 * minute, allowed = true))
+        assertNull(GradeWindow.next(Outcome.UNCHANGED, leftAt, leftAt + 5 * 60 * minute, allowed = true))
+    }
+
+    @Test fun theWindowEndsWhenTheSessionIsOverTheAppIsBackOrThePhoneRestarted() {
+        val minute = 60_000L
+        val leftAt = 5_000_000L
+        val now = leftAt + 10 * minute
+        assertNull(GradeWindow.next(Outcome.SIGNED_OUT, leftAt, now, allowed = true))
+        assertNull(GradeWindow.next(Outcome.SKIPPED, leftAt, now, allowed = true))
+        // Tracking off, paused, the app in front or waiting for a sign-in.
+        assertNull(GradeWindow.next(Outcome.UNCHANGED, leftAt, now, allowed = false))
+        // The 3-hour job with no leave on record (the app came back, or tracking was just turned on).
+        assertNull(GradeWindow.next(Outcome.UNCHANGED, 0, now, allowed = true))
+        // After a restart the clock starts again below the saved moment.
+        assertNull(GradeWindow.next(Outcome.UNCHANGED, leftAt, 60_000L, allowed = true))
     }
 
     @Test fun gradeStoreStillReadsExistingStoredFilesWithoutCoursesField() {

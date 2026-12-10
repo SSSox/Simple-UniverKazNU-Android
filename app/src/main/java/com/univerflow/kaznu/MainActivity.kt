@@ -154,6 +154,7 @@ import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -574,6 +575,18 @@ class MainActivity : AppCompatActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { UpdateManager.get(this@MainActivity).state.collect(updates::render) }
+        }
+        // New grades while the app is open: one look at the journal every five minutes, only for a signed-in, unlocked
+        // account that tracks grades and is not on the sign-in page. Leaving the screen ends the wait.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (isActive) {
+                    delay(GradeAlerts.IN_FRONT_EVERY)
+                    val state = model.state.value
+                    if (state.gradeAlerts && state.canBrowse && !state.paused && !state.locked && !sessionChanging &&
+                        !model.sessionClearPending && !SitePolicy.loginPage(binding.webView.url)) GradeAlerts.lookInFront(applicationContext)
+                }
+            }
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {

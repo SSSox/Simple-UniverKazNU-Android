@@ -8,7 +8,10 @@ import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.pm.ApplicationInfo
 import android.os.Build
+import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -21,13 +24,16 @@ import com.univerflow.kaznu.ui.StudentNotification
 import com.univerflow.kaznu.domain.GradeChange
 import com.univerflow.kaznu.launch.LaunchTarget
 import com.univerflow.kaznu.ui.context
+import com.univerflow.kaznu.ui.withDeadline
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Retry policy for a background grade check: retry ONLY a [GradeCheck.Outcome.FAILED] read after 1 minute and 5
- * minutes, then fall back to the normal periodic schedule. Never retries when signed out or disallowed, and never
- * chains follow-up checks after a successful read.
+ * minutes, then fall back to the normal schedule. Never retries when signed out or disallowed; the looks that follow a
+ * successful read are [GradeWindow]'s.
  */
 internal object GradeRetry {
     val DELAYS_MS = longArrayOf(60_000L, 5 * 60_000L)
@@ -54,25 +60,51 @@ internal object GradeRetry {
 }
 
 /**
+ * The looks after the student leaves the app (the user's choice of 11 Dec 2026): the first after [FIRST_MS], then one
+ * every [EVERY_MS] (JobScheduler gives nothing shorter) until [LENGTH_MS] after leaving. Each look that finds the
+ * session alive renews it, so the session lasts for this window and no longer; after it only the 3-hour job is left.
+ * Times are SystemClock.elapsedRealtime: a restart of the phone ends the window.
+ */
+internal object GradeWindow {
+    const val FIRST_MS = 10 * 60_000L
+    const val EVERY_MS = 15 * 60_000L
+    const val LENGTH_MS = 2 * 60 * 60_000L
+
+    /** The delay to the next look after one that ended with [outcome] at [now], or null when no further look is due. */
+    fun next(outcome: GradeCheck.Outcome, leftAt: Long, now: Long, allowed: Boolean): Long? {
+        if (!allowed || leftAt <= 0 || now < leftAt) return null
+        return when (outcome) {
+            GradeCheck.Outcome.BASED, GradeCheck.Outcome.UNCHANGED, GradeCheck.Outcome.NOTIFIED, GradeCheck.Outcome.FAILED ->
+                EVERY_MS.takeIf { now + it <= leftAt + LENGTH_MS }
+            GradeCheck.Outcome.SIGNED_OUT, GradeCheck.Outcome.SKIPPED -> null
+        }
+    }
+}
+
+/**
  * «Следить за оценками в фоне», off until the student turns it on. On: a JobScheduler job looks at the journal about
  * every [PERIOD] with a network, only while the site's session lasts; off, paused or signed out: no job and no saved
  * grades. After a look finds the session over, no further look goes out until the app shows a page again. A failed
- * read retries once after 1 minute and once after 5 minutes, then waits for the normal period.
+ * read retries once after 1 minute and once after 5 minutes, then waits for the normal period. After the student leaves,
+ * [GradeWindow] adds its looks; while the main screen is in front, it asks for one every [IN_FRONT_EVERY] ([lookInFront]).
  */
 object GradeAlerts {
     const val JOB = 7401
-    /** One look a while after the app goes to the background, while its session is still likely to last. */
+    /** The looks of [GradeWindow] after the app goes to the background, one waiting at a time. */
     const val AFTER_LEAVING = 7403
     /** One-shot retry after a failed background read (1 min, then 5 min). */
     const val RETRY = 7404
-    // Measured on 19 Nov 2026: a session idle since the student left was over within 24 minutes.
-    private const val LEAVING_DELAY = 10 * 60_000L
+    /** Between two looks while the app is open: as often as the Windows app looks. */
+    const val IN_FRONT_EVERY = 5 * 60_000L
+    private const val DEADLINE = 90_000L
+    private const val TAG = "GradeCheck"
     private const val CHANNEL = "grades"
     private const val PERIOD = 3 * 60 * 60_000L
     private const val FLEX = 60 * 60_000L
     private const val STATE = "grade_alerts"
     private const val WAITING = "signed_out"
     private const val FAILURES = "failures"
+    private const val LEFT_AT = "left_at"
 
     /** Settings changes and the sign-out erase run one after another, so an older "off" never lands after a newer "on". */
     val lane: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
@@ -96,31 +128,50 @@ object GradeAlerts {
         }
     }
 
-    /** The app went to the background with tracking on: one look after [LEAVING_DELAY], replaced by the next leave. */
+    /** The app went to the background with tracking on: [GradeWindow] starts, replaced by the next leave. */
     fun left(context: Context) {
         val app = context.applicationContext
-        state(app).edit { remove(FAILURES) }
+        state(app).edit { remove(FAILURES); putLong(LEFT_AT, SystemClock.elapsedRealtime()) }
         runCatching {
             app.getSystemService(JobScheduler::class.java)?.run {
                 cancel(RETRY)
-                schedule(JobInfo.Builder(AFTER_LEAVING, ComponentName(app, GradeCheckJob::class.java))
-                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                    .setMinimumLatency(LEAVING_DELAY)
-                    .build())
+                schedule(look(app, AFTER_LEAVING, GradeWindow.FIRST_MS))
             }
         }
+    }
+
+    private fun look(app: Context, id: Int, delay: Long) = JobInfo.Builder(id, ComponentName(app, GradeCheckJob::class.java))
+        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+        .setMinimumLatency(delay)
+        .build()
+
+    /**
+     * One look while the main screen is in front, asked for every [IN_FRONT_EVERY]: the same read as in the background,
+     * with the page in view still winning over it. Nothing is scheduled from here and a failure waits for the next one.
+     */
+    suspend fun lookInFront(context: Context) {
+        val app = context.applicationContext
+        val outcome = try {
+            withDeadline(DEADLINE) { GradeCheck(app, allowed = { withContext(Dispatchers.IO) { allowedInFront(app) } }).run() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            GradeCheck.Outcome.FAILED
+        }
+        if (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) Log.d(TAG, "in front: $outcome")
     }
 
     /** The app is in front again: it reads the journal itself. */
     fun returned(context: Context) {
         val app = context.applicationContext
-        state(app).edit { remove(FAILURES) }
+        state(app).edit { remove(FAILURES); remove(LEFT_AT) }
         runCatching { app.getSystemService(JobScheduler::class.java)?.run { cancel(AFTER_LEAVING); cancel(RETRY) } }
     }
 
     /**
-     * Records a background check's [outcome] and schedules a short [RETRY] only for [GradeCheck.Outcome.FAILED] while
-     * tracking is still allowed and [current] still matches the session that started the check. Must run on [lane].
+     * Records a background check's [outcome] and schedules what follows it while tracking is still allowed and
+     * [current] still matches the session that started the check: a short [RETRY] for [GradeCheck.Outcome.FAILED],
+     * otherwise the next look of [GradeWindow] if the student left recently enough. Must run on [lane].
      */
     internal fun record(context: Context, outcome: GradeCheck.Outcome, current: () -> Boolean = { true }) {
         if (!current()) return
@@ -133,16 +184,18 @@ object GradeAlerts {
         }
         val scheduler = app.getSystemService(JobScheduler::class.java) ?: return
         val delay = decision.retryAfterMs
-        if (delay == null) {
-            runCatching { scheduler.cancel(RETRY) }
+        if (delay != null) {
+            runCatching { scheduler.schedule(look(app, RETRY, delay)) }
             return
         }
-        runCatching {
-            scheduler.schedule(JobInfo.Builder(RETRY, ComponentName(app, GradeCheckJob::class.java))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setMinimumLatency(delay)
-                .build())
+        runCatching { scheduler.cancel(RETRY) }
+        val next = GradeWindow.next(outcome, prefs.getLong(LEFT_AT, 0), SystemClock.elapsedRealtime(), mayRetry)
+        if (next == null) {
+            // The window is over: its start is not kept, so a later 3-hour look (after a restart, say) cannot reopen it.
+            if (prefs.contains(LEFT_AT)) prefs.edit(commit = true) { remove(LEFT_AT) }
+            return
         }
+        runCatching { scheduler.schedule(look(app, AFTER_LEAVING, next)) }
     }
 
     /** Off, pause or sign-out: no job, no saved grades, no notification left. */
@@ -157,13 +210,16 @@ object GradeAlerts {
     fun withdraw(context: Context) = StudentNotification.GRADE.withdraw(context.applicationContext)
 
     /** May a background look go out now? Reads preferences: off the main thread. */
-    fun allowed(context: Context): Boolean =
-        !appVisible && !state(context).getBoolean(WAITING, false) && GradeCheck.allowedBy(AppPreferences(context))
+    fun allowed(context: Context): Boolean = !appVisible && allowedInFront(context)
+
+    /** May the open app look now? As [allowed], with the main screen in front. */
+    private fun allowedInFront(context: Context): Boolean =
+        !state(context).getBoolean(WAITING, false) && GradeCheck.allowedBy(AppPreferences(context))
 
     /** The session was over: wait for the app to show a page before looking again. */
     fun signedOut(context: Context) {
         val app = context.applicationContext
-        state(app).edit(commit = true) { putBoolean(WAITING, true); remove(FAILURES) }
+        state(app).edit(commit = true) { putBoolean(WAITING, true); remove(FAILURES); remove(LEFT_AT) }
         runCatching { app.getSystemService(JobScheduler::class.java)?.run { cancel(AFTER_LEAVING); cancel(RETRY) } }
     }
 
