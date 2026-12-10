@@ -27,6 +27,7 @@ class MobilePageAdapter(
     private val onContentReady: () -> Unit = {},
 ) {
     private val assets = web.context.assets
+    private val assistant = AssistantFrame(web)
     private val bootstrap = assets.open("univer-page-start.js").bufferedReader().use { it.readText() }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var applyJob: Job? = null
@@ -92,6 +93,7 @@ class MobilePageAdapter(
 
     fun apply(enabled: Boolean, language: AppLanguage) {
         if (closed) return
+        assistant.setLanguage(language)
         this.enabled = enabled
         this.language = language
         web.settings.loadWithOverviewMode = !enabled
@@ -211,6 +213,7 @@ class MobilePageAdapter(
     fun close() {
         if (closed) return
         closed = true
+        assistant.close()
         scope.cancel()
         startScript?.remove()
         startScript = null
