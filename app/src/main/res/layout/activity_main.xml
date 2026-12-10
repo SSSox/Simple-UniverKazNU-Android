@@ -91,9 +91,9 @@
                 <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/app_bar_line"
                     android:importantForAccessibility="no" />
                 <com.google.android.material.bottomnavigation.BottomNavigationView android:id="@+id/bottom_nav"
-                    android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/app_bar"
-                    app:elevation="0dp" app:paddingBottomSystemWindowInsets="false" app:paddingLeftSystemWindowInsets="false" app:paddingRightSystemWindowInsets="false" app:labelVisibilityMode="labeled" app:itemTextAppearanceActive="@style/Univer.BottomLabel" app:itemTextAppearanceInactive="@style/Univer.BottomLabel" app:itemPaddingTop="4dp" app:itemPaddingBottom="4dp"
-                    app:activeIndicatorLabelPadding="2dp" app:menu="@menu/bottom_nav" />
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:fitsSystemWindows="false" android:background="@color/app_bar"
+                    app:elevation="0dp" app:paddingBottomSystemWindowInsets="false" app:paddingLeftSystemWindowInsets="false" app:paddingRightSystemWindowInsets="false" app:labelVisibilityMode="labeled" app:itemTextAppearanceActive="@style/Univer.BottomLabel" app:itemTextAppearanceInactive="@style/Univer.BottomLabel" app:itemPaddingTop="2dp" app:itemPaddingBottom="2dp"
+                    app:activeIndicatorLabelPadding="0dp" app:menu="@menu/bottom_nav" />
             </LinearLayout>
         </LinearLayout>
         <FrameLayout android:id="@+id/setup_container" android:layout_width="match_parent"

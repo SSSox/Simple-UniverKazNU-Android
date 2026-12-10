@@ -62,6 +62,11 @@ class MainChrome(private val activity: AppCompatActivity, private val binding: A
         binding.navigation.getChildAt(0).isVerticalScrollBarEnabled = false
         binding.toolbar.setNavigationOnClickListener { if (canOpenDrawer()) binding.drawer.openDrawer(GravityCompat.START) }
         binding.toolbar.setOnMenuItemClickListener { item -> onToolbar(item.itemId) }
+        // The window already pads the content column for the gesture area; the bar must not add it again.
+        ViewCompat.setOnApplyWindowInsetsListener(binding.bottomNav) { view, insets ->
+            view.updatePadding(bottom = 0)
+            insets
+        }
         binding.bottomNav.setOnItemSelectedListener { item ->
             if (item.itemId == R.id.tab_more) showMore(onMore) else onTab(item.itemId)
             false
