@@ -47,9 +47,9 @@ class PageCoverTest {
         assertTrue(shown.isEmpty())
     }
 
-    @Test fun nothingFadesInOverTheBrowsersErrorPage() {
+    @Test fun nothingFadesInOverThePageItLeavesOrTheBrowsersErrorPage() {
         cover.leave(covered = true)
-        assertEquals("An ordinary page may be seen going", listOf(false), instant)
+        assertEquals("The page being left does not show through a fading cover", listOf(true), instant)
         cover.failed()
         instant.clear()
         cover.leave(covered = true)

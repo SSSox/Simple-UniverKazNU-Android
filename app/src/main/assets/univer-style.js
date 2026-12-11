@@ -653,6 +653,15 @@ html:root.univer-mobile #l3 td.center>a { flex:1 1 0; display:inline-flex!import
 html:root.univer-mobile #l3 td.center>a * { color:inherit!important; font:inherit!important; }
 html:root.univer-mobile #l3 td.center>a.active { background:var(--u-brand)!important; border-color:var(--u-brand)!important; color:#fff!important; box-shadow:0 1px 2px rgba(16,40,70,.15); }
 html:root.univer-mobile #l3 td.center>a.univer-app-tab-icon::before { content:''; width:18px; height:18px; flex:0 0 auto; background:currentColor; -webkit-mask:var(--glyph) center/contain no-repeat; }
+/* The site's «Главная» tab opens the news: the app draws its label as «Новости» (univer-shortcuts.js tabIcons). */
+html:root.univer-mobile #l3 td.center>a.univer-app-tab-news { font-size:0!important; }
+html:root.univer-mobile #l3 td.center>a.univer-app-tab-news>* { display:none!important; }
+html:root.univer-mobile #l3 td.center>a.univer-app-tab-news::after { content:attr(data-univer-label); font-size:14px; }
+/* The three tabs stay on one row in every language («Жаңалықтар · Бакалавр · Е-қызметтер» is the longest): 14 px labels,
+   and on phones under 400 px without the icons; anything wider still scrolls sideways instead of wrapping. */
+html:root.univer-mobile #l3 td.center { flex-wrap:nowrap!important; }
+html:root.univer-mobile #l3 td.center>a { font-size:14px!important; padding:0 10px!important; }
+@media (max-width:399px) { html:root.univer-mobile #l3 td.center>a.univer-app-tab-icon::before { display:none; } }
 /* The English site names its first tab "home" in lower case beside "Bachelor" and "E-services": only the drawn letter changes. */
 html:root.univer-mobile #l3 td.center>a .center::first-letter { text-transform:uppercase; }
 /* The site's red unread count inside a tab becomes a small count badge. */

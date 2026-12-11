@@ -14,12 +14,12 @@ class PageCover(private val show: (visible: Boolean, atOnce: Boolean) -> Unit) {
     private var failedDocument = false
 
     /**
-     * A navigation was requested; [covered] is false where the page stays as the site draws it. Over a failed load the
-     * cover comes at once: while it faded in, the browser's error page would show through.
+     * A navigation was requested; [covered] is false where the page stays as the site draws it. The cover comes at once:
+     * while it faded in, the page being left (or the browser's error page) showed through it and the two mixed.
      */
     fun leave(covered: Boolean) {
         leaving = true
-        if (covered) show(true, failedDocument)
+        if (covered) show(true, true)
     }
 
     /** A document committed: from here on the adapter says when it is ready. */

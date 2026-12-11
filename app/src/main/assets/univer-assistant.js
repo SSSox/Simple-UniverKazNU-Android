@@ -100,7 +100,7 @@
         'html.embed, html.embed body, html.embed button, html.embed textarea { font-family: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif !important; }',
         'html.embed body { -webkit-text-size-adjust: 100%; }',
         /* The window already has the app's title bar: the assistant's own bar becomes one quiet line with the new-chat action. */
-        'html.embed .hero { background: #fff !important; padding: 6px 8px 6px 16px !important; border-bottom: 1px solid #e4e7ec; min-height: 48px; display: flex; align-items: center; }',
+        'html.embed .hero { background: #fff !important; padding: 8px 16px !important; border-bottom: 1px solid #e4e7ec; min-height: 56px; box-sizing: border-box; display: flex; align-items: center; }',
         'html.embed .hero .brand { width: 100%; align-items: center; gap: 8px; }',
         'html.embed .brand-subtitle { color: #475467 !important; font-size: 13px !important; font-weight: 500 !important; line-height: 1.3; }',
         'html.embed .reset { height: 40px !important; min-width: 40px; padding: 0 14px !important; border: 1px solid #c7d3ef !important; border-radius: 20px !important; background: #fff !important; color: #1f4fd0 !important; font-size: 14px !important; font-weight: 600 !important; }',

@@ -67,3 +67,59 @@ test('a tap on a menu pin shows as pinned at once, before the app sends the list
     assert.equal(w.document.querySelector('#tools .univer-app-pin').getAttribute('aria-pressed'), 'true');
   } finally { w.close(); }
 });
+
+// The owner's default set (11 Dec 2026) for everyone who never changed the tiles; the six older tiles stay for a student
+// who did, so her pins (an attestation pin, say) keep their place.
+test('untouched tiles are the eleven study sections in order; a student who changed hers keeps the older six', () => {
+  const page = '<table><tr id="l4"><td class="center"><details class="univer-app-menu"><summary>Все разделы</summary><div id="tools"><ul>' +
+    '<li><a href="/student/myschedule/">Расписание</a></li></ul></div></details></td></tr></table>';
+  const w = new JSDOM('<!doctype html><html><body>' + page + '</body></html>', { url: 'https://univer.kaznu.kz/news/student/1/', runScripts: 'outside-only' }).window;
+  try {
+    w.eval(script);
+    const shortcuts = w.__univerShortcutsV1, labels = () => Array.from(w.document.querySelectorAll('.univer-app-quick .univer-app-tile-label')).map(n => n.textContent);
+    const paths = () => Array.from(w.document.querySelectorAll('.univer-app-quick .univer-app-tile a')).map(a => new w.URL(a.href).pathname);
+    shortcuts.apply('ru');
+    shortcuts.configure([], [], [], 'study');
+    assert.deepEqual(labels(), ['Расписание', 'Расписание экзаменов', 'УМКД', 'СДО Moodle', 'Успеваемость', 'Текущая аттестация', 'IGPA',
+      'Калькулятор GPA', 'Учебный план', 'Дистан\u00adционные курсы', 'Тестирование']);
+    assert.equal(paths()[1], '/student/myexam/schedule/');
+    // A removed study tile stays out.
+    shortcuts.configure([], [], ['https://univer.kaznu.kz/student/testlist'], 'study');
+    assert.equal(labels().length, 10); assert.ok(!labels().includes('Тестирование'));
+    // The older set, with an attestation pin that is an ordinary pin there.
+    shortcuts.configure([{ title: 'Аттестация', url: 'https://univer.kaznu.kz/student/attestation/' }], [], [], 'classic');
+    assert.deepEqual(labels(), ['Расписание', 'Успеваемость', 'Транскрипт', 'УМКД', 'СДО Moodle', 'Е-услуги', 'Аттестация']);
+    shortcuts.apply('kz');
+    assert.equal(labels()[0], 'Сабақ кестесі');
+  } finally { w.close(); }
+});
+
+// The site's assistant window is titled in English only; the app draws its title in the app language and gives it back.
+test('the assistant window title follows the app language and release restores the site\'s own', () => {
+  const page = '<div id="kc-root"><div class="kc-box"><div class="kc-header"><div class="kc-title">KazNU AI Assistant</div></div></div></div>' +
+    '<table><tr id="l3"><td class="center"><a href="/news/student/1/"><div class="center">Главная</div></a><a href="/student/bachelor/"><div class="center">Бакалавр</div></a></td></tr></table>';
+  const w = new JSDOM('<!doctype html><html><body>' + page + '</body></html>', { url: 'https://univer.kaznu.kz/student/myschedule/', runScripts: 'outside-only' }).window;
+  try {
+    w.eval(script);
+    const title = w.document.querySelector('.kc-title'), news = w.document.querySelector('#l3 a');
+    w.__univerShortcutsV1.apply('kz');
+    assert.equal(title.getAttribute('data-univer-label'), 'ҚазҰУ ЖИ-көмекшісі');
+    assert.equal(news.getAttribute('data-univer-label'), 'Жаңалықтар', 'the site\'s «Главная» tab reads «Новости»');
+    assert.equal(news.getAttribute('aria-label'), 'Жаңалықтар');
+    w.__univerShortcutsV1.apply('ru');
+    assert.equal(title.getAttribute('aria-label'), 'ИИ-ассистент КазНУ');
+    w.__univerShortcutsV1.release();
+    assert.equal(title.textContent, 'KazNU AI Assistant');
+    assert.equal(title.hasAttribute('data-univer-label') || title.hasAttribute('aria-label') || news.hasAttribute('aria-label'), false);
+  } finally { w.close(); }
+});
+
+test('the study tiles list the same pages, in the same order, as Shortcuts.STUDY_TILES', () => {
+  const js = fs.readFileSync('app/src/main/assets/univer-shortcuts.js', 'utf8').match(/var STUDY = (\[[\s\S]*?\]\]);/)[1];
+  const kt = fs.readFileSync('app/src/main/java/com/univerflow/kaznu/domain/Shortcuts.kt', 'utf8').match(/val STUDY_TILES = listOf\(([\s\S]*?)\)/)[1];
+  const trim = p => p.replace(/\/$/, '');
+  const fromJs = [...js.matchAll(/\['[a-z]+', '([^']+)'\]/g)].map(m => trim(m[1]));
+  const fromKt = [...kt.matchAll(/"([^"]+)"/g)].map(m => trim(m[1]));
+  assert.equal(fromJs.length, 11);
+  assert.deepEqual(fromJs, fromKt);
+});

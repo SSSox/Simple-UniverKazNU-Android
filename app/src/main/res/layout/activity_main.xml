@@ -103,5 +103,6 @@
         android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_gravity="start"
         android:theme="@style/ThemeOverlay.Univer.Drawer" app:headerLayout="@layout/drawer_header"
         app:itemShapeAppearance="@style/Univer.Shape.Control" app:itemShapeInsetEnd="12dp" app:itemShapeInsetStart="12dp"
+        app:subheaderTextAppearance="@style/Univer.TextAppearance.DrawerHeading" app:subheaderColor="?attr/colorPrimary"
         app:menu="@menu/drawer" />
 </androidx.drawerlayout.widget.DrawerLayout>

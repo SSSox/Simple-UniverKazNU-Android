@@ -9,8 +9,9 @@ import com.univerflow.kaznu.domain.StartPage
  * student's home on Бакалавр; the news stay behind the site's own tab, «Все разделы» and the start page setting.
  */
 enum class AppSection(val path: String) {
-    HOME("/student/bachelor/"), SCHEDULE("/student/myschedule/"), JOURNAL("/student/attendance/full/"), ATTESTATION("/student/attestation/"),
-    MATERIALS("/student/umkd/"), DISTANCE("/student/discussion/index/");
+    HOME("/student/bachelor/"), NEWS("/"), SCHEDULE("/student/myschedule/"), JOURNAL("/student/attendance/full/"),
+    ATTESTATION("/student/attestation/"), GPA("/my/calculatorgpa/"), PLAN("/student/educplan/"), MATERIALS("/student/umkd/"),
+    DISTANCE("/student/discussion/index/");
     val url get() = SitePolicy.ORIGIN + path
 }
 
@@ -21,6 +22,10 @@ object SitePolicy {
     // Compiled once: these checks run on every navigation, link tap, render and placeholder of the main screen.
     private val SECTIONS = listOf(
         Regex("^/student/bachelor/?$", RegexOption.IGNORE_CASE) to AppSection.HOME,
+        // The site's start route and its news pages; the bottom bar has no news tab, only the drawer item.
+        Regex("^/((news/student|my/news)(/\\d{1,4})?)?/?$", RegexOption.IGNORE_CASE) to AppSection.NEWS,
+        Regex("^/my/calculatorgpa(/|$)", RegexOption.IGNORE_CASE) to AppSection.GPA,
+        Regex("^/student/educplan(/|$)", RegexOption.IGNORE_CASE) to AppSection.PLAN,
         Regex("^/student/myschedule(/|$)", RegexOption.IGNORE_CASE) to AppSection.SCHEDULE,
         Regex("^/student/attendance(/|$)", RegexOption.IGNORE_CASE) to AppSection.JOURNAL,
         Regex("^/student/attestation(/|$)", RegexOption.IGNORE_CASE) to AppSection.ATTESTATION,
@@ -61,7 +66,12 @@ object SitePolicy {
     /** The student's chosen start page. News is the site's own start route, which is also where the read notice is re-posted. */
     fun startPageUrl(page: StartPage): String = when (page) {
         StartPage.NEWS -> HOME
-        StartPage.BACHELOR -> "$ORIGIN/student/bachelor/"
+        StartPage.BACHELOR -> AppSection.HOME.url
+        StartPage.SCHEDULE -> AppSection.SCHEDULE.url
+        StartPage.JOURNAL -> AppSection.JOURNAL.url
+        StartPage.ATTESTATION -> AppSection.ATTESTATION.url
+        StartPage.MATERIALS -> AppSection.MATERIALS.url
+        StartPage.DISTANCE -> AppSection.DISTANCE.url
     }
     /** Only the site's real header flag endpoint changes the application language. */
     fun languageChange(url: String?): AppLanguage? = if (!trusted(url)) null else runCatching {

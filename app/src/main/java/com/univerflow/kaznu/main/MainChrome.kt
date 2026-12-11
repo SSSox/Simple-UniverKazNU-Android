@@ -161,6 +161,9 @@ class MainChrome(private val activity: AppCompatActivity, private val binding: A
      */
     fun heading(section: AppSection?, pageTitle: String?, loading: Boolean, text: (Int) -> String) {
         val name = when (section) {
+            AppSection.NEWS -> R.string.nav_news
+            AppSection.GPA -> R.string.nav_gpa
+            AppSection.PLAN -> R.string.nav_plan
             AppSection.SCHEDULE -> R.string.nav_schedule
             AppSection.JOURNAL -> R.string.nav_journal
             AppSection.MATERIALS -> R.string.nav_materials
@@ -172,6 +175,9 @@ class MainChrome(private val activity: AppCompatActivity, private val binding: A
             ?: binding.toolbar.title?.takeIf { loading && it.isNotBlank() } ?: text(R.string.app_name))
         val item = when (section) {
             AppSection.HOME -> R.id.nav_home
+            AppSection.NEWS -> R.id.nav_news
+            AppSection.GPA -> R.id.nav_gpa
+            AppSection.PLAN -> R.id.nav_plan
             AppSection.SCHEDULE -> R.id.nav_schedule
             AppSection.JOURNAL -> R.id.nav_journal
             AppSection.MATERIALS -> R.id.nav_materials
@@ -245,7 +251,9 @@ class MainChrome(private val activity: AppCompatActivity, private val binding: A
         val NAVIGATION_LABELS = listOf(
             R.id.nav_home to R.string.nav_home, R.id.nav_schedule to R.string.nav_schedule, R.id.nav_journal to R.string.nav_journal,
             R.id.nav_materials to R.string.nav_materials, R.id.nav_attestation to R.string.nav_attestation, R.id.nav_distance to R.string.nav_distance,
-            R.id.nav_moodle to R.string.nav_moodle, R.id.nav_group_portal to R.string.nav_group_portal, R.id.nav_group_app to R.string.nav_group_app,
+            R.id.nav_news to R.string.nav_news, R.id.nav_gpa to R.string.nav_gpa, R.id.nav_plan to R.string.nav_plan,
+            R.id.nav_moodle to R.string.nav_moodle, R.id.nav_group_main to R.string.nav_group_main, R.id.nav_group_study to R.string.nav_group_study,
+            R.id.nav_group_materials to R.string.nav_group_materials, R.id.nav_group_app to R.string.nav_group_app,
             R.id.nav_downloads to R.string.downloads, R.id.nav_all_sections to R.string.nav_all_sections, R.id.nav_settings to R.string.settings,
             R.id.nav_browser to R.string.browser,
         )

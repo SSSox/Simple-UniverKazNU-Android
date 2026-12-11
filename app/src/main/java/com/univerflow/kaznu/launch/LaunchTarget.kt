@@ -27,10 +27,15 @@ enum class LaunchTarget(val section: AppSection?) {
         const val ACTION = "com.univerflow.kaznu.action.OPEN"
         const val EXTRA = "target"
 
-        fun parse(action: String?, name: String?): LaunchTarget? =
-            if (action != ACTION || name == null) null else entries.firstOrNull { it.name == name }
+        /**
+         * A request opened from Recents is no request: the system starts a task again with the Intent that first opened
+         * it, so a task the widget or a shortcut started would reopen that section instead of the chosen start page.
+         */
+        fun parse(action: String?, name: String?, flags: Int = 0): LaunchTarget? =
+            if (action != ACTION || name == null || flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) null
+            else entries.firstOrNull { it.name == name }
 
         /** Another app may send extras that fail to unparcel: they read as no request. */
-        fun of(intent: Intent?): LaunchTarget? = intent?.let { runCatching { parse(it.action, it.getStringExtra(EXTRA)) }.getOrNull() }
+        fun of(intent: Intent?): LaunchTarget? = intent?.let { runCatching { parse(it.action, it.getStringExtra(EXTRA), it.flags) }.getOrNull() }
     }
 }

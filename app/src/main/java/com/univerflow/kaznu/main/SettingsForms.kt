@@ -331,7 +331,13 @@ class SettingsForms(private val activity: AppCompatActivity, private val model: 
         leads(form).firstOrNull { it.second == state.reminders.lead }?.first?.id?.let { if (form.reminderLead.checkedButtonId != it) form.reminderLead.check(it) }
     }
 
-    private fun startPageChoices(form: SettingsSheetBinding) = listOf(form.startNews to StartPage.NEWS, form.startBachelor to StartPage.BACHELOR)
+    private fun startPageChoices(form: SettingsSheetBinding) = listOf(form.startBachelor to StartPage.BACHELOR, form.startNews to StartPage.NEWS,
+        form.startSchedule to StartPage.SCHEDULE, form.startJournal to StartPage.JOURNAL, form.startAttestation to StartPage.ATTESTATION,
+        form.startMaterials to StartPage.MATERIALS, form.startDistance to StartPage.DISTANCE)
+
+    private val startPageLabels = mapOf(StartPage.BACHELOR to R.string.start_page_bachelor, StartPage.NEWS to R.string.start_page_news,
+        StartPage.SCHEDULE to R.string.nav_schedule, StartPage.JOURNAL to R.string.nav_journal, StartPage.ATTESTATION to R.string.nav_attestation,
+        StartPage.MATERIALS to R.string.nav_materials, StartPage.DISTANCE to R.string.nav_distance)
 
     private fun setStartPage(page: StartPage, form: SettingsSheetBinding) {
         if (page == model.state.value.startPage) return
@@ -340,10 +346,9 @@ class SettingsForms(private val activity: AppCompatActivity, private val model: 
 
     private fun updateStartPage(form: SettingsSheetBinding, state: AppState) {
         form.startPageLabel.text = host.text(R.string.start_page_section)
-        form.startNews.text = host.text(R.string.start_page_news)
-        form.startBachelor.text = host.text(R.string.start_page_bachelor)
+        startPageChoices(form).forEach { (chip, page) -> chip.text = host.text(startPageLabels.getValue(page)) }
         form.startPageHint.text = host.text(R.string.start_page_hint)
-        startPageChoices(form).firstOrNull { it.second == state.startPage }?.first?.id?.let { if (form.startPage.checkedButtonId != it) form.startPage.check(it) }
+        startPageChoices(form).firstOrNull { it.second == state.startPage }?.first?.id?.let { if (form.startPage.checkedChipId != it) form.startPage.check(it) }
     }
 
     private fun setExternalLinks(enabled: Boolean, form: SettingsSheetBinding) {

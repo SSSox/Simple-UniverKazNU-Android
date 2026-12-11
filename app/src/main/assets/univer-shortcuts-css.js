@@ -68,6 +68,14 @@
 :root.univer-mobile .univer-app-quick .univer-app-link-icon { width:32px; height:32px; }
 :root.univer-mobile .univer-app-quick .univer-app-tile-label { flex:1 1 auto; min-width:0; }
 :root.univer-mobile .univer-app-menu>.univer-app-useful { margin-top:12px!important; }
+/* The site's assistant window: a 56 px title bar with the page's side margin and a 40 px close button; the title in
+   the app language (univer-shortcuts.js assistantTitle). */
+:root.univer-mobile #kc-root .kc-box { grid-template-rows:56px 1fr!important; }
+:root.univer-mobile #kc-root .kc-header { height:56px; padding:0 8px 0 16px!important; box-sizing:border-box; }
+:root.univer-mobile #kc-root .kc-title { font:600 16px/1.3 Roboto,system-ui,sans-serif!important; }
+:root.univer-mobile #kc-root .kc-title.univer-app-kc-title { font-size:0!important; }
+:root.univer-mobile #kc-root .kc-title.univer-app-kc-title::after { content:attr(data-univer-label); font-size:16px; }
+:root.univer-mobile #kc-root .kc-close { width:40px!important; height:40px!important; line-height:40px!important; font-size:22px!important; }
 /* Header tabs carry an icon for what each one holds. */
 :root.univer-mobile .univer-app-tabs>a.univer-app-tab-icon::before { content:''; width:18px; height:18px; margin-right:8px; flex:0 0 auto; background:currentColor; -webkit-mask:var(--glyph) center/contain no-repeat; }
 /* Бакалавр: the two GPA figures as the page's lead. */

@@ -666,6 +666,9 @@ class MainActivity : AppCompatActivity() {
     private fun navigationAction(id: Int): Boolean {
         when (id) {
             R.id.nav_home -> openSection(AppSection.HOME)
+            R.id.nav_news -> openSection(AppSection.NEWS)
+            R.id.nav_gpa -> openSection(AppSection.GPA)
+            R.id.nav_plan -> openSection(AppSection.PLAN)
             R.id.nav_schedule -> openSection(AppSection.SCHEDULE)
             R.id.nav_journal -> openSection(AppSection.JOURNAL)
             R.id.nav_materials -> openSection(AppSection.MATERIALS)

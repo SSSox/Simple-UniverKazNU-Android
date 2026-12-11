@@ -60,7 +60,7 @@
     <string name="download_access_denied">Univer denied this download. Your account may not have access to the material.</string>
     <string name="preparing_page">Loading…</string>
     <string name="university">Al-Farabi KazNU</string>
-    <string name="nav_home">Home</string>
+    <string name="nav_home">Bachelor</string>
     <string name="nav_schedule">Schedule</string>
     <string name="nav_journal">Attendance and grades</string>
     <string name="nav_materials">Course materials</string>
@@ -176,7 +176,12 @@
     <string name="animations">Interface animations</string>
     <string name="animations_hint">Smooth transitions and button feedback</string>
     <string name="pin_failed">Could not pin: the home screen already has 24 links. Unpin some first.</string>
-    <string name="nav_group_portal">Portal</string>
+    <string name="nav_group_main">Main</string>
+    <string name="nav_group_study">Study</string>
+    <string name="nav_group_materials">Materials</string>
+    <string name="nav_news">News</string>
+    <string name="nav_gpa">GPA calculator</string>
+    <string name="nav_plan">Study plan</string>
     <string name="nav_group_app">App</string>
     <string name="nav_moodle">Moodle LMS</string>
     <!-- App lock: PIN and biometrics -->
@@ -359,7 +364,7 @@
     <string name="start_page_section">Start page</string>
     <string name="start_page_news">News</string>
     <string name="start_page_bachelor">Bachelor</string>
-    <string name="start_page_hint">Opens when the app starts. News takes longer to load, Bachelor is faster.</string>
+    <string name="start_page_hint">Opens when the app starts. Bachelor loads fastest, the news take longest.</string>
     <string name="reminders_section">Classes</string>
     <string name="class_reminders">Remind me of classes</string>
     <string name="class_reminders_hint">A notification before each class, from the saved schedule. The schedule is saved when you open it in the app.</string>

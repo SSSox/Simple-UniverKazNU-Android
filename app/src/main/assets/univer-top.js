@@ -127,20 +127,20 @@
         }
         return null;
     }
-    // The site's assistant button stands in the same corner: the phone's button goes to its left, level with it, and
-    // comes back to the corner while the assistant's window covers the page.
+    // The site's assistant button stands in the same corner: the phone's button moves to the left edge, level with it, so
+    // the two never sit side by side under one thumb, and comes back to the corner while the assistant's window covers the page.
     function assistant(size) {
         var chat = document.getElementById('kc-launch');
         if (!chat || chat.classList.contains('is-hidden')) return null;
         var box = chat.getBoundingClientRect();
         if (!(box.width > 0) || box.right < size.width / 2) return null;
-        return { right: Math.round(size.width - box.left + 10), bottom: Math.round(size.height - box.bottom + (box.height - tall) / 2) };
+        return { bottom: Math.round(size.height - box.bottom + (box.height - tall) / 2) };
     }
     function place(spot) {
         var style = button.style, bottom = spot.lift + 'px';
         if (spot.beside) {
-            var next = spot.beside.right + 'px';
-            if (style.right !== next) { style.right = next; style.left = 'auto'; }
+            if (style.left !== edge + 'px') style.left = edge + 'px';
+            if (style.right !== 'auto') style.right = 'auto';
             bottom = spot.beside.bottom + 'px';
             if (style.bottom !== bottom) style.bottom = bottom;
             return;

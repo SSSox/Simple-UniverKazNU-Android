@@ -614,9 +614,10 @@ var __univerWeekPair = null;
         }, function () { if (epoch !== generation) return; if (shown) stale(box.body, old.at); else fail(box.body); });
     }
     // Long lists show their first items; the rest open in place with the same motion as other disclosures.
-    function limit(list, count) {
-        // A button that only reveals one more item is clutter: collapse only when at least two would hide.
-        var items = Array.from(list.children); if (items.length <= count + 1) return null;
+    function limit(list, count, tight) {
+        // A button that only reveals one more item is clutter: collapse only when at least two would hide. The tall lists
+        // of grades and work fold past [count] on a phone, one hidden item or more ([tight]).
+        var items = Array.from(list.children); if (items.length <= count + (tight ? 0 : 1)) return null;
         items.slice(count).forEach(function (li) { li.hidden = true; });
         var button = el('button', 'univer-app-overview-more'); button.type = 'button'; button.setAttribute('aria-expanded', 'false');
         var paint = function (open) { button.textContent = open ? text().collapse : text().showAll + ' (' + items.length + ')'; button.setAttribute('aria-expanded', String(open)); };
@@ -632,8 +633,10 @@ var __univerWeekPair = null;
         });
         paint(false); return button;
     }
-    // Adds [list] to [body], with a button that shows the items past the first [count] when it has many.
-    function appendList(body, list, count) { body.appendChild(list); var more = limit(list, count); if (more) body.appendChild(more); }
+    // Adds [list] to [body], with a button that shows the items past the first [count] when it has many. The folds are not
+    // kept: every visit starts folded.
+    function appendList(body, list, count, tight) { body.appendChild(list); var more = limit(list, count, tight); if (more) body.appendChild(more); }
+    var FOLDED = 3;
 
     /* Today's classes. */
     function minuteOf(date) { return date.getHours() * 60 + date.getMinutes(); }
@@ -819,7 +822,7 @@ var __univerWeekPair = null;
             if (entry && entry.score > 0) score.appendChild(el('small', '', t.outOf + ' ' + String(entry.score).replace('.', language === 'en' ? '.' : ',')));
             li.append(el('span', 'univer-app-work-date', item.date), main, score); list.appendChild(li);
         });
-        appendList(body, list, 5);
+        appendList(body, list, FOLDED, true);
         if (topics) body.appendChild(el('p', 'univer-app-overview-stale', t.recentNote));
     }
     function renderGrades(body, courses) {
@@ -855,7 +858,7 @@ var __univerWeekPair = null;
             if (item.topic) { var topic = el('p', 'univer-app-overview-work-topic', item.topic); topic.title = item.topic; main.appendChild(topic); }
             li.appendChild(main); list.appendChild(li);
         });
-        appendList(body, list, 4);
+        appendList(body, list, FOLDED, true);
         body.appendChild(el('p', 'univer-app-overview-stale', t.workRead.replace('{0}', dayMonth(read) + ', ' + clock(read.getHours() * 60 + read.getMinutes()))));
     }
     // Shown only while the kept week lasts and when it has work in it; it goes when the week ends with the page open.

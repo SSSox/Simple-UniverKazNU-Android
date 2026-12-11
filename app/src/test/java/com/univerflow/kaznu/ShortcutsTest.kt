@@ -16,7 +16,9 @@ class ShortcutsTest {
     @Test fun fixedHomeTilesAreNeverPinnedTwice() {
         assertTrue(Shortcuts.fixedHomeLink("https://univer.kaznu.kz/student/myschedule/"))
         assertTrue(Shortcuts.fixedHomeLink("https://univer.kaznu.kz/user/loginMoodle"))
-        assertTrue(Shortcuts.fixedHomeLink("https://univer.kaznu.kz/ssc/StatementList"))
+        assertTrue(Shortcuts.fixedHomeLink("https://univer.kaznu.kz/ssc/StatementList", classic = true))
+        assertFalse("Е-услуги is no study tile", Shortcuts.fixedHomeLink("https://univer.kaznu.kz/ssc/StatementList"))
+        assertTrue(Shortcuts.fixedHomeLink("https://univer.kaznu.kz/my/calculatorgpa/"))
         // A query makes it a different page.
         assertFalse(Shortcuts.fixedHomeLink("https://univer.kaznu.kz/student/myschedule/?week=2"))
         val next = Shortcuts.apply(HomeShortcuts(), ShortcutRequest.Pin(true, "Расписание", "https://univer.kaznu.kz/student/myschedule/"))
@@ -32,14 +34,27 @@ class ShortcutsTest {
         val back = Shortcuts.apply(hidden, ShortcutRequest.Pin(true, "Расписание", schedule))!!
         assertEquals(emptyList<String>(), back.hidden)
         assertEquals("Moodle and the services desk are tiles too", listOf("https://univer.kaznu.kz/user/loginmoodle", "https://univer.kaznu.kz/ssc"),
-            Shortcuts.normalizeHidden(listOf("https://univer.kaznu.kz/user/loginMoodle", "https://univer.kaznu.kz/ssc/", "https://example.org/", messages)))
+            Shortcuts.normalizeHidden(listOf("https://univer.kaznu.kz/user/loginMoodle", "https://univer.kaznu.kz/ssc/", "https://example.org/", messages), classic = true))
     }
 
     @Test fun homeTileCountIsTheBuiltInsLeftPlusThePins() {
-        assertEquals(6, Shortcuts.tiles(HomeShortcuts()))
+        assertEquals(11, Shortcuts.tiles(HomeShortcuts()))
+        assertEquals(6, Shortcuts.tiles(HomeShortcuts(classic = true)))
         val state = HomeShortcuts(listOf(PinnedLink("Сообщения", messages), PinnedLink("FAQ", "https://univer.kaznu.kz/my/faq/")),
-            emptyList(), listOf("https://univer.kaznu.kz/student/umkd", "https://example.org/"))
+            emptyList(), listOf("https://univer.kaznu.kz/student/umkd", "https://example.org/"), classic = true)
         assertEquals("A foreign address in the hidden list is no tile", 7, Shortcuts.tiles(state))
+        assertEquals(12, Shortcuts.tiles(state.copy(classic = false)))
+    }
+
+    /** Set up before 11 Dec 2026: an attestation pin stays a pin in the older set, and is a study tile otherwise. */
+    @Test fun aStudentsOwnSetupKeepsItsPinsInTheOlderSet() {
+        val attestation = PinnedLink("Аттестация", "https://univer.kaznu.kz/student/attestation/")
+        val classic = HomeShortcuts(listOf(attestation), classic = true)
+        assertEquals(listOf(attestation), Shortcuts.normalized(classic).pins)
+        assertEquals(emptyList<PinnedLink>(), Shortcuts.normalized(classic.copy(classic = false)).pins)
+        assertTrue(HomeShortcuts(order = listOf("https://univer.kaznu.kz/student/umkd/")).customized)
+        assertFalse(HomeShortcuts().customized)
+        assertTrue("A request keeps the set", Shortcuts.apply(classic, ShortcutRequest.Order(emptyList()))!!.classic)
     }
 
     @Test fun removingOnePinnedLinkOrTileKeepsTheOthers() {
@@ -82,6 +97,6 @@ class ShortcutsTest {
         assertEquals(order, Shortcuts.apply(HomeShortcuts(), ShortcutRequest.Order(order))!!.order)
         assertNull(Shortcuts.apply(HomeShortcuts(), ShortcutRequest.Order(listOf(messages, messages))))
         assertNull(Shortcuts.apply(HomeShortcuts(), ShortcutRequest.Order(listOf(messages, "javascript:void(0)"))))
-        assertNull(Shortcuts.apply(HomeShortcuts(), ShortcutRequest.Order((1..31).map { "https://example.org/$it" })))
+        assertNull(Shortcuts.apply(HomeShortcuts(), ShortcutRequest.Order((1..Shortcuts.LIMIT + Shortcuts.STUDY_TILES.size + 1).map { "https://example.org/$it" })))
     }
 }

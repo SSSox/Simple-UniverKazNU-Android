@@ -60,7 +60,7 @@
     <string name="download_access_denied">Univer жүктеуге рұқсат бермеді. Бұл аккаунтқа материал қолжетімді болмауы мүмкін.</string>
     <string name="preparing_page">Жүктелуде…</string>
     <string name="university">Әл-Фараби атындағы ҚазҰУ</string>
-    <string name="nav_home">Басты бет</string>
+    <string name="nav_home">Бакалавр</string>
     <string name="nav_schedule">Сабақ кестесі</string>
     <string name="nav_journal">Үлгерім</string>
     <string name="nav_materials">ОӘК материалдары</string>
@@ -176,7 +176,12 @@
     <string name="animations">Интерфейс анимациялары</string>
     <string name="animations_hint">Бірқалыпты ауысулар және түйме әсерлері</string>
     <string name="pin_failed">Бекіту мүмкін болмады: басты бетте 24 сілтеме бар. Артығын алып тастаңыз.</string>
-    <string name="nav_group_portal">Кабинет</string>
+    <string name="nav_group_main">Негізгі</string>
+    <string name="nav_group_study">Оқу</string>
+    <string name="nav_group_materials">Материалдар</string>
+    <string name="nav_news">Жаңалықтар</string>
+    <string name="nav_gpa">GPA калькуляторы</string>
+    <string name="nav_plan">Оқу жоспары</string>
     <string name="nav_group_app">Қолданба</string>
     <string name="nav_moodle">Moodle ҚОЖ</string>
     <!-- App lock: PIN and biometrics -->
@@ -358,7 +363,7 @@
     <string name="start_page_section">Бастапқы бет</string>
     <string name="start_page_news">Жаңалықтар</string>
     <string name="start_page_bachelor">Бакалавр</string>
-    <string name="start_page_hint">Қолданба іске қосылғанда ашылады. Жаңалықтар ұзағырақ жүктеледі, Бакалавр тезірек.</string>
+    <string name="start_page_hint">Қолданба іске қосылғанда ашылады. Бакалавр ең жылдам, жаңалықтар ең ұзақ жүктеледі.</string>
     <string name="reminders_section">Сабақтар</string>
     <string name="class_reminders">Сабақ туралы еске салу</string>
     <string name="class_reminders_hint">Сақталған кесте бойынша сабақ алдында хабарлама келеді. Кесте қолданбада ашылғанда сақталады.</string>

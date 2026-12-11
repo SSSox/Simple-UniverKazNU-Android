@@ -88,6 +88,10 @@
         <item name="android:textSize">17sp</item>
     </style>
     <style name="Univer.TextAppearance.ToolbarSubtitle" parent="Univer.TextAppearance.BodySmall" />
+    <!-- Drawer group headings: brand-coloured and heavier than the items, so the four groups read apart. -->
+    <style name="Univer.TextAppearance.DrawerHeading" parent="Univer.TextAppearance.TitleMedium">
+        <item name="android:textSize">14sp</item>
+    </style>
     <!-- A sheet's title is a screen title: the page's own 20 and the app bar's weight, not Material's light headline. -->
     <style name="Univer.TextAppearance.SheetTitle" parent="Univer.TextAppearance.TitleMedium">
         <item name="android:textSize">20sp</item>

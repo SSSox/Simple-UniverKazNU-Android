@@ -60,7 +60,7 @@
     <string name="download_access_denied">Univer запретил скачивание. Возможно, у аккаунта нет доступа к этому материалу.</string>
     <string name="preparing_page">Загрузка…</string>
     <string name="university">КазНУ имени аль-Фараби</string>
-    <string name="nav_home">Главная</string>
+    <string name="nav_home">Бакалавр</string>
     <string name="nav_schedule">Расписание</string>
     <string name="nav_journal">Успеваемость</string>
     <string name="nav_materials">Материалы УМКД</string>
@@ -177,7 +177,12 @@
     <string name="animations">Анимации интерфейса</string>
     <string name="animations_hint">Плавные переходы и отклик кнопок</string>
     <string name="pin_failed">Не удалось закрепить: на главной уже 24 ссылки. Открепите лишние.</string>
-    <string name="nav_group_portal">Кабинет</string>
+    <string name="nav_group_main">Главное</string>
+    <string name="nav_group_study">Учёба</string>
+    <string name="nav_group_materials">Материалы</string>
+    <string name="nav_news">Новости</string>
+    <string name="nav_gpa">Калькулятор GPA</string>
+    <string name="nav_plan">Учебный план</string>
     <string name="nav_group_app">Приложение</string>
     <string name="nav_moodle">СДО Moodle</string>
     <!-- App lock: PIN and biometrics -->
@@ -365,7 +370,7 @@
     <string name="start_page_section">Стартовая страница</string>
     <string name="start_page_news">Новости</string>
     <string name="start_page_bachelor">Бакалавр</string>
-    <string name="start_page_hint">Открывается при запуске приложения. Новости загружаются дольше, Бакалавр быстрее.</string>
+    <string name="start_page_hint">Открывается при запуске приложения. Бакалавр загружается быстрее всего, новости — дольше всего.</string>
     <string name="reminders_section">Пары</string>
     <string name="class_reminders">Напоминать о парах</string>
     <string name="class_reminders_hint">Уведомление перед парой по сохранённому расписанию. Расписание сохраняется, когда вы открываете его в приложении.</string>

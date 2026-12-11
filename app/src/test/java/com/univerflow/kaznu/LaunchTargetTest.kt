@@ -20,4 +20,10 @@ class LaunchTargetTest {
         assertNull(LaunchTarget.parse(LaunchTarget.ACTION, "https://univer.kaznu.kz/student/myschedule/"))
         assertNull(LaunchTarget.parse(LaunchTarget.ACTION, "https://example.com/"))
     }
+
+    /** Recents restarts a task with the Intent that opened it: a widget's «Расписание» must not beat the start page then. */
+    @Test fun aRequestReplayedFromRecentsOpensTheStartPage() {
+        assertNull(LaunchTarget.parse(LaunchTarget.ACTION, "SCHEDULE", android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+        assertEquals(LaunchTarget.SCHEDULE, LaunchTarget.parse(LaunchTarget.ACTION, "SCHEDULE", android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 }

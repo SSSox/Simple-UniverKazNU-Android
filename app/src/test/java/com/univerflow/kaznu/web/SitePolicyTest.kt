@@ -62,13 +62,18 @@ class SitePolicyTest {
             assertFalse(it, SitePolicy.printDocument(SitePolicy.ORIGIN + it))
         }
     }
-    /** «Главная» is Бакалавр: the tab opens it and is lit only there, not on the news or another page. */
+    /** The home tab is Бакалавр: it opens it and is lit only there; the news light their own drawer item. */
     @Test fun homeTabOpensBachelorAndIsLitOnlyThere() {
         assertEquals("https://univer.kaznu.kz/student/bachelor/", AppSection.HOME.url)
         assertEquals(AppSection.HOME, SitePolicy.section(SitePolicy.ORIGIN + "/student/bachelor/"))
         assertEquals(AppSection.HOME, SitePolicy.section(SitePolicy.ORIGIN + "/student/bachelor"))
-        for (other in listOf("/", "/news/student/1/", "/news/student/2", "/my/news/", "/ssc/", "/student/bachelor/x", "/student/bachelors/"))
+        for (other in listOf("/ssc/", "/student/bachelor/x", "/student/bachelors/", "/newsx/", "/news/student/1/x"))
             assertNull(other, SitePolicy.section(SitePolicy.ORIGIN + other))
+        // The news are a drawer item of their own (the bottom bar has no news tab).
+        for (news in listOf("/", "/news/student/1/", "/news/student/2", "/my/news/", "/my/news/3"))
+            assertEquals(news, AppSection.NEWS, SitePolicy.section(SitePolicy.ORIGIN + news))
+        assertEquals(AppSection.GPA, SitePolicy.section(SitePolicy.ORIGIN + "/my/calculatorgpa/"))
+        assertEquals(AppSection.PLAN, SitePolicy.section(SitePolicy.ORIGIN + "/student/educplan/"))
         assertNull(SitePolicy.section("https://univer.kaznu.kz.evil.test/student/bachelor/"))
         // The news stay the site's own start route, and a chosen start page keeps its address.
         assertEquals("https://univer.kaznu.kz/", SitePolicy.HOME)

@@ -233,3 +233,21 @@ test('the schedule page writes the week\'s work beside the panels\' record, for 
   const bare = visit({mark: '', hold: true});
   try { bare.w.__univerOverviewV1.keepWork('ru', {start: 1, end: 2, list: []}); assert.equal(bare.stored(), null, 'no account mark, nothing written'); } finally { bare.close(); }
 });
+
+// On a phone the week's work (and the latest grades, same fold) shows three items; the rest open on a tap and fold back.
+test('a long list of the week\'s work shows three items and a button that opens and folds the rest', async () => {
+  const list = n => Array.from({length: n}, (_, i) => Object.assign({}, WORK, {course: 'Курс ' + (i + 1)}));
+  const p = visit({storage: withWork(list(4)), hold: true});
+  try {
+    const items = Array.from(p.node('.univer-app-overview-work').querySelectorAll('.univer-app-overview-work-list>li'));
+    assert.deepEqual(items.map(li => li.hidden), [false, false, false, true]);
+    const more = p.node('.univer-app-overview-work .univer-app-overview-more');
+    assert.equal(more.textContent, 'Показать все (4)'); assert.equal(more.getAttribute('aria-expanded'), 'false');
+    more.click();
+    assert.ok(items.every(li => !li.hidden)); assert.equal(more.textContent, 'Свернуть');
+    more.click();
+    assert.equal(items[3].hidden, true);
+  } finally { p.close(); }
+  const three = visit({storage: withWork(list(3)), hold: true});
+  try { assert.equal(three.node('.univer-app-overview-work .univer-app-overview-more'), null, 'three fit without a button'); } finally { three.close(); }
+});

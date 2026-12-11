@@ -208,14 +208,14 @@ test('the phone raises its still button above the bottom edge and only fades it,
   free.w.close(); p.w.close();
 });
 
-test('the phone button stands left of the site assistant button, level with it, and returns to the corner while its window is open', () => {
+test('beside the site assistant button the phone button keeps to the left edge, level with it, and returns to the corner while its window is open', () => {
   const p = page(site + '<button id="kc-launch"></button>');
   const chat = p.d.getElementById('kc-launch');
   // 58 px round button 14 px from the right and bottom edges of the 1000×800 window.
   chat.getBoundingClientRect = () => ({ left: 928, top: 728, width: 58, height: 58, right: 986, bottom: 786 });
   p.top.configure(true, 'ru', { edge: 16, lift: 28, height: 48, anchored: true }); p.scroll(2000); p.top.refresh();
   const b = p.button();
-  assert.equal(b.style.right, '82px', 'ends 10 px before the assistant button');
+  assert.equal(b.style.left, '16px', 'at the left edge, away from the assistant button'); assert.ok(!/px$/.test(b.style.right), 'not pinned to the right');
   assert.equal(b.style.bottom, '19px', 'centred on it: 14 + (58 - 48) / 2');
   chat.classList.add('is-hidden'); p.top.refresh();
   assert.equal(b.style.right, '16px'); assert.equal(b.style.bottom, '28px');

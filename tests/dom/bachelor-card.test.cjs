@@ -90,19 +90,19 @@ test('the card keeps nothing: no storage is written with the name or programme',
   } finally { p.close(); }
 });
 
-test('the sections bar follows the latest grades on Бакалавр and release takes the card away', async () => {
+test('the sections bar sits right under the student card on Бакалавр and release takes the card away', async () => {
   const menu = '<details class="univer-app-menu"><summary>Все разделы</summary><div id="tools"><ul>' +
     '<li><a href="/student/myschedule/">Расписание</a></li><li><a href="/student/attendance/full/">Журнал</a></li></ul></div></details>';
   const p = await bachelor({menu, scripts: ['univer-shortcuts-css.js', 'univer-shortcuts.js']});
   try {
     const quick = p.one('.univer-app-quick');
     assert.ok(quick, 'sections bar drawn');
-    assert.equal(quick.previousElementSibling, p.one('.univer-app-overview-recent'));
+    assert.equal(quick.previousElementSibling, p.one('.univer-app-overview-card'));
     const order = Array.from(quick.parentElement.children).map(n => n.className.split(' ')[0]);
-    assert.deepEqual(order.slice(0, 5), ['univer-app-overview-card', 'univer-app-gpa', 'univer-app-overview-grid', 'univer-app-overview', 'univer-app-quick']);
+    assert.deepEqual(order.slice(0, 5), ['univer-app-overview-card', 'univer-app-quick', 'univer-app-gpa', 'univer-app-overview-grid', 'univer-app-overview']);
     // Another pass leaves the bar where it is.
     p.w.__univerShortcutsV1.apply('ru');
-    assert.equal(p.one('.univer-app-quick'), quick); assert.equal(quick.previousElementSibling, p.one('.univer-app-overview-recent'));
+    assert.equal(p.one('.univer-app-quick'), quick); assert.equal(quick.previousElementSibling, p.one('.univer-app-overview-card'));
     p.w.__univerShortcutsV1.release();
     assert.equal(p.one('.univer-app-overview-card'), null); assert.equal(p.one('.univer-app-quick'), null);
   } finally { p.close(); }

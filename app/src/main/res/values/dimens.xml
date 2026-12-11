@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Space around the line between drawer groups (Material's 8dp ran the groups together). -->
+    <dimen name="design_navigation_separator_vertical_padding">14dp</dimen>
+</resources>

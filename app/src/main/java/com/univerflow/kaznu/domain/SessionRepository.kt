@@ -22,9 +22,13 @@ enum class AppTheme(val code: String) {
     }
 }
 
-/** The page the app opens first: Бакалавр (default, loads much faster) or the site's news. A saved choice is kept. */
+/**
+ * The page the app opens first, the same choice as the Windows app's start pages: Бакалавр (default, loads much faster),
+ * the site's news or one study section. A saved choice is kept; the codes are stored, so they never change.
+ */
 enum class StartPage(val code: String) {
-    NEWS("news"), BACHELOR("bachelor");
+    NEWS("news"), BACHELOR("bachelor"), SCHEDULE("schedule"), JOURNAL("journal"), ATTESTATION("attestation"),
+    MATERIALS("materials"), DISTANCE("distance");
 
     companion object {
         val DEFAULT = BACHELOR

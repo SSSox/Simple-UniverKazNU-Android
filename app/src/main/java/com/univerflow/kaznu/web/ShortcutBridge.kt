@@ -75,14 +75,13 @@ class ShortcutBridge(private val web: WebView, private val channel: ChannelGuard
     companion object {
         const val CHANNEL = "__univerAppEvents"
 
-        /** "pins,order,hidden" arguments for __univerShortcutsV1.configure. */
+        /** "pins,order,hidden,set" arguments for __univerShortcutsV1.configure. */
         fun script(shortcuts: HomeShortcuts): String {
-            val pins = JSONArray().apply {
-                Shortcuts.normalize(shortcuts.pins).forEach { put(JSONObject().put("title", it.title).put("url", it.url)) }
-            }
-            val order = JSONArray().apply { Shortcuts.normalizeOrder(shortcuts.order).forEach { put(it) } }
-            val hidden = JSONArray().apply { Shortcuts.normalizeHidden(shortcuts.hidden).forEach { put(it) } }
-            return Shortcuts.scriptLiteral("$pins,$order,$hidden")
+            val clean = Shortcuts.normalized(shortcuts)
+            val pins = JSONArray().apply { clean.pins.forEach { put(JSONObject().put("title", it.title).put("url", it.url)) } }
+            val order = JSONArray().apply { clean.order.forEach { put(it) } }
+            val hidden = JSONArray().apply { clean.hidden.forEach { put(it) } }
+            return Shortcuts.scriptLiteral("$pins,$order,$hidden,\"${if (clean.classic) "classic" else "study"}\"")
         }
 
         /** {"pin":bool,"title":"…","url":"…"} or {"order":["…"]} after the prefix; null for anything else. */

@@ -39,7 +39,7 @@ class PageSkeleton @JvmOverloads constructor(context: Context, attrs: AttributeS
     private val onAccent = paint(R.color.skeleton_on_accent)
 
     /** Home tiles the student has (the built-in ones left and the pins), so the home placeholder ends where its tiles do. */
-    var tiles = 6
+    var tiles = 11
         set(value) {
             if (field == value) return
             field = value
@@ -131,13 +131,13 @@ class PageSkeleton @JvmOverloads constructor(context: Context, attrs: AttributeS
         chevron(w - EDGE - 16f, 89f)
     }
 
-    /** The home tiles in two columns and the dashed «Новый раздел» after them; returns where they end. */
-    private fun Canvas.tiles(): Float {
+    /** The home tiles in two columns from [top] and the dashed «Новый раздел» after them; returns where they end. */
+    private fun Canvas.tiles(top: Float = 138f): Float {
         val half = (full - 10f) / 2
         var index = 0
         while (true) {
             val x = EDGE + (index % 2) * (half + 10f)
-            val y = 138f + (index / 2) * 70f
+            val y = top + (index / 2) * 70f
             if (index >= tiles) {
                 val tall = if (index % 2 == 0) 54f else 60f
                 rect.set(x + .5f, y + .5f, x + half - .5f, y + tall - .5f)
@@ -160,24 +160,29 @@ class PageSkeleton @JvmOverloads constructor(context: Context, attrs: AttributeS
         val period = (full - 8f) * .47f
         button(EDGE, search + 52f, period)
         button(EDGE + period + 8f, search + 52f, full - period - 8f)
+        // Each article as the page draws it folded: the date and «Важное» chips, a two-line headline, the first line of
+        // its text and «Показать полностью» (measured on the live list, 11 Dec 2026).
         var y = search + 106f
         while (y < bottom) {
-            card(EDGE, y, full, 232f)
-            block(EDGE + 15f, y + 13f, 83f, 24f, 8f, tint)
-            block(EDGE + 104f, y + 13f, 64f, 24f, 8f, bar)
-            text(EDGE + 15f, y + 52f, full - 30f, .62f, .9f, .78f, .84f)
-            y += 248f
+            card(EDGE, y, full, 214f)
+            block(EDGE + 15f, y + 14f, 83f, 24f, 8f, tint)
+            block(EDGE + 104f, y + 14f, 64f, 24f, 8f, bar)
+            text(EDGE + 15f, y + 62f, full - 30f, .92f, .58f, height = 16f, pitch = 26f)
+            text(EDGE + 15f, y + 130f, full - 30f, .86f, height = 12f)
+            block(EDGE + 15f, y + 174f, 150f, 14f, 7f, tint)
+            y += 230f
         }
     }
 
-    /** Бакалавр: the student's card (name, programme, the day's count), the two GPA figures and the day's overview. */
+    /** Бакалавр: the student's card (name, programme, the day's count), the home tiles, the two GPA figures and the day's overview. */
     private fun Canvas.bachelor() {
         card(EDGE, 134f, full, 104f, 14f)
         block(EDGE + 15f, 151f, full * .62f, 16f, 8f, bar)
         block(EDGE + 15f, 177f, full * .8f, 11f, 5.5f, bar)
         block(EDGE + 15f, 206f, 104f, 12f, 6f, bar)
         block(EDGE + 135f, 206f, 124f, 12f, 6f, bar)
-        val top = 250f
+        val top = tiles(250f) + 16f
+        if (top >= bottom) return
         val half = (full - 10f) / 2
         repeat(2) { index ->
             val x = EDGE + index * (half + 10f)

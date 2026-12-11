@@ -112,16 +112,18 @@ class AppPreferences(context: Context, name: String = "univer.preferences") {
             val hidden = JSONArray(preferences.getString("home_hidden_tiles", "[]")).let { array ->
                 (0 until array.length()).map { array.optString(it) }
             }
-            HomeShortcuts(Shortcuts.normalize(pins), Shortcuts.normalizeOrder(order), Shortcuts.normalizeHidden(hidden))
+            // Without a stored set, tiles someone already changed are the six of older versions; untouched ones get the new set.
+            val stored = HomeShortcuts(pins, order, hidden)
+            val classic = when (preferences.getString("home_tile_set", null)) { "classic" -> true; "study" -> false; else -> stored.customized }
+            Shortcuts.normalized(stored.copy(classic = classic))
         }.getOrDefault(HomeShortcuts())
         set(value) {
-            val pins = JSONArray().apply {
-                Shortcuts.normalize(value.pins).forEach { put(JSONObject().put("title", it.title).put("url", it.url)) }
-            }
-            val order = JSONArray().apply { Shortcuts.normalizeOrder(value.order).forEach { put(it) } }
-            val hidden = JSONArray().apply { Shortcuts.normalizeHidden(value.hidden).forEach { put(it) } }
+            val clean = Shortcuts.normalized(value)
+            val pins = JSONArray().apply { clean.pins.forEach { put(JSONObject().put("title", it.title).put("url", it.url)) } }
+            val order = JSONArray().apply { clean.order.forEach { put(it) } }
+            val hidden = JSONArray().apply { clean.hidden.forEach { put(it) } }
             check(preferences.edit().putString("home_pins", pins.toString()).putString("home_tile_order", order.toString())
-                .putString("home_hidden_tiles", hidden.toString()).commit())
+                .putString("home_hidden_tiles", hidden.toString()).putString("home_tile_set", if (clean.classic) "classic" else "study").commit())
         }
     /** The Notifications window: plain data the site showed (titles, counts, messages), never credentials. */
     var notices: List<SiteNotice>
