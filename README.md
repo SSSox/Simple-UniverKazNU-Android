@@ -11,9 +11,9 @@
 **[Скачать последнюю версию](https://github.com/SSSox/Simple-UniverKazNU-Android/releases/latest)** · [Установка](#установка) · [Приватность](PRIVACY.md) · [Безопасность](SECURITY.md)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/home.png" width="240" alt="Главная: плитки разделов, поиск и новости">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/schedule.png" width="240" alt="Расписание по дням с типом занятия и аудиторией">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/downloads.png" width="240" alt="«Загрузки»: поиск, фильтр по предметам и типам файлов">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/bachelor.png" width="240" alt="«Бакалавр»: карточка студента, плитки разделов и нижняя панель">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/journal.png" width="240" alt="Журнал: оценки по рубежам с подписью занятия и датой">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/gpa.png" width="240" alt="Калькулятор GPA: дисциплины из аттестации и итог у нижнего края">
 </p>
 
 ## Возможности
@@ -32,9 +32,9 @@
 - **Обновление жестом.** Потяните страницу вниз, когда она уже в самом верху. Прокрутка таблиц, меню и окон страницу не обновляет, а если в форме набран текст, приложение не обновит страницу и скажет почему.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/sections.png" width="240" alt="«Все разделы»: поиск по разделам и закрепление на главной">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/cabinet.png" width="240" alt="«Бакалавр»: пары на сегодня и успеваемость">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/grades.png" width="240" alt="Успеваемость: сводка по предметам, цвета баллов и цель">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/menu.png" width="240" alt="Боковое меню по группам: Главное, Учёба, Материалы, Приложение">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/schedule.png" width="240" alt="Расписание по дням с типом занятия и аудиторией">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/downloads.png" width="240" alt="«Загрузки»: поиск, фильтр по предметам и типам файлов">
 </p>
 
 ### Расписание и учёба

@@ -4,7 +4,7 @@
 
 ## Supported versions
 
-Security fixes are released only for the latest version on the Releases page (currently 2.5.0).
+Security fixes are released only for the latest version on the Releases page (currently 2.6.0).
 
 ## Reporting a vulnerability
 

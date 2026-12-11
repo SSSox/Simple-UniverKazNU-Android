@@ -11,9 +11,9 @@
 **[Соңғы нұсқаны жүктеу](https://github.com/SSSox/Simple-UniverKazNU-Android/releases/latest)** · [Орнату](#орнату) · [Құпиялылық](PRIVACY.kz.md) · [Қауіпсіздік](SECURITY.kz.md)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/home.png" width="240" alt="Басты бет: бөлім тақтайшалары, іздеу және жаңалықтар">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/schedule.png" width="240" alt="Күндер бойынша сабақ кестесі: сабақ түрі мен аудитория">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/downloads.png" width="240" alt="«Жүктеулер»: іздеу, пәндер мен файл түрлері бойынша сүзгі">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/bachelor.png" width="240" alt="«Бакалавр»: студент картасы, бөлім тақтайшалары және төменгі панель">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/journal.png" width="240" alt="Журнал: аралық бақылаулар бойынша бағалар, сабақ атауы мен күні">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/gpa.png" width="240" alt="GPA калькуляторы: аттестациядағы пәндер және төменгі жиектегі қорытынды">
 </p>
 
 ## Мүмкіндіктер
@@ -28,9 +28,9 @@
 - **PIN-код және биометрия** (қалау бойынша), орыс, қазақ және ағылшын тілдері, ашық және қараңғы тақырып, мәтін өлшемі.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/sections.png" width="240" alt="«Барлық бөлімдер»: бөлімдерді іздеу және басты бетке бекіту">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/cabinet.png" width="240" alt="«Бакалавр»: бүгінгі сабақтар және үлгерім">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/grades.png" width="240" alt="Үлгерім: пәндер бойынша жиынтық, балл түстері және мақсат">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/menu.png" width="240" alt="Топтарға бөлінген бүйір мәзір">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/schedule.png" width="240" alt="Күндер бойынша сабақ кестесі: сабақ түрі мен аудитория">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/downloads.png" width="240" alt="«Жүктеулер»: іздеу, пәндер мен файл түрлері бойынша сүзгі">
 </p>
 
 ### Кесте және оқу

@@ -11,9 +11,9 @@ An app for the [Univer KazNU](https://univer.kaznu.kz/) student account with the
 **[Download the latest version](https://github.com/SSSox/Simple-UniverKazNU-Android/releases/latest)** · [Installation](#installation) · [Privacy](PRIVACY.en.md) · [Security](SECURITY.en.md)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/home.png" width="240" alt="Home: section tiles, search and news">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/schedule.png" width="240" alt="Schedule by day with class type and room">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/downloads.png" width="240" alt="Downloads: search and filters by course and file type">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/bachelor.png" width="240" alt="Bachelor: student card, section tiles and the bottom bar">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/journal.png" width="240" alt="Journal: grades by control period with the class label and date">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/gpa.png" width="240" alt="GPA calculator: courses from the attestation and the total at the bottom edge">
 </p>
 
 ## Features
@@ -28,9 +28,9 @@ An app for the [Univer KazNU](https://univer.kaznu.kz/) student account with the
 - **PIN code and biometrics** (optional), Russian, Kazakh and English, light and dark theme, text size.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/sections.png" width="240" alt="All sections: search and pinning to the home page">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/cabinet.png" width="240" alt="Bachelor: today's classes and grades">
-  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/grades.png" width="240" alt="Grades: summary by course, score colours and a goal">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/menu.png" width="240" alt="Side menu in groups: Main, Study, Materials, App">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/schedule.png" width="240" alt="Schedule by day with class type and room">
+  <img src="https://raw.githubusercontent.com/SSSox/Simple-UniverKazNU-Android/main/.github/readme/downloads.png" width="240" alt="Downloads: search and filters by course and file type">
 </p>
 
 ### Schedule and studies
