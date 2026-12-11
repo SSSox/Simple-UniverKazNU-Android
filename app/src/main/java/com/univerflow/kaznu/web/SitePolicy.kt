@@ -4,9 +4,12 @@ import java.net.URI
 import com.univerflow.kaznu.domain.AppLanguage
 import com.univerflow.kaznu.domain.StartPage
 
-/** Native shortcuts to observed student routes; every other section stays in the site's own menu. */
+/**
+ * Native shortcuts to observed student routes; every other section stays in the site's own menu. «Главная» is the
+ * student's home on Бакалавр; the news stay behind the site's own tab, «Все разделы» and the start page setting.
+ */
 enum class AppSection(val path: String) {
-    HOME("/"), SCHEDULE("/student/myschedule/"), JOURNAL("/student/attendance/full/"), ATTESTATION("/student/attestation/"),
+    HOME("/student/bachelor/"), SCHEDULE("/student/myschedule/"), JOURNAL("/student/attendance/full/"), ATTESTATION("/student/attestation/"),
     MATERIALS("/student/umkd/"), DISTANCE("/student/discussion/index/");
     val url get() = SitePolicy.ORIGIN + path
 }
@@ -17,6 +20,7 @@ object SitePolicy {
 
     // Compiled once: these checks run on every navigation, link tap, render and placeholder of the main screen.
     private val SECTIONS = listOf(
+        Regex("^/student/bachelor/?$", RegexOption.IGNORE_CASE) to AppSection.HOME,
         Regex("^/student/myschedule(/|$)", RegexOption.IGNORE_CASE) to AppSection.SCHEDULE,
         Regex("^/student/attendance(/|$)", RegexOption.IGNORE_CASE) to AppSection.JOURNAL,
         Regex("^/student/attestation(/|$)", RegexOption.IGNORE_CASE) to AppSection.ATTESTATION,
@@ -37,10 +41,10 @@ object SitePolicy {
     private val ONLINE_TEST = Regex("^/student/AuthorizationOnOnlineTestForm/?$", RegexOption.IGNORE_CASE)
     const val ONLINE_TEST_HOST = "online-test.kaznu.kz"
 
-    /** The shortcut that matches the current page, or null for an untrusted address. */
+    /** The shortcut that matches the current page; null for any other page (the news too) and for an untrusted address. */
     fun section(url: String?): AppSection? = if (!trusted(url)) null else runCatching {
         val path = URI(url!!).path.orEmpty()
-        SECTIONS.firstOrNull { (pattern, _) -> pattern.containsMatchIn(path) }?.second ?: AppSection.HOME
+        SECTIONS.firstOrNull { (pattern, _) -> pattern.containsMatchIn(path) }?.second
     }.getOrNull()
     fun logout(url: String?): Boolean = trusted(url) && runCatching {
         URI(url!!).rawPath in setOf("/user/logout", "/user/logout/")

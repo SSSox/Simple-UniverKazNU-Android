@@ -62,16 +62,27 @@ class SitePolicyTest {
             assertFalse(it, SitePolicy.printDocument(SitePolicy.ORIGIN + it))
         }
     }
+    /** «Главная» is Бакалавр: the tab opens it and is lit only there, not on the news or another page. */
+    @Test fun homeTabOpensBachelorAndIsLitOnlyThere() {
+        assertEquals("https://univer.kaznu.kz/student/bachelor/", AppSection.HOME.url)
+        assertEquals(AppSection.HOME, SitePolicy.section(SitePolicy.ORIGIN + "/student/bachelor/"))
+        assertEquals(AppSection.HOME, SitePolicy.section(SitePolicy.ORIGIN + "/student/bachelor"))
+        for (other in listOf("/", "/news/student/1/", "/news/student/2", "/my/news/", "/ssc/", "/student/bachelor/x", "/student/bachelors/"))
+            assertNull(other, SitePolicy.section(SitePolicy.ORIGIN + other))
+        assertNull(SitePolicy.section("https://univer.kaznu.kz.evil.test/student/bachelor/"))
+        // The news stay the site's own start route, and a chosen start page keeps its address.
+        assertEquals("https://univer.kaznu.kz/", SitePolicy.HOME)
+        assertEquals(SitePolicy.HOME, SitePolicy.startPageUrl(StartPage.NEWS))
+    }
     @Test fun drawerSectionsFollowTheCurrentStudentRoute() {
         assertEquals(AppSection.SCHEDULE, SitePolicy.section(SitePolicy.ORIGIN + "/student/myschedule/2026/1"))
         assertEquals(AppSection.JOURNAL, SitePolicy.section(SitePolicy.ORIGIN + "/student/attendance/full/2026/1"))
         assertEquals(AppSection.MATERIALS, SitePolicy.section(SitePolicy.ORIGIN + "/student/umkd/42/2026/1"))
         assertEquals(AppSection.ATTESTATION, SitePolicy.section(SitePolicy.ORIGIN + "/student/attestation/2025/2"))
         assertEquals(AppSection.DISTANCE, SitePolicy.section(SitePolicy.ORIGIN + "/student/discussion/task/list/536582/101966/2026/1/9/"))
-        assertEquals(AppSection.HOME, SitePolicy.section(SitePolicy.ORIGIN + "/student/attestations/"))
+        assertNull(SitePolicy.section(SitePolicy.ORIGIN + "/student/attestations/"))
         assertEquals("https://univer.kaznu.kz/student/discussion/index/", AppSection.DISTANCE.url)
-        assertEquals(AppSection.HOME, SitePolicy.section(SitePolicy.ORIGIN + "/news/student/2"))
-        assertEquals(AppSection.HOME, SitePolicy.section(SitePolicy.ORIGIN + "/student/myschedulex/"))
+        assertNull(SitePolicy.section(SitePolicy.ORIGIN + "/student/myschedulex/"))
         assertNull(SitePolicy.section("https://univer.kaznu.kz.evil.test/student/myschedule/"))
         assertEquals("https://univer.kaznu.kz/student/attendance/full/", AppSection.JOURNAL.url)
     }
