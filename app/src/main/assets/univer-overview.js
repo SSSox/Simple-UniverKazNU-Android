@@ -662,7 +662,8 @@ var __univerWeekPair = null;
             // The same labelled card as the schedule page: type, teacher, room and faculty, without course dates.
             var info = Object.assign({}, lesson.info, {dates:[]});
             var card = window.__univerLesson.card(info, span(lesson), language);
-            if (state === 'done') card.querySelector('.univer-app-subject').appendChild(stateBadge(lesson, state, moment));
+            // A finished class is greyed like the schedule page's (univer-app-lesson-done), not only labelled.
+            if (state === 'done') { card.classList.add('univer-app-lesson-done'); card.querySelector('.univer-app-subject').appendChild(stateBadge(lesson, state, moment)); }
             li.appendChild(card);
         } else {
             var time = el('time', '', span(lesson)), main = el('div', 'univer-app-overview-lesson-main');
@@ -678,15 +679,17 @@ var __univerWeekPair = null;
     function renderToday(body, lessons, upcoming) {
         body.textContent = '';
         var now = new Date(), at = minuteOf(now), day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-        body.appendChild(el('p', 'univer-app-overview-caption', dayCaption(now, now)));
+        var caption = el('p', 'univer-app-overview-caption', dayCaption(now, now));
         if (noneLeft(lessons, at)) {
-            var finished = lessons && lessons.length;
-            body.appendChild(el('p', 'univer-app-overview-empty', finished ? text().finished : text().noClasses));
+            // Today, over or free, is one grey plate, so the next day's classes below never read as today's.
+            var finished = lessons && lessons.length, past = el('div', 'univer-app-overview-past');
+            past.append(caption, el('p', 'univer-app-overview-empty', finished ? text().finished : text().noClasses));
+            body.appendChild(past);
             if (!upcoming) return;
             // After today's classes (or on a day off) the first classes of the next day follow, with their day.
             body.appendChild(el('p', 'univer-app-overview-next-day', text().nextClasses + ' · ' + dayCaption(upcoming.date, now)));
             lessons = upcoming.lessons; at = -1; day = new Date(upcoming.date.getFullYear(), upcoming.date.getMonth(), upcoming.date.getDate()).getTime();
-        }
+        } else body.appendChild(caption);
         var next = lessons.find(function (l) { return l.start > at; }), live = lessons.find(function (l) { return l.start <= at && at < l.end; });
         var moment = function (minutes) { return day + minutes * 60000; }, t = text();
         // "What now" in one line before the list: the class under way and what follows it, or when the next one starts.

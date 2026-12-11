@@ -10,13 +10,13 @@ const SCHEDULE = '<html><body><select id="weekSelect"></select><table class="sch
     row('09:00 - 10:00', ['<p>Политология</p>', '', '', '', '<p>Культурология</p>', '']) + '</table></body></html>';
 
 // A schedule page on a chosen day (2026-11-09 is a Monday) and a minute of that day.
-async function bachelor(day, hour, language = 'ru') {
+async function bachelor(day, hour, language = 'ru', schedule = SCHEDULE, lessonCards = false) {
   const dom = new JSDOM('<body><div id="l4"><table class="mt"></table></div></body>', {url: 'https://univer.kaznu.kz/student/bachelor/', runScripts: 'outside-only', pretendToBeVisual: true});
   const w = dom.window, RealDate = w.Date;
   w.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [2026, 10, day, hour, 30])); } };
   w.TextDecoder = TextDecoder;
-  w.fetch = async url => ({status: 200, url: 'https://univer.kaznu.kz' + url, text: async () => (/myschedule/.test(url) ? SCHEDULE : '<html><body></body></html>')});
-  w.eval(read('univer-dom.js')); w.eval(read('univer-overview.js'));
+  w.fetch = async url => ({status: 200, url: 'https://univer.kaznu.kz' + url, text: async () => (/myschedule/.test(url) ? schedule : '<html><body></body></html>')});
+  w.eval(read('univer-dom.js')); if (lessonCards) w.eval(read('univer-lesson.js')); w.eval(read('univer-overview.js'));
   w.__univerOverviewV1.apply(language);
   const body = () => w.document.querySelector('.univer-app-overview-today .univer-app-overview-body');
   for (let i = 0; i < 200 && !body().querySelector('.univer-app-overview-caption'); i++) await new Promise(resolve => setTimeout(resolve, 5));
@@ -29,6 +29,11 @@ test('after the last class of the day the panel says so with the date, then name
   try {
     assert.deepEqual(lines(p.body()), ['Сегодня, понедельник, 9 ноября', 'Сегодняшние пары закончились', 'Ближайшие пары · Пятница, 13 ноября']);
     assert.equal(p.body().querySelectorAll('.univer-app-overview-lesson').length, 1);
+    // Today sits apart in its own plate; the next day's heading and classes are outside it.
+    const past = p.body().querySelector('.univer-app-overview-past');
+    assert.deepEqual(Array.from(past.children, n => n.textContent), ['Сегодня, понедельник, 9 ноября', 'Сегодняшние пары закончились']);
+    assert.equal(past.contains(p.body().querySelector('.univer-app-overview-next-day')), false);
+    assert.equal(past.contains(p.body().querySelector('.univer-app-overview-lesson')), false);
   } finally { p.close(); }
 });
 
@@ -51,6 +56,7 @@ test('while a class is still ahead the panel shows today with its date and no fi
   const p = await bachelor(9, 8);
   try {
     assert.deepEqual(lines(p.body()), ['Сегодня, понедельник, 9 ноября']);
+    assert.equal(p.body().querySelector('.univer-app-overview-past'), null);
     assert.equal(p.body().querySelectorAll('.univer-app-overview-lesson').length, 1);
   } finally { p.close(); }
 });
@@ -84,5 +90,16 @@ test('after the day is over the card counts down to the next classes on their da
   const p = await bachelor(9, 18);
   try {
     assert.deepEqual(upnext(p.body()), ['next', 'Следующая пара через 3 д 14 ч', 'Культурология · 09:00–10:00']);
+  } finally { p.close(); }
+});
+
+test('a class already over today is greyed as a whole card, the one ahead is not', async () => {
+  const two = SCHEDULE.replace('</table>', row('11:00 - 12:00', ['<p>Философия</p>', '', '', '', '', '']) + '</table>');
+  const p = await bachelor(9, 10, 'ru', two, true);
+  try {
+    const cards = Array.from(p.body().querySelectorAll('.univer-app-overview-lesson .univer-app-lesson'));
+    assert.equal(cards.length, 2);
+    assert.deepEqual(cards.map(c => c.classList.contains('univer-app-lesson-done')), [true, false]);
+    assert.equal(p.body().querySelector('.univer-app-overview-past'), null);
   } finally { p.close(); }
 });
