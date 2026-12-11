@@ -259,7 +259,7 @@
     // A direct jump: within the result pages, or to any site page up to the known end (the probing limit while unknown).
     function jumpForm(current, count, filtered, exact) {
         var t = text(), form = el('form', 'univer-app-news-jump'), number = el('input'), go = el('button', '', t.go);
-        number.type = 'number'; number.min = '1'; if (exact) number.max = String(count); number.value = String(current); number.setAttribute('aria-label', t.page);
+        number.type = 'number'; number.min = '1'; if (exact) number.max = String(count); number.defaultValue = String(current); number.setAttribute('aria-label', t.page);
         go.type = 'submit';
         form.append(el('span', 'univer-app-news-jump-label', t.page), number, go);
         form.addEventListener('submit', e => {

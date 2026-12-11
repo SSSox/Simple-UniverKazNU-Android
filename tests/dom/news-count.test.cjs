@@ -7,6 +7,11 @@ const { JSDOM, VirtualConsole } = require('jsdom');
 // to the page navigation, and the count is kept for a day across app starts.
 const kotlin = fs.readFileSync('app/src/main/java/com/univerflow/kaznu/web/MobilePageAdapter.kt', 'utf8');
 const scripts = JSON.parse('[' + kotlin.match(/val SCRIPTS = listOf\(([^)]*)\)/)[1] + ']');
+// The pull-to-refresh check as the app runs it (PageScripts.REFRESH_GUARD): "edited" keeps the page from reloading.
+const refreshGuard = (() => {
+  const kt = fs.readFileSync('app/src/main/java/com/univerflow/kaznu/web/PageScripts.kt', 'utf8');
+  return kt.match(/val REFRESH_GUARD = """([\s\S]*?)"""/)[1].replace('${SitePolicy.ORIGIN}', 'https://univer.kaznu.kz');
+})();
 const LAST = 3, KEY = 'univer.desktop.news-page-count.v1';
 
 const shell = content => '<table class="wrappertable"><tr id="l4"><td class="center">' + content + '</td></tr></table>';
@@ -68,4 +73,16 @@ test('a count from earlier today is used without reading pages; a day-old one is
   old.d.querySelector('.univer-app-news-pager').dispatchEvent(new old.w.Event('focusin', { bubbles: true }));
   await until(() => summary(old) === 'Страница 1 / ' + LAST);
   old.w.__univerMobileV1.setEnabled(false, 'ru'); old.w.close();
+});
+
+test('the page jump the app draws is not taken for typed data: a pull still refreshes the news', async () => {
+  const p = page({ [KEY]: JSON.stringify({ count: LAST, time: Date.now() }) });
+  await wait(50);
+  const jump = p.d.querySelector('.univer-app-news-jump input');
+  assert.ok(jump, 'the page jump is drawn');
+  assert.equal(jump.value, '1');
+  assert.equal(p.w.eval(refreshGuard), 'ok');
+  jump.value = '3';
+  assert.equal(p.w.eval(refreshGuard), 'edited', 'a number the student typed still keeps the page');
+  p.w.__univerMobileV1.setEnabled(false, 'ru'); p.w.close();
 });

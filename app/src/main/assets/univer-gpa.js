@@ -202,6 +202,12 @@
         });
         return {courses:result || []};
     }
+    // What the app read from the attestation counts as the page's own state: a pull to refresh only keeps the
+    // student's own edits (PageScripts.REFRESH_GUARD compares each field with its default), and a reload reads it again.
+    function settle(record) {
+        [record.name, record.credit].forEach(function (field) { if (field) field.defaultValue = field.value; });
+        Array.from(record.select.options).forEach(function (option, i) { option.defaultSelected = i === record.select.selectedIndex; });
+    }
     function fill(courses, scale) {
         var list = ordered(), byLetter = new Map(scale.map(function (s) { return [letterKey(s.letter), s.weight]; }));
         list.forEach(function (record, i) {
@@ -220,6 +226,7 @@
             if (course && index < 0) record.missing = course.letter + (isFinite(value) ? ' (' + shown(value) + ')' : '');
             record.select.selectedIndex = Math.max(0, index);
         });
+        list.forEach(settle);
         kick(list[0].credit);
         refresh();
         return {left:Math.max(0, courses.length - list.length), current:list.filter(function (r) { return r.current; }).length, waiting:list.filter(function (r) { return r.unfinished; }).length};

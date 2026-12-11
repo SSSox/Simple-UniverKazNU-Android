@@ -8,6 +8,11 @@ function trustedClick(w, node) {
   const impl = jsdomUtils.implForWrapper(event); impl.isTrusted = true;
   jsdomUtils.implForWrapper(node)._dispatch(impl);
 }
+// The pull-to-refresh check as the app runs it (PageScripts.REFRESH_GUARD): "edited" keeps the page from reloading.
+const refreshGuard = (() => {
+  const kt = fs.readFileSync('app/src/main/java/com/univerflow/kaznu/web/PageScripts.kt', 'utf8');
+  return kt.match(/val REFRESH_GUARD = """([\s\S]*?)"""/)[1].replace('${SitePolicy.ORIGIN}', 'https://univer.kaznu.kz');
+})();
 const read = name => fs.readFileSync('app/src/main/assets/' + name, 'utf8');
 const scripts = ['univer-dom.js', 'univer-screens.js', 'univer-gpa.js'].map(read);
 
@@ -275,4 +280,15 @@ test('Kazakh and English words', async () => {
   assert.equal(hints(p)[2], 'From the current scores (РК1 60), no final grade yet');
   assert.match(p.d.getElementById('univer-gpa-style').textContent, /content:"Credits"/);
   p.close();
+});
+
+test('courses the page read by itself are not taken for typed data: a pull still refreshes; the student\'s own change is kept', async () => {
+  const p = page(attestation(done)); apply(p);
+  await settle();
+  assert.equal(records(p)[0].querySelector('.credit-input').value, '5');
+  assert.equal(p.w.eval(refreshGuard), 'ok');
+  const select = records(p)[1].querySelector('.mark-select');
+  select.selectedIndex = 1; select.dispatchEvent(new p.w.Event('change', { bubbles: true }));
+  assert.equal(p.w.eval(refreshGuard), 'edited');
+  release(p); p.close();
 });
