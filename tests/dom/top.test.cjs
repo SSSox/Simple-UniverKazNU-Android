@@ -208,16 +208,29 @@ test('the phone raises its still button above the bottom edge and only fades it,
   free.w.close(); p.w.close();
 });
 
-test('beside the site assistant button the phone button keeps to the left edge, level with it, and returns to the corner while its window is open', () => {
+test('beside the site assistant button the phone button stands just left of it, level with it, and returns to the corner while its window is open', () => {
   const p = page(site + '<button id="kc-launch"></button>');
   const chat = p.d.getElementById('kc-launch');
   // 58 px round button 14 px from the right and bottom edges of the 1000×800 window.
   chat.getBoundingClientRect = () => ({ left: 928, top: 728, width: 58, height: 58, right: 986, bottom: 786 });
   p.top.configure(true, 'ru', { edge: 16, lift: 28, height: 48, anchored: true }); p.scroll(2000); p.top.refresh();
   const b = p.button();
-  assert.equal(b.style.left, '16px', 'at the left edge, away from the assistant button'); assert.ok(!/px$/.test(b.style.right), 'not pinned to the right');
+  assert.equal(b.style.right, '84px', 'next to the assistant button: 1000 - 928 + 12'); assert.ok(!/px$/.test(b.style.left), 'not pinned to the left');
   assert.equal(b.style.bottom, '19px', 'centred on it: 14 + (58 - 48) / 2');
   chat.classList.add('is-hidden'); p.top.refresh();
   assert.equal(b.style.right, '16px'); assert.equal(b.style.bottom, '28px');
+  p.w.close();
+});
+
+test('on a window too narrow for both buttons in one row the phone button keeps to the left edge, level with the assistant', () => {
+  const p = page(site + '<button id="kc-launch"></button>');
+  const chat = p.d.getElementById('kc-launch');
+  chat.getBoundingClientRect = () => ({ left: 928, top: 728, width: 58, height: 58, right: 986, bottom: 786 });
+  p.top.configure(true, 'ru', { edge: 16, lift: 28, height: 48, anchored: true });
+  const b = p.button();
+  b.getBoundingClientRect = () => ({ left: 0, top: 0, width: 920, height: 48, right: 920, bottom: 48 });
+  p.scroll(2000); p.top.refresh();
+  assert.equal(b.style.left, '16px'); assert.ok(!/px$/.test(b.style.right));
+  assert.equal(b.style.bottom, '19px');
   p.w.close();
 });

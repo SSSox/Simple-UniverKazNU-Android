@@ -14,7 +14,7 @@
     // Open dialogs, menus and lists, and the tile bin while a tile is dragged: the button waits until they close.
     var OPEN = '#simplemodal-container,.univer-app-add-layer,.univer-app-select,.univer-app-menu[open],.univer-app-trash-on,.modal.in,.modal.show,.ui-dialog';
     // Edge gap and height: 24 and 40 px on Windows; the phone passes larger ones for the thumb.
-    var EDGE = 24, HEIGHT = 40, STEP = 12, PAD = 6, SHOW = 1.2, HIDE = 0.9;
+    var EDGE = 24, HEIGHT = 40, STEP = 12, PAD = 6, GAP = 12, SHOW = 1.2, HIDE = 0.9;
     var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>';
     var CSS = ':host{all:initial}' +
         '.top{position:fixed;z-index:800;right:24px;bottom:24px;display:inline-flex;align-items:center;gap:8px;box-sizing:border-box;height:40px;margin:0;padding:0 18px 0 14px;' +
@@ -114,7 +114,7 @@
     // phone's row actions end before its column.
     function findSpot() {
         var size = view(), width = Math.ceil(button.getBoundingClientRect().width) || 120;
-        if (anchored) return { side: 'right', lift: raised, beside: assistant(size) };
+        if (anchored) return { side: 'right', lift: raised, beside: assistant(size, width) };
         var sides = [{ side: 'right', left: size.width - edge - width }, { side: 'left', left: edge }];
         for (var s = 0; s < sides.length; s++) {
             if (sides[s].left < 0) continue;
@@ -127,20 +127,23 @@
         }
         return null;
     }
-    // The site's assistant button stands in the same corner: the phone's button moves to the left edge, level with it, so
-    // the two never sit side by side under one thumb, and comes back to the corner while the assistant's window covers the page.
-    function assistant(size) {
+    // The site's assistant button stands in the same corner: the phone's button stands just left of it, level with it,
+    // so both corner buttons sit in one row; on a window too narrow for that it keeps to the left edge. It comes back to
+    // the corner while the assistant's window covers the page.
+    function assistant(size, width) {
         var chat = document.getElementById('kc-launch');
         if (!chat || chat.classList.contains('is-hidden')) return null;
         var box = chat.getBoundingClientRect();
         if (!(box.width > 0) || box.right < size.width / 2) return null;
-        return { bottom: Math.round(size.height - box.bottom + (box.height - tall) / 2) };
+        var right = Math.round(size.width - box.left + GAP);
+        return { bottom: Math.round(size.height - box.bottom + (box.height - tall) / 2), right: size.width - right - width >= edge ? right : null };
     }
     function place(spot) {
         var style = button.style, bottom = spot.lift + 'px';
         if (spot.beside) {
-            if (style.left !== edge + 'px') style.left = edge + 'px';
-            if (style.right !== 'auto') style.right = 'auto';
+            var right = spot.beside.right;
+            if (right !== null) { if (style.right !== right + 'px') style.right = right + 'px'; if (style.left !== 'auto') style.left = 'auto'; }
+            else { if (style.left !== edge + 'px') style.left = edge + 'px'; if (style.right !== 'auto') style.right = 'auto'; }
             bottom = spot.beside.bottom + 'px';
             if (style.bottom !== bottom) style.bottom = bottom;
             return;
