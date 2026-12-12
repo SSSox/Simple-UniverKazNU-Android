@@ -183,6 +183,7 @@
     <string name="nav_news">Новости</string>
     <string name="nav_gpa">Калькулятор GPA</string>
     <string name="nav_plan">Учебный план</string>
+    <string name="nav_recbook">Зачётная книжка</string>
     <string name="nav_group_app">Приложение</string>
     <string name="nav_moodle">СДО Moodle</string>
     <!-- App lock: PIN and biometrics -->

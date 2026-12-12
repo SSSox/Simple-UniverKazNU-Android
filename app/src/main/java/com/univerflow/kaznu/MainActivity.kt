@@ -669,6 +669,7 @@ class MainActivity : AppCompatActivity() {
             R.id.nav_news -> openSection(AppSection.NEWS)
             R.id.nav_gpa -> openSection(AppSection.GPA)
             R.id.nav_plan -> openSection(AppSection.PLAN)
+            R.id.nav_recbook -> { openRecordBook(); return false }
             R.id.nav_schedule -> openSection(AppSection.SCHEDULE)
             R.id.nav_journal -> openSection(AppSection.JOURNAL)
             R.id.nav_materials -> openSection(AppSection.MATERIALS)
@@ -921,6 +922,12 @@ class MainActivity : AppCompatActivity() {
         if (sessionChanging || !model.state.value.canBrowse || model.state.value.paused) return
         if (rendererUnavailable) { retry(); return }
         route(SingleSignOnPolicy.ENTRY)
+    }
+
+    /** The record book is a print document: it opens in the document viewer over the page, which stays as it was. */
+    private fun openRecordBook() {
+        if (sessionChanging || model.sessionClearPending || !model.state.value.canBrowse) return
+        openDocument(SitePolicy.ORIGIN + "/student/recbook/")
     }
 
     private fun openSection(section: AppSection) {

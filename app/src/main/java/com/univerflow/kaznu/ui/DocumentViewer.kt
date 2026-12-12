@@ -229,7 +229,7 @@ class DocumentViewer(
         baseTextZoom = web.settings.textZoom
         // Like the main screen's placeholder: it takes taps meant for the page under it, but is no stop for TalkBack.
         val sheet = PageSkeleton(context).apply {
-            showDocument(); isClickable = true; isFocusable = false
+            showDocument(url); isClickable = true; isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; visibility = View.GONE
         }
         paper = sheet
@@ -324,7 +324,7 @@ class DocumentViewer(
             failed = false
             panel?.hideError()
             panel?.loading(true)
-            if (allowed(url)) requestedUrl = url!!
+            if (allowed(url)) { requestedUrl = url!!; paper?.showDocument(url) }
             else if (url != "about:blank") { view.stopLoading(); failure(if (isService) R.string.service_navigation_blocked else R.string.document_error_message) }
         }
         override fun onPageCommitVisible(view: WebView, url: String?) {

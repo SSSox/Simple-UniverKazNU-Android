@@ -22,7 +22,8 @@ class PageShapesTest {
             "/student/fail/" to PageShape.DEBTS, "/student/failfx/" to PageShape.RETAKES,
             "/student/gpaincrease/" to PageShape.RAISE, "/student/myschedule/" to PageShape.SCHEDULE,
             "/student/attendance/full/" to PageShape.JOURNAL, "/student/umkd/" to PageShape.MATERIALS,
-            "/student/discussion/index/" to PageShape.DISTANCE,
+            "/student/discussion/index/" to PageShape.DISTANCE, "/student/recbook/" to PageShape.RECORD_BOOK,
+            "/student/recbook/6/" to PageShape.RECORD_BOOK,
         ).forEach { (path, expected) -> assertEquals(path, expected, shape(path)) }
     }
 

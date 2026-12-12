@@ -59,11 +59,15 @@ class PageSkeleton @JvmOverloads constructor(context: Context, attrs: AttributeS
         invalidate()
     }
 
-    /** Takes the shape of a printed document: one sheet, without the site's navigation. */
-    fun showDocument() {
+    /** Takes the shape of a printed document: one sheet, without the site's navigation; the record book draws its terms. */
+    fun showDocument(url: String? = null) {
+        val next = PageShapes.of(url).takeIf { it == PageShape.RECORD_BOOK }
+        if (document && next == documentShape) return
         document = true
+        documentShape = next
         invalidate()
     }
+    private var documentShape: PageShape? = null
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(ground)
@@ -75,7 +79,7 @@ class PageSkeleton @JvmOverloads constructor(context: Context, attrs: AttributeS
         if (squeeze < 1f) w = NARROWEST
         // The scale is undone afterwards: the view's foreground and focus highlight are drawn on the same canvas.
         canvas.withScale(density * squeeze, density) {
-            if (document) { document(); return@withScale }
+            if (document) { if (documentShape == PageShape.RECORD_BOOK) recordBook() else document(); return@withScale }
             chrome()
             when (shape) {
                 PageShape.NEWS -> news()
@@ -109,6 +113,7 @@ class PageSkeleton @JvmOverloads constructor(context: Context, attrs: AttributeS
                 PageShape.JOURNAL -> journal()
                 PageShape.MATERIALS -> materials()
                 PageShape.DISTANCE -> distance()
+                PageShape.RECORD_BOOK -> recordBook()
                 PageShape.LIST -> list()
             }
         }
@@ -689,6 +694,40 @@ class PageSkeleton @JvmOverloads constructor(context: Context, attrs: AttributeS
             text(EDGE + 16f, y, full - 32f, if (row % 5 == 4) .56f else .92f)
             y += if (row % 5 == 4) 44f else 24f
             row++
+        }
+    }
+
+    /**
+     * Record book: the site's language links, the sheet's centred heading and the student's facts as label and value
+     * (as the reading layout shows them), then a term heading and its course cards (univer-screens.js recordBook).
+     */
+    private fun Canvas.recordBook() {
+        repeat(4) { block(w / 2 - 122f + it * 66f, 32f, 46f, 12f, 6f, bar) }
+        card(EDGE, 64f, full, bottom)
+        val inner = full - 32f
+        block(w / 2 - inner * .42f, 92f, inner * .84f, 12f, 6f, bar)
+        block(w / 2 - inner * .3f, 114f, inner * .6f, 12f, 6f, bar)
+        block(w / 2 - inner * .4f, 162f, inner * .8f, 14f, 7f, bar)
+        block(w / 2 - inner * .3f, 222f, inner * .6f, 14f, 7f, bar)
+        var y = 280f
+        repeat(4) {
+            block(EDGE + 20f, y, inner * .3f, 12f, 6f, bar)
+            block(EDGE + 20f, y + 24f, inner * .62f, 14f, 7f, bar)
+            y += 70f
+        }
+        while (y < bottom) {
+            block(EDGE + 16f, y, inner * .3f, 16f, 8f, bar)
+            block(w - EDGE - 16f - inner * .4f, y + 3f, inner * .4f, 10f, 5f, bar)
+            y += 34f
+            repeat(4) {
+                card(EDGE + 16f, y, inner, 104f, 12f)
+                block(EDGE + 32f, y + 16f, inner * .5f, 14f, 7f, bar)
+                block(w - EDGE - 32f - 60f, y + 14f, 60f, 22f, 8f, tint)
+                block(EDGE + 32f, y + 48f, inner * .66f, 11f, 5.5f, bar)
+                block(EDGE + 32f, y + 74f, inner * .56f, 11f, 5.5f, bar)
+                y += 112f
+            }
+            y += 16f
         }
     }
 

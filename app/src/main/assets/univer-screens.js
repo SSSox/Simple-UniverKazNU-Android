@@ -28,7 +28,7 @@
             orderNote:'Courses you can apply for will be listed here.', noRequests:'No applications yet',
             noAppeals:'No appeals yet', appealsNote:'Complaints and suggestions you send appear here with their status.',
             answers:'Answers', allDone:'Every questionnaire in this survey is answered', left:function (n) { return 'Left to answer: ' + n; },
-            scale:'Answer scale', advisor:'Your advisor', write:'Write', call:'Call', noContacts:'No contacts given',
+            scale:'Answer scale', advisor:'Your advisor', teacher:'Teacher', examiner:'Examiner', write:'Write', call:'Call', noContacts:'No contacts given',
             grades:'Grade scale', otherMarks:'Other marks', zeroShow:function (n) { return 'Show categories without credits (' + n + ')'; },
             zeroHide:'Hide categories without credits', zeroAll:'Credits are not split into categories yet', files:function (n) { return n + (n === 1 ? ' file' : ' files'); },
             courses:function (n) { return n + (n === 1 ? ' course' : ' courses'); }, credits:function (n) { return n + (n === 1 ? ' credit' : ' credits'); },
@@ -44,7 +44,7 @@
             orderNote:'Өтінім беруге болатын пәндер осында шығады.', noRequests:'Әзірге өтінім жоқ',
             noAppeals:'Әзірге өтініш жоқ', appealsNote:'Жіберген шағымдарыңыз бен ұсыныстарыңыз мәртебесімен осында шығады.',
             answers:'Жауаптар', allDone:'Бұл сауалнаманың барлық анкетасы толтырылды', left:function (n) { return 'Жауап беру керек: ' + n; },
-            scale:'Жауап шкаласы', advisor:'Сіздің эдвайзеріңіз', write:'Жазу', call:'Қоңырау шалу', noContacts:'Байланыс деректері көрсетілмеген',
+            scale:'Жауап шкаласы', advisor:'Сіздің эдвайзеріңіз', teacher:'Оқытушы', examiner:'Емтихан алушы', write:'Жазу', call:'Қоңырау шалу', noContacts:'Байланыс деректері көрсетілмеген',
             grades:'Бағалау шкаласы', otherMarks:'Басқа белгілер', zeroShow:function (n) { return 'Кредитсіз санаттарды көрсету (' + n + ')'; },
             zeroHide:'Кредитсіз санаттарды жасыру', zeroAll:'Кредиттер санаттарға әлі бөлінбеген', files:function (n) { return n + ' файл'; },
             courses:function (n) { return n + ' пән'; }, credits:function (n) { return n + ' кредит'; },
@@ -60,7 +60,7 @@
             orderNote:'Здесь появятся дисциплины, по которым можно подать заявку.', noRequests:'Заявок пока нет',
             noAppeals:'Обращений пока нет', appealsNote:'Отправленные жалобы и предложения появятся здесь вместе со статусом.',
             answers:'Ответы', allDone:'Все анкеты этого опроса заполнены', left:function (n) { return 'Осталось ответить: ' + n; },
-            scale:'Шкала ответов', advisor:'Ваш эдвайзер', write:'Написать', call:'Позвонить', noContacts:'Контакты не указаны',
+            scale:'Шкала ответов', advisor:'Ваш эдвайзер', teacher:'Преподаватель', examiner:'Экзаменатор', write:'Написать', call:'Позвонить', noContacts:'Контакты не указаны',
             grades:'Шкала оценок', otherMarks:'Другие отметки', zeroShow:function (n) { return 'Показать категории без кредитов (' + n + ')'; },
             zeroHide:'Скрыть категории без кредитов', zeroAll:'Кредиты по категориям пока не распределены', files:function (n) { return n + ' ' + plural(n, 'файл', 'файла', 'файлов'); },
             courses:function (n) { return n + ' ' + plural(n, 'дисциплина', 'дисциплины', 'дисциплин'); },
@@ -870,6 +870,68 @@
         });
     }
 
+    /* Record book (/student/recbook/, a print document without #l4; seen live 13 Dec 2026): one table whose first row
+       names the columns (№, course, credits, РК %, МТ, teacher, ПА %, date, examiner, grade over two cells), the second
+       numbers them 1–11, and a row of one wide cell opens each term («1 Семестр»). Each term becomes a heading with its
+       course and credit count, each course a card: the total and letter in the band's colour, the parts, the teacher and,
+       once examined, the examiner and date. The table stays in the page, hidden, and comes back on release. */
+    function recordRows(table) {
+        var rows = ownRows(table), head = rows[0], numbers = rows[1];
+        if (!head || !numbers || head.cells.length < 10 || numbers.cells.length !== 11 ||
+            !Array.from(numbers.cells).every(function (cell, i) { return clean(cell) === String(i + 1); })) return null;
+        var labels = Array.from(head.cells, function (cell) { return clean(cell).replace(/\s*,\s*%$/, ''); });
+        var terms = [], term = null;
+        rows.slice(2).forEach(function (row) {
+            if (row.cells.length === 1 && row.cells[0].colSpan >= 10) { terms.push(term = {title:clean(row), courses:[]}); return; }
+            if (row.cells.length !== 11 || !term) return;
+            var v = Array.from(row.cells, clean);
+            if (!v[1]) return;
+            term.courses.push({name:v[1], credits:v[2], rk:v[3], mt:v[4], teacher:v[5], pa:v[6], date:v[7], examiner:v[8], total:v[9], letter:v[10]});
+        });
+        terms = terms.filter(function (t) { return t.courses.length; });
+        return terms.length ? {labels:labels, terms:terms} : null;
+    }
+    function recordBook() {
+        var table = Array.from(document.querySelectorAll('body table')).find(function (t) { return !t.closest('.univer-scr-view') && recordRows(t); });
+        if (!table) { forget('recbook'); return; }
+        var data = recordRows(table), w = words(), view = views.recbook;
+        var signature = language + '|' + JSON.stringify(data);
+        var holder = holderOf(table);
+        if (view && view.signature === signature && view.node.isConnected && view.node.nextElementSibling === holder) return;
+        forget('recbook');
+        var box = create('section', 'univer-scr-view univer-scr-recbook');
+        data.terms.forEach(function (term) {
+            var section = el('section', 'univer-scr-recbook-term'), head = el('div', 'univer-scr-recbook-head');
+            var credits = term.courses.reduce(function (sum, c) { var n = number(c.credits); return isFinite(n) ? sum + n : sum; }, 0);
+            head.append(el('h3', 'univer-scr-recbook-title', term.title),
+                el('p', 'univer-scr-recbook-sum', w.courses(term.courses.length) + ' · ' + w.credits(credits)));
+            var list = el('ul', 'univer-scr-recbook-list');
+            term.courses.forEach(function (c) {
+                var card = el('li', 'univer-scr-recbook-course'), top = el('div', 'univer-scr-recbook-top');
+                top.appendChild(el('h4', 'univer-scr-recbook-name', c.name));
+                if (c.total || c.letter) {
+                    var grade = el('span', 'univer-scr-recbook-grade', [c.total, c.letter].filter(Boolean).join(' · '));
+                    var band = dom.scoreBand(c.total, '100'); if (band) grade.dataset.band = band.band;
+                    top.appendChild(grade);
+                }
+                card.appendChild(top);
+                var parts = [isFinite(number(c.credits)) ? w.credits(number(c.credits)) : c.credits].concat([[3, c.rk], [4, c.mt], [6, c.pa]].map(function (p) {
+                    return p[1] ? data.labels[p[0]] + ' ' + p[1] : '';
+                })).filter(Boolean);
+                if (parts.length) card.appendChild(el('p', 'univer-scr-recbook-parts', parts.join(' · ')));
+                [[w.teacher, c.teacher], [w.examiner, [c.examiner, c.date].filter(Boolean).join(', ')]].forEach(function (line) {
+                    if (!line[1]) return;
+                    var p = el('p', 'univer-scr-recbook-person'); p.append(el('span', 'univer-scr-recbook-label', line[0]), document.createTextNode(line[1]));
+                    card.appendChild(p);
+                });
+                list.appendChild(card);
+            });
+            section.append(head, list); box.appendChild(section);
+        });
+        holder.before(box); mark(holder, 'univer-scr-source');
+        views.recbook = {name:'recbook', node:box, signature:signature, marks:[[holder, 'univer-scr-source']]};
+    }
+
     // GPA calculator: the rows read as short cards, the result keeps the count of courses and credits under it, and
     // the wide reference tables become one folded grade scale.
     function number(value) { var n = Number(String(value).replace(',', '.')); return isFinite(n) ? n : NaN; }
@@ -1084,6 +1146,7 @@
 
     var ROUTES = [
         [/^\/student\/interactive\/syllabus\/print\/\d+\/\d+\/?$/i, 'syllabus-print', printedSyllabus],
+        [/^\/student\/recbook(\/\d+)?\/?$/i, 'recbook', recordBook],
         [/^\/student\/my(exam|midterm)\/schedule(\/|$)/i, 'exams', exams],
         [/^\/student\/stud\/rating\/anket(\/|$)/i, 'igpa', igpa],
         [/^\/student\/(fail|failfx|gpaincrease)(\/|$)/i, 'orders', orders],
@@ -1378,9 +1441,9 @@ ${M} #l4 :is(a.univer-scr-action,a.univer-scr-link,button.univer-scr-start,butto
         var root = document.documentElement;
         if (!route || !root.classList.contains('univer-mobile')) { release(); return; }
         if (page && page !== route[1]) release();
-        if (route[1] === 'syllabus-print') {
+        if (route[1] === 'syllabus-print' || route[1] === 'recbook') {
             page = route[1]; mark(root, 'univer-scr-page-' + page);
-            printedSyllabus(); return;
+            route[2](); return;
         }
         if (!capable) return;
         if (!style || !style.isConnected) {

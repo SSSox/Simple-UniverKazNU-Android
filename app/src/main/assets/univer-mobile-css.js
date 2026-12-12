@@ -262,6 +262,21 @@ html.univer-mobile.univer-app-document .noprint a { display:inline-flex; align-i
 html.univer-mobile .univer-app-pairs li { margin:0!important; padding:0!important; list-style:none!important; }
 html.univer-mobile.univer-app-document .univer-app-table-scroll>table>:is(thead,tbody,tfoot)>tr>:is(td,th) { min-width:4rem!important; max-width:24rem; font-size:14px!important; padding:8px!important; white-space:normal!important; overflow-wrap:normal!important; word-break:normal!important; }
 @media screen {
+ /* Record book: terms as headings, each course a card (univer-screens.js recordBook); the site's table returns for printing. */
+ html:root.univer-mobile.univer-scr-page-recbook .univer-scr-source { display:none!important; }
+ html:root.univer-mobile.univer-scr-page-recbook .univer-scr-recbook { display:flex; flex-direction:column; gap:24px; margin:16px 0 24px; font-family:var(--u-font,inherit); text-align:start; }
+ html:root.univer-mobile.univer-scr-page-recbook .univer-scr-recbook :is(h3,h4,p,ul,li) { margin:0!important; padding:0; border:0; background:none; text-align:start!important; list-style:none; }
+ html:root.univer-mobile.univer-scr-page-recbook .univer-scr-recbook-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; margin-bottom:8px!important; }
+ html:root.univer-mobile.univer-scr-page-recbook h3.univer-scr-recbook-title { color:var(--u-ink,#16283b)!important; font-size:18px!important; font-weight:600!important; line-height:1.3!important; }
+ html:root.univer-mobile.univer-scr-page-recbook p.univer-scr-recbook-sum { color:var(--u-muted,#5b6b7c)!important; font-size:14px!important; line-height:1.4!important; font-variant-numeric:tabular-nums; }
+ html:root.univer-mobile.univer-scr-page-recbook ul.univer-scr-recbook-list { display:flex; flex-direction:column; gap:8px; }
+ html:root.univer-mobile.univer-scr-page-recbook li.univer-scr-recbook-course { display:flex; flex-direction:column; gap:4px; padding:12px 16px!important; border:1px solid var(--u-line,#dfe5ec)!important; border-radius:12px; background:var(--u-surface,#fff)!important; }
+ html:root.univer-mobile.univer-scr-page-recbook .univer-scr-recbook-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+ html:root.univer-mobile.univer-scr-page-recbook h4.univer-scr-recbook-name { min-width:0; color:var(--u-ink,#16283b)!important; font-size:16px!important; font-weight:600!important; line-height:1.35!important; overflow-wrap:anywhere; }
+ html:root.univer-mobile.univer-scr-page-recbook .univer-scr-recbook-grade { flex:none; padding:2px 10px; border-radius:8px; background:var(--u-band-soft,#f7f9fb); color:var(--u-band-ink,#16283b); font-size:15px; font-weight:600; line-height:1.5; font-variant-numeric:tabular-nums; white-space:nowrap; }
+ html:root.univer-mobile.univer-scr-page-recbook p.univer-scr-recbook-parts { color:var(--u-text,#2a3d51)!important; font-size:14px!important; line-height:1.4!important; font-variant-numeric:tabular-nums; }
+ html:root.univer-mobile.univer-scr-page-recbook p.univer-scr-recbook-person { color:var(--u-text,#2a3d51)!important; font-size:14px!important; line-height:1.4!important; overflow-wrap:anywhere; }
+ html:root.univer-mobile.univer-scr-page-recbook .univer-scr-recbook-label { margin-inline-end:6px; color:var(--u-muted,#5b6b7c)!important; font-size:inherit!important; }
  html:root.univer-mobile.univer-scr-page-syllabus-print #content table.students td div { float:none!important; }
  html:root.univer-mobile.univer-scr-page-syllabus-print #content .univer-scr-syllabus-person,
  html:root.univer-mobile.univer-scr-page-syllabus-print #content .univer-scr-syllabus-field,

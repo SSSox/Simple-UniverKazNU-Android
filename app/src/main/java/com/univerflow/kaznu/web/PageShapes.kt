@@ -7,7 +7,7 @@ enum class PageShape {
     NEWS, BACHELOR, SERVICES, NEWS_LIST, FAQ, CATALOG, MESSAGES, CALCULATOR, APPEALS,
     SURVEYS, SURVEY, QUESTIONS, FORM, PRACTICE, ADVISOR, CONTRACTS,
     CALENDAR, EXAMS, MIDTERM, PLAN, ATTESTATION, PROFILE, IGPA, TESTS, DEBTS, RETAKES, RAISE,
-    SCHEDULE, JOURNAL, MATERIALS, DISTANCE, LIST
+    SCHEDULE, JOURNAL, MATERIALS, DISTANCE, RECORD_BOOK, LIST
 }
 
 /** Which placeholder a page gets: by its path, with every address under a section (a page of FAQ, a survey) matched by prefix. */
@@ -47,6 +47,8 @@ object PageShapes {
         route("^/student/attendance(?:/|$)", PageShape.JOURNAL),
         route("^/student/umkd(?:/|$)", PageShape.MATERIALS),
         route("^/student/discussion(?:/|$)", PageShape.DISTANCE),
+        // A print document: drawn inside the document viewer's sheet, without the site's navigation.
+        route("^/student/recbook(?:/\\d+)?/?$", PageShape.RECORD_BOOK),
     )
     private val HOME_TAB = Regex("^/(?:$|news|my/|lang/|student/monrknews)", RegexOption.IGNORE_CASE)
     private val SERVICES_TAB = Regex("^/ssc(?:/|$)", RegexOption.IGNORE_CASE)
