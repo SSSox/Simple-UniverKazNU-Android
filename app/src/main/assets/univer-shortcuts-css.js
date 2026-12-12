@@ -110,7 +110,9 @@
 :root.univer-mobile .univer-app-status[data-univer-tone=wait]::before { background:#d97706; }
 :root.univer-mobile .univer-app-status[data-univer-tone=fail]::before { background:#b42318; }
 :root.univer-mobile .univer-app-status[data-univer-tone=fail] { color:#b42318!important; font-weight:600; }
-/* Print and Wi-Fi sign-in as its own panel: login visible, password hidden until shown, both copyable. */
+/* Print, Wi-Fi and Office 365 sign-in as its own panel: login and password hidden until shown, both copyable. */
+:root.univer-mobile .univer-app-credentials>p.univer-app-credential-account { margin:12px 0 0!important; padding-top:12px; border-top:1px solid var(--u-line,#dfe5ec); color:var(--u-ink,#16283b); font-size:15px; font-weight:600; }
+:root.univer-mobile .univer-app-credentials>p.univer-app-credential-account+.univer-app-credential { border-top:0; }
 :root.univer-mobile .univer-app-credentials-source { display:none!important; }
 :root.univer-mobile #l4 td.univer-app-credentials-host { font-size:0!important; }
 :root.univer-mobile #l4 td.univer-app-credentials-host>:not(.univer-app-credentials) { display:none!important; }

@@ -882,15 +882,28 @@
         for (var n = walk.nextNode(); n; n = walk.nextNode()) parts.push(n.nodeType === 3 ? n.nodeValue : /^(BR|TD|TH|TR|P|DIV)$/.test(n.nodeName) ? ' ' : '');
         var text = parts.join('').replace(/\s+/g, ' ').trim();
         if (!/парол|password|құпия/i.test(text) || !/логин|login|print\.kaznu|wi-?fi/i.test(text)) return null;
-        var login = text.match(/(?:логин|login)\s*:\s*(\S+)/i), secret = text.match(/(?:пароль|password|құпия\s*сөз)\s*:\s*(\S+)/i);
-        if (!login || !secret) return null;
-        return {heading:text.slice(0, text.search(/(?:логин|login)\s*:/i)).replace(/[\s.:]+$/, ''), login:login[1], secret:secret[1]};
+        // Every login/password pair, in order: Бакалавр gives the Wi-Fi pair and then an Office 365 one in the same cell.
+        // A pair's login is the value after the last colon before its password; its label names the account.
+        // The label starts at its first account word, so the heading (the text before the first label) holds no value.
+        var accounts = [], from = 0, start = -1, secret = /(?:пароль|password|құпия\s*сөз)\s*:\s*(\S+)/gi, m;
+        while ((m = secret.exec(text))) {
+            var before = from, pair = /([^:]*):\s*(\S+)\s*$/.exec(text.slice(from, m.index)); from = secret.lastIndex;
+            var at = !pair ? -1 : pair[1].search(/логин|login/i) >= 0 ? pair[1].search(/логин|login/i) : pair[1].search(/office/i);
+            if (at < 0) continue;
+            if (start < 0) start = before + pair.index + at;
+            accounts.push({name:/office\s*365/i.test(pair[1].slice(at)) ? 'Office 365' : '', login:pair[2], secret:m[1]});
+        }
+        if (!accounts.length || accounts[0].name) return null;
+        return {heading:text.slice(0, start).replace(/[\s.:]+$/, ''), accounts:accounts};
     }
-    // The panel keeps the values only in its own closures: nothing is logged or stored.
+    // The panel keeps the values only in its own closures: nothing is logged or stored. Logins and passwords both stay
+    // hidden until the student shows them; each copies while hidden.
     function credentialPanel(found, withTitle) {
         var panel = own(document.createElement('section')); panel.className = 'univer-app-credentials'; panel.setAttribute('aria-label', found.heading);
         if (withTitle) { var head = document.createElement('h3'); head.append(glyphIcon(glyphs.wifi, tints.green), document.createTextNode(found.heading)); panel.appendChild(head); }
-        [[hubText().login, found.login, false], [hubText().password, found.secret, true]].forEach(function (item) {
+        found.accounts.forEach(function (account) {
+        if (account.name) { var name = document.createElement('p'); name.className = 'univer-app-credential-account'; name.textContent = account.name; panel.appendChild(name); }
+        [[hubText().login, account.login, true], [hubText().password, account.secret, true]].forEach(function (item) {
             var row = document.createElement('div'); row.className = 'univer-app-credential';
             var label = document.createElement('span'); label.className = 'univer-app-credential-label'; label.textContent = item[0];
             var value = document.createElement('span'); value.className = 'univer-app-credential-value';
@@ -916,6 +929,7 @@
             });
             actions.appendChild(copy); paint(); labels();
             row.append(label, value, actions); panel.appendChild(row);
+        });
         });
         return panel;
     }
