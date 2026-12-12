@@ -278,10 +278,10 @@ class OfflinePanel(private val views: ViewOfflinePanelBinding, private val shown
         cornerRadius = radiusDp * density
     }
 
-    private companion object {
-        val ROOM_NUMBER = Regex(" (?=[0-9])")
+    internal companion object {
+        private val ROOM_NUMBER = Regex(" (?=[0-9])")
         /** Below this width the site's course list puts the chips under the name. */
-        const val NARROW_DP = 360
+        private const val NARROW_DP = 360
 
         @ColorRes fun fill(band: Band) = when (band) {
             Band.LOW -> R.color.band_low; Band.PASS -> R.color.band_pass; Band.GOOD -> R.color.band_good; Band.TOP -> R.color.band_top
@@ -301,7 +301,7 @@ class OfflinePanel(private val views: ViewOfflinePanelBinding, private val shown
     }
 
     /** Dates in the app's language, on the phone's clock; times on the 24-hour clock, like the classes. */
-    private class Dates(val locale: Locale, val zone: TimeZone, private val now: Long) {
+    internal class Dates(val locale: Locale, val zone: TimeZone, private val now: Long) {
         /** "23 ноября, 14:05", with the year when it is not this one. */
         fun moment(at: Long) = format(if (year(at) == year(now)) "dMMMMHHmm" else "dMMMMyHHmm", at)
         fun date(at: Long) = format(if (year(at) == year(now)) "dMMMM" else "dMMMMy", at)

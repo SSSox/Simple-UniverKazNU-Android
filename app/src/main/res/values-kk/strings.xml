@@ -447,4 +447,19 @@
     <string name="widget_preview_third">Ағылшын тілі</string>
     <string name="widget_preview_seminar">Дәрісхана 233 · семинар</string>
     <string name="widget_preview_lecture">Дәрісхана 309 · дәріс</string>
+    <string name="section_saved">%s сақталған</string>
+    <string name="section_saved_refreshing">%s сақталған · жаңартылуда</string>
+    <string name="section_saved_failed">%s сақталған. Жаңарту мүмкін болмады.</string>
+    <string name="section_materials">ОӘК пәндері</string>
+    <string name="section_teachers">Осы семестрдің оқытушылары</string>
+    <string name="section_advisor">Сіздің эдвайзеріңіз</string>
+    <string name="section_open_course">Материалдарды ашу: %s</string>
+    <plurals name="section_courses">
+        <item quantity="one">%d пән</item>
+        <item quantity="other">%d пән</item>
+    </plurals>
+    <plurals name="section_credits">
+        <item quantity="one">%d кредит</item>
+        <item quantity="other">%d кредит</item>
+    </plurals>
 </resources>

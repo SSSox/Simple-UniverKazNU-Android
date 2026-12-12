@@ -460,4 +460,24 @@
     <string name="widget_preview_third">Английский язык</string>
     <string name="widget_preview_seminar">Ауд. 233 · семинар</string>
     <string name="widget_preview_lecture">Ауд. 309 · лекция</string>
+    <!-- Saved copies of the record book, the УМКД list and the teachers (ui/SectionCards). -->
+    <string name="section_saved">Сохранено %s</string>
+    <string name="section_saved_refreshing">Сохранено %s · обновляется</string>
+    <string name="section_saved_failed">Сохранено %s. Обновить не удалось.</string>
+    <string name="section_materials">Дисциплины УМКД</string>
+    <string name="section_teachers">Преподаватели семестра</string>
+    <string name="section_advisor">Ваш эдвайзер</string>
+    <string name="section_open_course">Открыть материалы: %s</string>
+    <plurals name="section_courses">
+        <item quantity="one">%d дисциплина</item>
+        <item quantity="few">%d дисциплины</item>
+        <item quantity="many">%d дисциплин</item>
+        <item quantity="other">%d дисциплины</item>
+    </plurals>
+    <plurals name="section_credits">
+        <item quantity="one">%d кредит</item>
+        <item quantity="few">%d кредита</item>
+        <item quantity="many">%d кредитов</item>
+        <item quantity="other">%d кредита</item>
+    </plurals>
 </resources>

@@ -10,6 +10,8 @@ import android.print.PrintManager
 import android.view.ViewGroup
 import android.webkit.*
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityManager
@@ -45,7 +47,23 @@ class DocumentViewer(
     private val onLayerGone: () -> Unit = {},
     /** Where focus goes back when the window closes if no control of the screen below had it (the source page). */
     private val returnFocus: () -> View? = { null },
+    /** Saved copies of documents (the record book): drawn while the document loads and kept when it fails. */
+    private val copies: Copies? = null,
 ) {
+    interface Copies {
+        /** Draws the copy kept for [url] into [list]; false when none is kept. */
+        fun draw(url: String, list: LinearLayout, status: SectionCards.Status, language: AppLanguage): Boolean
+        /** The document's own answer to [com.univerflow.kaznu.web.SectionMessage.READ]. */
+        fun read(answer: String?)
+        /** A copy came into view or left it. */
+        fun shownChanged()
+    }
+
+    /** A saved copy stands in the window (over the loading document, or kept after it failed). */
+    var copyShown = false
+        private set
+    private var copyView: View? = null
+    private var copyList: LinearLayout? = null
     // A layer that outlived a window opened over it settles through the same callback: the owner works the flag out again.
     private val secureHold = SecureHold(onLayerGone, onLayerGone)
     /**
@@ -233,10 +251,23 @@ class DocumentViewer(
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; visibility = View.GONE
         }
         paper = sheet
-        adapter = MobilePageAdapter(web, onConcealed = { hidden -> if (web === webView) Motion.show(sheet, hidden) }, onContentReady = {
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; val p = (16 * context.resources.displayMetrics.density).toInt(); setPadding(p, p, p, p) }
+        val copy = ScrollView(context).apply {
+            setBackgroundColor(context.getColor(R.color.md_background)); isClickable = true; isFocusable = false; visibility = View.GONE
+            addView(list)
+        }
+        copyView = copy; copyList = list
+        if (!service && copies?.draw(url, list, SectionCards.Status.REFRESHING, language) == true) { copy.visibility = View.VISIBLE; setCopyShown(true) }
+        adapter = MobilePageAdapter(web, onConcealed = { hidden ->
+            if (web === webView) { Motion.show(sheet, hidden); if (!hidden && !failed) dropCopy() }
+        }, onContentReady = {
             if (web === webView && !failed) {
                 panel?.loading(false)
                 automation?.pageFinished()
+                dropCopy()
+                if (!isService && copies != null) web.evaluateJavascript(com.univerflow.kaznu.web.SectionMessage.READ) { answer ->
+                    if (web === webView) copies.read(answer)
+                }
             }
         })
         automation = if (isService) serviceAutomationFactory?.invoke(web) ?: automationFactory(web) else automationFactory(web)
@@ -247,7 +278,7 @@ class DocumentViewer(
             if (web === webView) download(link, agent, disposition, mime)
         }
         val fill = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        val stage = FrameLayout(context).apply { addView(web, fill); addView(sheet, FrameLayout.LayoutParams(fill)) }
+        val stage = FrameLayout(context).apply { addView(web, fill); addView(sheet, FrameLayout.LayoutParams(fill)); addView(copy, FrameLayout.LayoutParams(fill)) }
         frame.addStage(stage)
         val focused = host.findFocus()
         underlay.exclude((0 until host.childCount).map(host::getChildAt), focused ?: returnFocus())
@@ -270,7 +301,10 @@ class DocumentViewer(
             else webView?.let(::restartService)
         } else if (SitePolicy.trusted(requestedUrl)) {
             if (webView == null) open(requestedUrl, language)
-            else { automation?.resume(replacing = true); webView?.loadUrl(requestedUrl) }
+            else {
+                copyList?.let { if (copyShown) copies?.draw(requestedUrl, it, SectionCards.Status.REFRESHING, language) }
+                automation?.resume(replacing = true); webView?.loadUrl(requestedUrl)
+            }
         }
     }
 
@@ -437,6 +471,9 @@ class DocumentViewer(
         failureMessageId = messageId
         failureHttpStatus = httpStatus
         paper?.let { Motion.show(it, false) }
+        // A copy kept for this document stays, now saying it could not be refreshed.
+        val list = copyList
+        if (copyShown && list != null) copies?.draw(requestedUrl, list, SectionCards.Status.FAILED, language)
         panel?.showError(languages.of(language).webErrorText(failureMessageId, failureHttpStatus))
         automation?.pause()
     }
@@ -484,7 +521,21 @@ class DocumentViewer(
     fun resume() { webView?.onResume(); automation?.resume() }
     fun pause() { automation?.pause(); webView?.onPause() }
     @android.annotation.SuppressLint("AccessibilityFocus") // Only under TalkBack: focus returns to the control that opened the window.
+    /** The copy leaves the window and the view tree (the document showed, the window closed or the screen locked). */
+    fun dropCopy() {
+        copyView?.let { Motion.drop(it) }
+        copyList?.removeAllViews()
+        setCopyShown(false)
+    }
+
+    private fun setCopyShown(value: Boolean) {
+        if (copyShown == value) return
+        copyShown = value
+        copies?.shownChanged()
+    }
+
     fun close(notify: Boolean = true) {
+        dropCopy(); copyView = null; copyList = null
         val hadWindow = isOpen
         val wasService = hadWindow && isService
         isService = false; servicePending = false

@@ -682,6 +682,7 @@
     // another shape stays as it is.
     function advisor() {
         var table = document.querySelector('#group_list table.inner');
+        advisorData = null;
         if (!table) { forget('advisor'); return; }
         var data = {extra:[]}, odd = false;
         // Each row holds label/value pairs, two of them side by side on the site.
@@ -699,6 +700,7 @@
             }
         });
         if (!data.name || odd) { forget('advisor'); return; }
+        advisorData = data;
         // Page polish shows the same table as a facts grid just before it; the card replaces both.
         var mirror = holderOf(table).previousElementSibling, view = views.advisor;
         var sources = [mirror && mirror.matches('.up-facts') ? mirror : null, sourceOf(table)].filter(Boolean);
@@ -735,12 +737,100 @@
         enter('advisor', [card]);
     }
 
+    /* Saved copies (plan stage 7). The record book, the current term's УМКД course list and the term's teachers with the
+       advisor go to the app as parsed text (`univer-sections:`), for the copy it shows while the page loads and for the
+       offline screen. Only with the account mark the sign-in leaves (univer-automation.js), never markup. The teachers also
+       stay in this profile's storage (TEACHERS_KEY: one account and language, erased with the other personal records),
+       so the advisor page lists them at once and reads the record book again in the background. */
+    var TEACHERS_KEY = 'univer.app.teachers.v1', COPY_TEXT = 200, sentCopies = {}, advisorData = null;
+    var COPY_WORDS = {
+        ru: {saved:'Сохранено {0}', stale:'Сохранено {0}. Обновить не удалось.'},
+        kz: {saved:'{0} сақталған', stale:'{0} сақталған. Жаңарту мүмкін болмады.'},
+        en: {saved:'Saved {0}', stale:'Saved {0}. Could not refresh.'}
+    };
+    function accountMark() { try { return localStorage.getItem('univer.app.account.v1') || ''; } catch (_) { return ''; } }
+    function copyText(value) { return flat(typeof value === 'string' ? value : '', COPY_TEXT); }
+    function copyMessage(kind, data) {
+        var owner = accountMark();
+        return owner && data ? {v:1, owner:owner, lang:language, kind:kind, data:data} : null;
+    }
+    // Each kind is sent when it changes; the app keeps the newest.
+    function sendCopy(kind, data) {
+        var message = copyMessage(kind, data); if (!message) return;
+        var key = JSON.stringify(message); if (sentCopies[kind] === key) return;
+        sentCopies[kind] = key; deliver('univer-sections:', message);
+    }
+    function recordCopy(data) {
+        return {terms:data.terms.slice(-16).map(function (t) {
+            return {title:copyText(t.title), courses:t.courses.slice(0, 40).map(function (c) {
+                return {name:copyText(c.name), credits:copyText(c.credits), total:copyText(c.total), letter:copyText(c.letter), teacher:copyText(c.teacher)};
+            })};
+        })};
+    }
+    function teachersCopy(term, list) {
+        var a = advisorData;
+        return {advisor:a ? {name:copyText(a.name), email:copyText(a.email), phone:copyText(a.phone)} : null, term:copyText(term),
+            list:list.slice(0, 40).map(function (t) { return {name:copyText(t.name), courses:t.courses.slice(0, 12).map(copyText)}; })};
+    }
+    // The УМКД list of the current term (/student/umkd/, seen live 13 Dec 2026): rows `tr.link` whose id is the course's
+    // number, the name in the second cell and its kind in the third; the year and term in the path's first link.
+    function materialsCopy() {
+        var at = Array.from(document.querySelectorAll('td.ct a[href]')).map(function (a) {
+            return (a.getAttribute('href') || '').match(/^\/student\/umkd\/0\/(\d{4})\/(\d{1,2})\/?$/);
+        }).find(Boolean);
+        var rows = Array.from(document.querySelectorAll('tr.link')).filter(function (row) { return /^\d{1,12}$/.test(row.id) && row.cells.length >= 2; });
+        if (!at || !rows.length) return;
+        // The term's caption is a heading cell of the list's own panel («Текущий семестр»), not one of the page's others.
+        var inner = rows[0].closest('table'), panel = inner && inner.parentElement ? inner.parentElement.closest('table') : null;
+        var caption = panel ? ownRows(panel).map(function (row) { return Array.from(row.cells).find(function (cell) { return cell.classList.contains('ct'); }); })
+            .find(function (cell) { return cell && !cell.querySelector('a') && clean(cell); }) : null;
+        sendCopy('umkd', {year:at[1], term:at[2], title:copyText(caption ? clean(caption) : ''), courses:rows.slice(0, 60).map(function (row) {
+            return {id:row.id, name:copyText(siteText(row.cells[1])), type:copyText(row.cells[2] ? siteText(row.cells[2]) : '')};
+        }).filter(function (c) { return c.name; })});
+    }
+    // A cell's text as the site wrote it, without what the app's layout added to it (an «Открыть» link, labels).
+    function siteText(cell) {
+        var copy = cell.cloneNode(true);
+        copy.querySelectorAll('[class*="univer-"]').forEach(function (node) { node.remove(); });
+        return clean(copy);
+    }
+    // The record book of the open document, for the app's document window: it has no channel and asks for it instead.
+    function currentCopy() {
+        if (!/^\/student\/recbook\/?$/i.test(location.pathname)) return '';
+        var table = Array.from(document.querySelectorAll('body table')).find(function (t) { return !t.closest('.univer-scr-view') && recordRows(t); });
+        var message = table ? copyMessage('recbook', recordCopy(recordRows(table))) : null;
+        return message ? 'univer-sections:' + JSON.stringify(message) : '';
+    }
+    // The teachers kept for this account and language; another account's record goes.
+    function keptTeachers() {
+        try {
+            var owner = accountMark(), raw = localStorage.getItem(TEACHERS_KEY); if (!owner || !raw) return null;
+            var kept = raw.length <= 100000 ? JSON.parse(raw) : null;
+            if (!kept || kept.owner !== owner) { localStorage.removeItem(TEACHERS_KEY); return null; }
+            var fine = kept.language === language && Number.isFinite(kept.at) && kept.at <= Date.now() + 60000 && typeof kept.term === 'string' &&
+                Array.isArray(kept.list) && kept.list.length && kept.list.length <= 40 && kept.list.every(function (t) {
+                    return t && typeof t.name === 'string' && Array.isArray(t.courses) && t.courses.every(function (c) { return typeof c === 'string'; });
+                });
+            return fine ? kept : null;
+        } catch (_) { return null; }
+    }
+    function keepTeachers(term, list) {
+        var owner = accountMark(); if (!owner) return;
+        try { localStorage.setItem(TEACHERS_KEY, JSON.stringify({owner:owner, language:language, at:Date.now(), term:copyText(term), list:teachersCopy(term, list).list})); } catch (_) { }
+    }
+    function savedLine(at, failed) {
+        var w = COPY_WORDS[language] || COPY_WORDS.ru, date = new Date(at), locale = language === 'kz' ? 'kk' : language;
+        var when = date.toLocaleDateString(locale, {day:'numeric', month:'short'}) + ', ' + twoDigits(date.getHours()) + ':' + twoDigits(date.getMinutes());
+        return (failed ? w.stale : w.saved).replace('{0}', when);
+    }
+
     // The advisor page names no teachers, so the term's teachers come from the record book: one GET of
-    // /student/recbook/ per page life (the session's language, never a numbered language link), kept only in memory.
+    // /student/recbook/ per page life (the session's language, never a numbered language link). The last answer is kept
+    // (TEACHERS_KEY) and drawn while the next is read.
     var teacherRead = null;
     function readTeachers() {
-        if (teacherRead) return teacherRead;
-        teacherRead = {state:'wait'};
+        if (teacherRead && teacherRead.language === language) return teacherRead;
+        teacherRead = {state:'wait', language:language, kept:keptTeachers()};
         var entry = teacherRead;
         if (typeof fetch !== 'function' || typeof DOMParser !== 'function') { entry.state = 'fail'; return entry; }
         fetch('/student/recbook/', {credentials:'same-origin', redirect:'error', cache:'no-store'}).then(function (response) {
@@ -757,22 +847,30 @@
                 if (byName[name].courses.indexOf(c.name) < 0) byName[name].courses.push(c.name);
             });
             entry.state = 'done'; entry.term = term ? term.title : ''; entry.list = list;
-        }).catch(function () { entry.state = 'fail'; }).then(function () { if (page === 'advisor') quiet(teachers); });
+            if (entry !== teacherRead) return;
+            if (data) sendCopy('recbook', recordCopy(data));
+            if (list.length) keepTeachers(entry.term, list);
+        }).catch(function () { entry.state = 'fail'; }).then(function () { if (page === 'advisor' && entry === teacherRead) quiet(teachers); });
         return entry;
     }
     function teachers() {
         var anchor = views.advisor ? views.advisor.node : document.querySelector('#group_list');
         if (!anchor) { forget('teachers'); return; }
-        var read = readTeachers();
-        if (read.state !== 'done' || !read.list.length) { forget('teachers'); return; }
-        var view = views.teachers, signature = language + '|' + read.term + '|' + JSON.stringify(read.list);
+        var read = readTeachers(), fresh = read.state === 'done' && read.list.length;
+        // While the record book is read, and when that read fails, the kept list stands with the moment it was saved.
+        var shown = fresh ? read : read.kept;
+        if (fresh) sendCopy('teachers', teachersCopy(read.term, read.list));
+        if (!shown) { forget('teachers'); return; }
+        var note = fresh ? '' : savedLine(shown.at, read.state === 'fail');
+        var view = views.teachers, signature = language + '|' + shown.term + '|' + note + '|' + JSON.stringify(shown.list);
         if (view && view.signature === signature && view.node.isConnected && view.node.previousElementSibling === anchor) return;
         forget('teachers');
         var w = words(), box = create('section', 'univer-scr-view univer-scr-teachers');
         var head = el('div', 'univer-scr-teachers-head');
-        head.append(el('h3', 'univer-scr-teachers-title', w.teachers), el('p', 'univer-scr-teachers-meta', [read.term, w.teachersFrom].filter(Boolean).join(' · ')));
+        head.append(el('h3', 'univer-scr-teachers-title', w.teachers), el('p', 'univer-scr-teachers-meta', [shown.term, w.teachersFrom].filter(Boolean).join(' · ')));
+        if (note) head.appendChild(el('p', 'univer-scr-teachers-saved', note));
         var list = el('ul', 'univer-scr-teachers-list');
-        read.list.forEach(function (t) {
+        shown.list.forEach(function (t) {
             var item = el('li', 'univer-scr-teacher');
             item.append(el('p', 'univer-scr-teacher-name', t.name), el('p', 'univer-scr-teacher-courses', t.courses.join(', ')));
             list.appendChild(item);
@@ -943,6 +1041,7 @@
         var table = Array.from(document.querySelectorAll('body table')).find(function (t) { return !t.closest('.univer-scr-view') && recordRows(t); });
         if (!table) { forget('recbook'); return; }
         var data = recordRows(table), w = words(), view = views.recbook;
+        sendCopy('recbook', recordCopy(data));
         var signature = language + '|' + JSON.stringify(data);
         var holder = holderOf(table);
         if (view && view.signature === signature && view.node.isConnected && view.node.nextElementSibling === holder) return;
@@ -1382,6 +1481,7 @@ ${P} #l4 .univer-scr-teachers { display:flex; flex-direction:column; gap:12px; m
 ${P} #l4 .univer-scr-teachers-head { display:flex; flex-direction:column; gap:2px; }
 ${P} #l4 h3.univer-scr-teachers-title { color:var(--u-ink); font-size:var(--u-fs-section); font-weight:600; line-height:1.3; }
 ${P} #l4 .univer-scr-teachers-meta { color:var(--u-muted); font-size:var(--u-fs-meta); }
+${P} #l4 .univer-scr-teachers-saved { margin:4px 0 0; color:var(--u-muted); font-size:var(--u-fs-meta); }
 ${P} #l4 .univer-scr-teachers-list { display:flex; flex-direction:column; margin:0; padding:0; list-style:none; }
 ${P} #l4 .univer-scr-teacher { display:flex; flex-direction:column; gap:2px; padding:10px 0; border-top:1px solid var(--u-line); }
 ${P} #l4 .univer-scr-teacher:first-child { border-top:0; padding-top:0; }
@@ -1495,6 +1595,7 @@ ${M} #l4 :is(a.univer-scr-action,a.univer-scr-link,button.univer-scr-start,butto
         language = lang || 'ru';
         if (document.readyState === 'loading' || !document.body) return;
         var path = location.pathname, route = ROUTES.find(function (r) { return r[0].test(path); });
+        if (/^\/student\/umkd\/?$/i.test(path)) materialsCopy();
         var root = document.documentElement;
         if (!route || !root.classList.contains('univer-mobile')) { release(); return; }
         if (page && page !== route[1]) release();
@@ -1532,5 +1633,5 @@ ${M} #l4 :is(a.univer-scr-action,a.univer-scr-link,button.univer-scr-start,butto
         classes.clear(); fits = new WeakSet();
         style?.remove(); style = null; page = '';
     }
-    window.__univerScreensV1 = {apply:apply, release:release};
+    window.__univerScreensV1 = {apply:apply, release:release, copy:currentCopy};
 })();

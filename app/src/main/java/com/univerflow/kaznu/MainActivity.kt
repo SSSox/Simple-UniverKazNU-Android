@@ -1,5 +1,10 @@
 package com.univerflow.kaznu
 
+import android.widget.LinearLayout
+import com.univerflow.kaznu.web.SectionMessage
+import com.univerflow.kaznu.ui.SectionCards
+import com.univerflow.kaznu.domain.SavedSections
+import com.univerflow.kaznu.main.SavedCopies
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Dialog
@@ -187,6 +192,7 @@ class MainActivity : AppCompatActivity() {
     private var todayKey: Pair<ReminderSettings, AppLanguage>? = null
     private var gradesKey: Boolean? = null
     private lateinit var offline: OfflinePanel
+    private lateinit var copies: SavedCopies
     /** The offline screen's read of the stores; a newer error, a lock or a sign-out cancels it. */
     private var offlineJob: Job? = null
     private val linkWindow = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
@@ -266,6 +272,7 @@ class MainActivity : AppCompatActivity() {
             atOnce -> Motion.cover(binding.pageSkeleton)
             else -> Motion.show(binding.pageSkeleton, true)
         }
+        if (::copies.isInitialized) copies.cover(visible, atOnce)
     }
     /** The network is back: a page that failed for want of it is loaded again shortly. */
     private val network = NetworkWatch(this) {
@@ -296,6 +303,8 @@ class MainActivity : AppCompatActivity() {
         lockUi = LockUi(this, ::text)
         offline = OfflinePanel(binding.errorSaved, shownChanged = { lock.applyWindowSecurity() },
             openWeek = { startActivity(TimetableActivity.intent(this, model.state.value.language)) })
+        copies = SavedCopies(applicationContext, lifecycleScope, binding.savedCopy, binding.savedCopyList, binding.errorCopy,
+            shownChanged = { lock.applyWindowSecurity() }, open = { path -> openSavedCourse(path) })
         chrome = MainChrome(this, binding)
         banner = StatusBanner(binding)
         lock = LockFlow(this, model, lockUi, hosts)
@@ -403,7 +412,7 @@ class MainActivity : AppCompatActivity() {
                     event.partial -> schedule.confirm(text(R.string.calendar_part), { openInCalendar(event) })
                     else -> openInCalendar(event)
                 }
-            }, onTimetable = ::keepTimetable, onGrades = ::keepGrades, onExams = ::keepExams,
+            }, onTimetable = ::keepTimetable, onGrades = ::keepGrades, onExams = ::keepExams, onSections = ::keepSection,
             onSchedule = { request -> if (pageInView()) schedule.offer(request) }) { request ->
             lifecycleScope.launch {
                 if (!attempt(false) { model.updateShortcuts(request) }) message(R.string.pin_failed)
@@ -435,7 +444,45 @@ class MainActivity : AppCompatActivity() {
             }
         }, serviceRetry = { model.singleSignOnGuard.renewal() }, chooseFiles = fileChooser::show,
         serviceSignedIn = downloads::signedIn, serviceSignedOut = { message(R.string.service_logged_out) },
-        onLayerGone = ::documentLayerGone, returnFocus = { binding.webView })
+        onLayerGone = ::documentLayerGone, returnFocus = { binding.webView }, copies = documentCopies)
+
+    /** The record book's copy in its document window: drawn from the main screen's copies, renewed by the document. */
+    private val documentCopies = object : DocumentViewer.Copies {
+        override fun draw(url: String, list: LinearLayout, status: SectionCards.Status, language: AppLanguage): Boolean {
+            val path = runCatching { url.toUri().path }.getOrNull()
+            val kind = SavedSections.kindOf(path)?.takeIf { it == SavedSections.Kind.RECORD_BOOK && SitePolicy.trusted(url) } ?: return false
+            val copy = copies.all(language)?.takeIf { it.recordBook != null } ?: return false
+            SectionCards(list).show(copy, listOf(kind), languages.of(language), language, status)
+            return true
+        }
+        override fun read(answer: String?) { SectionMessage.fromScript(answer)?.let(::keepSection) }
+        override fun shownChanged() = lock.applyWindowSecurity()
+    }
+
+    /** The page at [url] is on its way: its saved copy, if one is kept, stands in place of the placeholder. */
+    private fun prepareCopy(url: String?) {
+        val state = model.state.value
+        val path = url?.takeIf(SitePolicy::trusted)?.let { runCatching { it.toUri().path }.getOrNull() }
+        if (!state.canBrowse || state.locked || sessionChanging || model.sessionClearPending) copies.prepare(null, labels(), state.language)
+        else copies.prepare(path, labels(), state.language)
+    }
+
+    /** A course tapped in the saved УМКД list opens its materials. */
+    private fun openSavedCourse(path: String) {
+        if (sessionChanging || model.sessionClearPending || !model.state.value.canBrowse) return
+        leavePage(SitePolicy.ORIGIN + path)
+        binding.webView.loadUrl(SitePolicy.ORIGIN + path)
+    }
+
+    /** The account the saved credentials sign in, as the page scripts mark it; null without saved credentials. */
+    private fun accountMark(): String? = model.credentials?.login?.let(SavedSections::mark)?.ifEmpty { null }
+
+    /** A saved copy a page read: kept for the cover and the offline screen; never while the session changes. */
+    private fun keepSection(copy: SavedSections.Copy) {
+        val state = model.state.value
+        if (state.locked || sessionChanging || model.sessionClearPending || !state.canBrowse) return
+        copies.keep(copy, accountMark())
+    }
 
     /**
      * The week the schedule page or Бакалавр read, kept for the widget, reminders and the offline schedule. Not while the
@@ -529,8 +576,8 @@ class MainActivity : AppCompatActivity() {
     /** The error screen leaves (after its fade when [animated]), and the saved data with it. */
     private fun hideError(animated: Boolean = false) {
         offlineJob?.cancel()
-        if (animated) Motion.show(binding.errorOverlay, false, hidden = offline::clear)
-        else { binding.errorOverlay.isVisible = false; offline.clear() }
+        if (animated) Motion.show(binding.errorOverlay, false, hidden = { offline.clear(); copies.hideFailed() })
+        else { binding.errorOverlay.isVisible = false; offline.clear(); copies.hideFailed() }
     }
 
     /** The widget and reminders follow the settings and language. */
@@ -765,6 +812,7 @@ class MainActivity : AppCompatActivity() {
         publishShortcuts(state)
         syncToday(state)
         syncGrades(state)
+        if (state.canBrowse && !state.locked) copies.load(accountMark())
         val justUnlocked = rendered.locked && !state.locked
         rendered = rendered.copy(locked = state.locked)
         AppLockSession.update(state.lock.enabled, state.locked, state.lock.autoLockMs, justUnlocked)
@@ -976,6 +1024,7 @@ class MainActivity : AppCompatActivity() {
     private fun leavePage(url: String) {
         chrome.barPage()
         binding.pageSkeleton.show(url)
+        prepareCopy(url)
         cover.leave(covered = model.state.value.mobileLayout && SitePolicy.trusted(url))
         chrome.heading(SitePolicy.section(url), pageTitle, true, ::text)
         Motion.progress(binding.loading, true)
@@ -1223,6 +1272,7 @@ class MainActivity : AppCompatActivity() {
         withContext(Dispatchers.IO) { LastGradesStore.of(applicationContext).erase() }
         offlineJob?.cancel()
         offline.clear()
+        copies.erase()
         gradesKey = null
         DownloadService.cancelAll(this)
         documents.close(false)
@@ -1330,6 +1380,7 @@ class MainActivity : AppCompatActivity() {
     private fun showError(id: Int, httpStatus: Int? = null) {
         binding.root.removeCallbacks(pageAbandoned)
         endPull()
+        model.state.value.language.let { copies.failed(languages.of(it), it) }
         cover.failed()
         noticeLoading.dismiss()
         noticePresentation.setEnabled(false)
@@ -1422,7 +1473,7 @@ class MainActivity : AppCompatActivity() {
         override fun leavePage(url: String) = this@MainActivity.leavePage(url)
         override fun settlePage() = this@MainActivity.settlePage()
         override fun cancelPageAbandon() { binding.root.removeCallbacks(pageAbandoned) }
-        override fun showPageSkeleton(url: String?) = binding.pageSkeleton.show(url)
+        override fun showPageSkeleton(url: String?) { binding.pageSkeleton.show(url); prepareCopy(url) }
         override fun showProgress(visible: Boolean) = Motion.progress(binding.loading, visible)
         override fun hideErrorOverlay() = hideError(animated = true)
         override fun renderHeading() = this@MainActivity.renderHeading()
@@ -1682,7 +1733,7 @@ class MainActivity : AppCompatActivity() {
         override val inForeground get() = lock.inForeground
         override val documentOpen get() = documents.isOpen
         override val serviceOpen get() = documents.isService || documents.keepsSecure
-        override val savedDataShown get() = offline.shown
+        override val savedDataShown get() = offline.shown || copies.shown || documents.copyShown
         override val pageUrl get() = documents.webView?.url ?: currentUrl()
         override val pageSource get() = when {
             documents.isService -> documents.webView?.title?.takeUnless { it.startsWith("http") }.orEmpty()
@@ -1776,6 +1827,8 @@ class MainActivity : AppCompatActivity() {
                 // The saved grades leave the view tree while locked; unlocking reads them again.
                 offlineJob?.cancel()
                 offline.clear()
+                copies.hide()
+                documents.dropCopy()
             } else {
                 binding.drawer.visibility = View.VISIBLE
                 binding.drawer.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO

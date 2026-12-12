@@ -146,3 +146,15 @@ test('without the keyed channel every tap is dropped and reports still pass', ()
   ]);
   p.close();
 });
+
+test('a saved copy is keyed only in its own shape', () => {
+  const p = page();
+  p.w.eval(`(function(__univerSend){${NATIVE} window.post = __univerPost; })(window.__univerClaim('${SECRET}'));`);
+  const copy = {v:1, owner:'a18ae7593', lang:'ru', kind:'umkd', data:{year:'2026', term:'1', title:'', courses:[]}};
+  p.w.post('univer-sections:', copy);
+  p.w.post('univer-sections:', {v:1, owner:'a1', lang:'ru', kind:'notes', data:{}});
+  p.w.post('univer-sections:', {v:1, owner:'a1', lang:'ru', kind:'umkd', data:[]});
+  p.w.post('univer-sections:', {pin:true, url:'https://evil.example/'});
+  assert.deepEqual(p.app, [SECRET + 'univer-sections:' + JSON.stringify(copy)]);
+  p.close();
+});

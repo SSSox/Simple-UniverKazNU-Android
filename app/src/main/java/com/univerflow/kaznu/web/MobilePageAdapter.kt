@@ -242,7 +242,7 @@ class MobilePageAdapter(
          * DOMParser) taken at document start (null without it), with which «В календарь» and the schedule export compute,
          * read the neighbouring week for and check what a tap sends.
          */
-        private const val NATIVE = "var k=['univer-pin:',8192,'univer-download-all:',65536,'univer-report:',65536,'univer-calendar:',4096,'univer-schedule:',131072,'univer-export:',98304,'univer-grades:',65536,'univer-exams:',32768];" +
+        private const val NATIVE = "var k=['univer-pin:',8192,'univer-download-all:',65536,'univer-report:',65536,'univer-calendar:',4096,'univer-schedule:',131072,'univer-export:',98304,'univer-grades:',65536,'univer-exams:',32768,'univer-sections:',65536];" +
             "var tap={'univer-pin:':1,'univer-download-all:':1,'univer-report:':1,'univer-calendar:':1,'univer-export:':1};" +
             "var __univerActions=!!(__univerSend&&__univerSend.keyed===true);" +
             "var __univerPost=__univerSend&&typeof __univerSend.post==='function'?__univerSend.post:(__univerSend&&typeof __univerSend.app==='function'?function(prefix,value){'use strict';" +

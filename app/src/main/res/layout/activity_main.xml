@@ -47,6 +47,15 @@
                     android:layout_height="match_parent" android:clickable="true" android:focusable="false"
                     android:importantForAccessibility="no" android:visibility="gone"
                     tools:ignore="KeyboardInaccessibleWidget" />
+                <!-- The saved copy of the page on its way (record book, УМКД list, teachers; main/SavedCopies), in place of
+                     the placeholder until the page shows. -->
+                <ScrollView android:id="@+id/saved_copy" android:layout_width="match_parent"
+                    android:layout_height="match_parent" android:background="@color/md_background"
+                    android:clickable="true" android:focusable="false" android:visibility="gone"
+                    tools:ignore="KeyboardInaccessibleWidget">
+                    <LinearLayout android:id="@+id/saved_copy_list" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp" />
+                </ScrollView>
                 <FrameLayout android:id="@+id/notice_loading_overlay" android:layout_width="match_parent"
                     android:layout_height="match_parent" android:clickable="true" android:focusable="true"
                     android:contentDescription="@string/preparing_page" android:accessibilityLiveRegion="polite"
@@ -77,6 +86,10 @@
                             style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
                             android:layout_height="wrap_content" android:layout_marginTop="4dp" android:minHeight="48dp"
                             android:text="@string/return_to_site" />
+                        <!-- The failed page's saved copy (main/SavedCopies). -->
+                        <LinearLayout android:id="@+id/error_copy" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:layout_marginTop="32dp"
+                            android:orientation="vertical" android:visibility="gone" />
                         <!-- Under a network error: what the phone kept (ui/OfflinePanel). -->
                         <include android:id="@+id/error_saved" layout="@layout/view_offline_panel" />
                     </LinearLayout>

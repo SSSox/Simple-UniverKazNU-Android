@@ -6,6 +6,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.univerflow.kaznu.domain.CalendarEvent
 import com.univerflow.kaznu.domain.ExamPlan
+import com.univerflow.kaznu.domain.SavedSections
 import com.univerflow.kaznu.domain.GradeReport
 import com.univerflow.kaznu.domain.GradeTotals
 import com.univerflow.kaznu.domain.SchedulePair
@@ -27,7 +28,7 @@ import java.security.SecureRandom
  */
 class ChannelGuard(web: WebView, val secret: String = newSecret()) {
     /** One prefix from the keyed sender's list, each with its own parser. */
-    enum class Kind { PIN, DOWNLOAD, REPORT, CALENDAR, SCHEDULE, EXPORT, GRADES, EXAMS }
+    enum class Kind { PIN, DOWNLOAD, REPORT, CALENDAR, SCHEDULE, EXPORT, GRADES, EXAMS, SECTIONS }
     val active = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) &&
         WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
     @android.annotation.SuppressLint("RequiresFeature") // DOCUMENT_START_SCRIPT is part of [active], checked just above.
@@ -78,6 +79,7 @@ class ChannelGuard(web: WebView, val secret: String = newSecret()) {
             message.startsWith(SchedulePair.MESSAGE_PREFIX) -> Kind.EXPORT
             message.startsWith(GradeTotals.MESSAGE_PREFIX) -> Kind.GRADES
             message.startsWith(ExamPlan.MESSAGE_PREFIX) -> Kind.EXAMS
+            message.startsWith(SavedSections.MESSAGE_PREFIX) -> Kind.SECTIONS
             else -> null
         }
 
@@ -88,7 +90,7 @@ class ChannelGuard(web: WebView, val secret: String = newSecret()) {
          */
         fun accepts(message: String, actions: Boolean): Boolean = when (kind(message)) {
             null -> false
-            Kind.SCHEDULE, Kind.GRADES, Kind.EXAMS -> true
+            Kind.SCHEDULE, Kind.GRADES, Kind.EXAMS, Kind.SECTIONS -> true
             else -> actions
         }
 

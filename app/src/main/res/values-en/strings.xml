@@ -448,4 +448,19 @@
     <string name="widget_preview_third">English</string>
     <string name="widget_preview_seminar">Room 233 · seminar</string>
     <string name="widget_preview_lecture">Room 309 · lecture</string>
+    <string name="section_saved">Saved %s</string>
+    <string name="section_saved_refreshing">Saved %s · refreshing</string>
+    <string name="section_saved_failed">Saved %s. Could not refresh.</string>
+    <string name="section_materials">Course materials</string>
+    <string name="section_teachers">Teachers this term</string>
+    <string name="section_advisor">Your advisor</string>
+    <string name="section_open_course">Open materials: %s</string>
+    <plurals name="section_courses">
+        <item quantity="one">%d course</item>
+        <item quantity="other">%d courses</item>
+    </plurals>
+    <plurals name="section_credits">
+        <item quantity="one">%d credit</item>
+        <item quantity="other">%d credits</item>
+    </plurals>
 </resources>

@@ -202,7 +202,7 @@
         return function (value) { if (typeof value === 'string') apply(postMessage, channel, [secret + value]); };
     }
     // The same prefixes, lengths and tap set as MobilePageAdapter's NATIVE (tests/dom/channel-prefixes.test.cjs reads both).
-    var k=['univer-pin:',8192,'univer-download-all:',65536,'univer-report:',65536,'univer-calendar:',4096,'univer-schedule:',131072,'univer-export:',98304,'univer-grades:',65536,'univer-exams:',32768];
+    var k=['univer-pin:',8192,'univer-download-all:',65536,'univer-report:',65536,'univer-calendar:',4096,'univer-schedule:',131072,'univer-export:',98304,'univer-grades:',65536,'univer-exams:',32768,'univer-sections:',65536];
     var tap={'univer-pin:':1,'univer-download-all:':1,'univer-report:':1,'univer-calendar:':1,'univer-export:':1};
     var MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, DAY = /^\d{4}-\d{2}-\d{2}$/;
     function listed(message, prefix) {
@@ -247,6 +247,8 @@
         if (prefix === 'univer-export:') return (copy.v === 0 || copy.v === 1) && (copy.kind === 'ics' || copy.kind === 'png');
         if (prefix === 'univer-grades:') return copy.v === 1 && isArray(copy.courses);
         if (prefix === 'univer-exams:') return copy.v === 1 && (copy.kind === 'exam' || copy.kind === 'midterm') && isArray(copy.items);
+        if (prefix === 'univer-sections:') return copy.v === 1 && (copy.kind === 'recbook' || copy.kind === 'umkd' || copy.kind === 'teachers') &&
+            typeof copy.owner === 'string' && typeof copy.lang === 'string' && !!copy.data && typeof copy.data === 'object' && !isArray(copy.data);
         return false;
     }
     // Taken once, at document start. post() keys through this, not through whatever the page later puts on window.
