@@ -183,6 +183,7 @@
     <string name="nav_gpa">GPA calculator</string>
     <string name="nav_plan">Study plan</string>
     <string name="nav_recbook">Record book</string>
+    <string name="nav_grade_dates">Grades by date</string>
     <string name="nav_debts">Debts</string>
     <string name="nav_retakes">FX retake</string>
     <string name="nav_advisor">Advisor and teachers</string>

@@ -87,12 +87,13 @@
     var selected = 'all', language = 'ru', state = null, selectedCourse = 'all';
     var hidden = new Map(), absenceMarks = new Map(), labels = new Map(), owned = [], identities = new WeakMap(), sequence = 0;
     // The user's own choice per course; without one, details open only when a single course is shown.
+    var daysOpen = false, datesAsked = false;
     var expanded = new Map(), datesOpen = new Map(), moves = [], logAnimations = new Map();
     var TYPES = ['lecture', 'seminar', 'sro'];
     var WORDS = {
-        en: {all:'All classes', lecture:'Lectures', seminar:'Seminars', sro:'Independent work', filter:'Class type', kind:'Class type', total:'Total', outOf:'of', totals:'Totals by class type', overall:'Overall course total', empty:'No classes of this type', ungraded:'No grades yet', none:'none', note:'The overall course total includes every class type.', lectureLabel:'Lecture', seminarLabel:'Seminar', sroLabel:'Independent work', overview:'Course summary', showDetails:'Show class log', hideDetails:'Hide class log', courses:'Courses', allCourses:'All', noClasses:'No classes yet', low:'Below 50', pass:'Satisfactory', good:'Good', top:'Excellent', short:'{left} short of {at}', reached:'Every mark reached', goal:'Goal', noGoal:'None', goalReached:'Goal reached', absences:'Absences', absenceKinds:{lecture:'lectures', seminar:'seminars', sro:'independent work', other:'other'}, fresh:'new', freshSaid:'new since your last visit', legend:'Score colours', legendLow:'below 50: short', legendPass:'50–69: satisfactory, scholarship at risk', legendGood:'70–89: good', legendTop:'90 and above: excellent', report:'Share grades: PDF or image', works:'Grades by class', showDates:'Tables by date', hideDates:'Hide the tables by date', absent:'Absent', absentExcused:'Excused absence', examTitle:'What you need on the exam', examRule:'{a} and {b} count 30% of the total each, the exam 40%.', examNow:'Without the exam: {n} of 100', examFor:'For {at}', examNeed:'{n} of 100', examReached:'Already reached', examOut:'Out of reach',},
-        kz: {all:'Барлық сабақтар', lecture:'Дәрістер', seminar:'Семинарлар', sro:'СӨЖ', filter:'Сабақ түрі', kind:'Сабақ түрі', total:'Барлығы', outOf:'/', totals:'Сабақ түрлері бойынша қорытынды', overall:'Пән бойынша жалпы қорытынды', empty:'Бұл түрдегі сабақтар жоқ', ungraded:'Бағалар әлі қойылмаған', none:'жоқ', note:'Пән бойынша жалпы қорытынды сабақтардың барлық түрін қамтиды.', lectureLabel:'Дәріс', seminarLabel:'Семинар', sroLabel:'СӨЖ', overview:'Пәндер бойынша қорытынды', showDetails:'Сабақ журналын көрсету', hideDetails:'Сабақ журналын жасыру', courses:'Пәндер', allCourses:'Барлығы', noClasses:'Сабақтар әлі жоқ', low:'Балл жетпейді', pass:'Қанағаттанарлық', good:'Жақсы', top:'Өте жақсы', short:'{at} шегіне {left} жетпейді', reached:'Барлық шектен өтті', goal:'Мақсат', noGoal:'Жоқ', goalReached:'Мақсатқа жетті', absences:'Қатыспаған сабақтар', absenceKinds:{lecture:'дәріс', seminar:'семинар', sro:'СӨЖ', other:'басқа'}, fresh:'жаңа', freshSaid:'соңғы кіруден кейін жаңа', legend:'Балл түстері', legendLow:'50-ден төмен: балл жетпейді', legendPass:'50–69: қанағаттанарлық, стипендия қауіпте', legendGood:'70–89: жақсы', legendTop:'90 және жоғары: өте жақсы', report:'Үлгерімді бөлісу: PDF не сурет', works:'Сабақтар бойынша бағалар', showDates:'Күндер бойынша кестелер', hideDates:'Күндер бойынша кестелерді жасыру', absent:'Қатыспады', absentExcused:'Себепті қатыспады', examTitle:'Емтиханда қанша балл керек', examRule:'{a} мен {b} қорытындының әрқайсысы 30%, емтихан 40%.', examNow:'Емтихансыз: {n} / 100', examFor:'{at} үшін', examNeed:'{n} / 100', examReached:'Жиналып қойды', examOut:'Жету мүмкін емес',},
-        ru: {all:'Все занятия', lecture:'Лекции', seminar:'Семинары', sro:'СРО', filter:'Тип занятий', kind:'Вид занятий', total:'Итого', outOf:'из', totals:'Итоги по видам занятий', overall:'Общий итог предмета', empty:'Нет занятий этого вида', ungraded:'Оценки пока не выставлены', none:'нет', note:'Общий итог предмета учитывает все виды занятий.', lectureLabel:'Лекция', seminarLabel:'Семинар', sroLabel:'СРО / СРОП', overview:'Сводка по предметам', showDetails:'Показать журнал занятий', hideDetails:'Скрыть журнал занятий', courses:'Предметы', allCourses:'Все', noClasses:'Занятия пока не добавлены', low:'Недобор', pass:'Удовлетворительно', good:'Хорошо', top:'Отлично', short:'ещё {left} до {at}', reached:'Все пороги пройдены', goal:'Цель', noGoal:'Нет', goalReached:'Цель достигнута', absences:'Пропуски', absenceKinds:{lecture:'лекции', seminar:'семинары', sro:'СРО', other:'другие'}, fresh:'новое', freshSaid:'новое с прошлого захода', legend:'Цвета баллов', legendLow:'ниже 50: недобор', legendPass:'50–69: удовлетворительно, стипендия под риском', legendGood:'70–89: хорошо', legendTop:'90 и выше: отлично', report:'Поделиться успеваемостью: PDF или картинка', works:'Оценки по занятиям', showDates:'Таблицы по датам', hideDates:'Скрыть таблицы по датам', absent:'Пропуск', absentExcused:'Уважительный пропуск', examTitle:'Сколько нужно на экзамене', examRule:'{a} и {b} дают по 30% итога, экзамен — 40%.', examNow:'Без экзамена: {n} из 100', examFor:'На {at}', examNeed:'{n} из 100', examReached:'Уже набрано', examOut:'Недостижимо',}
+        en: {all:'All classes', lecture:'Lectures', seminar:'Seminars', sro:'Independent work', filter:'Class type', kind:'Class type', total:'Total', outOf:'of', totals:'Totals by class type', overall:'Overall course total', empty:'No classes of this type', ungraded:'No grades yet', none:'none', note:'The overall course total includes every class type.', lectureLabel:'Lecture', seminarLabel:'Seminar', sroLabel:'Independent work', overview:'Course summary', showDetails:'Show class log', hideDetails:'Hide class log', courses:'Courses', allCourses:'All', noClasses:'No classes yet', low:'Below 50', pass:'Satisfactory', good:'Good', top:'Excellent', short:'{left} short of {at}', reached:'Every mark reached', goal:'Goal', noGoal:'None', goalReached:'Goal reached', absences:'Absences', absenceKinds:{lecture:'lectures', seminar:'seminars', sro:'independent work', other:'other'}, fresh:'new', freshSaid:'new since your last visit', legend:'Score colours', legendLow:'below 50: short', legendPass:'50–69: satisfactory, scholarship at risk', legendGood:'70–89: good', legendTop:'90 and above: excellent', report:'Share grades: PDF or image', works:'Grades by class', showDates:'Tables by date', hideDates:'Hide the tables by date', absent:'Absent', absentExcused:'Excused absence', examTitle:'What you need on the exam', examRule:'{a} and {b} count 30% of the total each, the exam 40%.', examNow:'Without the exam: {n} of 100', examFor:'For {at}', examNeed:'{n} of 100', examReached:'Already reached', examOut:'Out of reach', dates:'Grades by date', allDays:'All days ({n})', fewerDays:'Show fewer', datesNote:'Every course, newest first',},
+        kz: {all:'Барлық сабақтар', lecture:'Дәрістер', seminar:'Семинарлар', sro:'СӨЖ', filter:'Сабақ түрі', kind:'Сабақ түрі', total:'Барлығы', outOf:'/', totals:'Сабақ түрлері бойынша қорытынды', overall:'Пән бойынша жалпы қорытынды', empty:'Бұл түрдегі сабақтар жоқ', ungraded:'Бағалар әлі қойылмаған', none:'жоқ', note:'Пән бойынша жалпы қорытынды сабақтардың барлық түрін қамтиды.', lectureLabel:'Дәріс', seminarLabel:'Семинар', sroLabel:'СӨЖ', overview:'Пәндер бойынша қорытынды', showDetails:'Сабақ журналын көрсету', hideDetails:'Сабақ журналын жасыру', courses:'Пәндер', allCourses:'Барлығы', noClasses:'Сабақтар әлі жоқ', low:'Балл жетпейді', pass:'Қанағаттанарлық', good:'Жақсы', top:'Өте жақсы', short:'{at} шегіне {left} жетпейді', reached:'Барлық шектен өтті', goal:'Мақсат', noGoal:'Жоқ', goalReached:'Мақсатқа жетті', absences:'Қатыспаған сабақтар', absenceKinds:{lecture:'дәріс', seminar:'семинар', sro:'СӨЖ', other:'басқа'}, fresh:'жаңа', freshSaid:'соңғы кіруден кейін жаңа', legend:'Балл түстері', legendLow:'50-ден төмен: балл жетпейді', legendPass:'50–69: қанағаттанарлық, стипендия қауіпте', legendGood:'70–89: жақсы', legendTop:'90 және жоғары: өте жақсы', report:'Үлгерімді бөлісу: PDF не сурет', works:'Сабақтар бойынша бағалар', showDates:'Күндер бойынша кестелер', hideDates:'Күндер бойынша кестелерді жасыру', absent:'Қатыспады', absentExcused:'Себепті қатыспады', examTitle:'Емтиханда қанша балл керек', examRule:'{a} мен {b} қорытындының әрқайсысы 30%, емтихан 40%.', examNow:'Емтихансыз: {n} / 100', examFor:'{at} үшін', examNeed:'{n} / 100', examReached:'Жиналып қойды', examOut:'Жету мүмкін емес', dates:'Күндер бойынша бағалар', allDays:'Барлық күндер ({n})', fewerDays:'Жасыру', datesNote:'Барлық пәндер, жаңалары басында',},
+        ru: {all:'Все занятия', lecture:'Лекции', seminar:'Семинары', sro:'СРО', filter:'Тип занятий', kind:'Вид занятий', total:'Итого', outOf:'из', totals:'Итоги по видам занятий', overall:'Общий итог предмета', empty:'Нет занятий этого вида', ungraded:'Оценки пока не выставлены', none:'нет', note:'Общий итог предмета учитывает все виды занятий.', lectureLabel:'Лекция', seminarLabel:'Семинар', sroLabel:'СРО / СРОП', overview:'Сводка по предметам', showDetails:'Показать журнал занятий', hideDetails:'Скрыть журнал занятий', courses:'Предметы', allCourses:'Все', noClasses:'Занятия пока не добавлены', low:'Недобор', pass:'Удовлетворительно', good:'Хорошо', top:'Отлично', short:'ещё {left} до {at}', reached:'Все пороги пройдены', goal:'Цель', noGoal:'Нет', goalReached:'Цель достигнута', absences:'Пропуски', absenceKinds:{lecture:'лекции', seminar:'семинары', sro:'СРО', other:'другие'}, fresh:'новое', freshSaid:'новое с прошлого захода', legend:'Цвета баллов', legendLow:'ниже 50: недобор', legendPass:'50–69: удовлетворительно, стипендия под риском', legendGood:'70–89: хорошо', legendTop:'90 и выше: отлично', report:'Поделиться успеваемостью: PDF или картинка', works:'Оценки по занятиям', showDates:'Таблицы по датам', hideDates:'Скрыть таблицы по датам', absent:'Пропуск', absentExcused:'Уважительный пропуск', examTitle:'Сколько нужно на экзамене', examRule:'{a} и {b} дают по 30% итога, экзамен — 40%.', examNow:'Без экзамена: {n} из 100', examFor:'На {at}', examNeed:'{n} из 100', examReached:'Уже набрано', examOut:'Недостижимо', dates:'Оценки по датам', allDays:'Все дни ({n})', fewerDays:'Свернуть', datesNote:'Все предметы, сначала новые',}
     };
     // The journal opens with every course and class type each time; the choice is not kept. A tap on a course in the
     // home overview or in Текущая аттестация hands that course over once: it is read and removed here, so a refresh or
@@ -862,6 +863,53 @@
         });
         list.append(el('p', 'univer-app-attendance-overview-title', t.overview), rows, legend());
     }
+    /* Every course's grades by the day they were given, newest first: the journal's own dates, nothing stored. Five days
+       show at first; the rest open on request (not kept). Shown with all courses and class types in view. */
+    var DAYS_SHOWN = 5;
+    function gradeDays(groups) {
+        var days = new Map();
+        groups.filter(group => group.heading).forEach(group => group.lessons.forEach(lesson => lesson.tables.forEach(table => worksOf(table).forEach(item => {
+            if (item.absent || !item.value || !/\d{1,2}\.\d{1,2}/.test(item.date)) return;
+            if (!days.has(item.date)) days.set(item.date, []);
+            days.get(item.date).push({course:group.name, label:item.label, type:lesson.type, value:item.value});
+        }))));
+        return Array.from(days.keys()).sort((a, b) => held(b) - held(a)).map(date => ({date, items:days.get(date)}));
+    }
+    function gradeDates(groups) {
+        var box = state.dates, t = text();
+        box.textContent = '';
+        var days = selectedCourse === 'all' && selected === 'all' ? gradeDays(groups) : [];
+        box.hidden = !days.length;
+        if (box.hidden) return;
+        var head = el('div', 'univer-app-grade-dates-head');
+        head.append(el('h3', 'univer-app-grade-dates-title', t.dates), el('p', 'univer-app-grade-dates-note', t.datesNote));
+        box.appendChild(head);
+        (daysOpen ? days : days.slice(0, DAYS_SHOWN)).forEach(day => {
+            var part = el('section', 'univer-app-grade-day'), list = el('ul', 'univer-app-grade-day-list');
+            part.appendChild(el('h4', 'univer-app-grade-day-date', day.date));
+            day.items.forEach(item => {
+                var li = el('li', 'univer-app-grade-day-item'), main = el('span', 'univer-app-grade-day-main');
+                main.appendChild(el('b', 'univer-app-grade-day-course', item.course));
+                var label = item.label ? item.label.charAt(0).toUpperCase() + item.label.slice(1) : item.type ? t[item.type + 'Label'] : '';
+                if (label) main.appendChild(el('span', 'univer-app-grade-day-work', label));
+                li.append(main, el('b', 'univer-app-grade-day-score', item.value)); list.appendChild(li);
+            });
+            part.appendChild(list); box.appendChild(part);
+        });
+        if (days.length > DAYS_SHOWN) {
+            var more = el('button', 'univer-app-grade-dates-more', daysOpen ? t.fewerDays : words(t.allDays, {n:days.length}));
+            more.type = 'button'; more.setAttribute('aria-expanded', String(daysOpen));
+            more.addEventListener('click', () => { daysOpen = !daysOpen; redraw(); });
+            box.appendChild(more);
+        }
+    }
+    // The drawer's «Оценки по датам»: all courses and types in view, every day open, the block on screen.
+    function showDates() {
+        if (!state) return;
+        daysOpen = true; selectedCourse = 'all'; selected = 'all'; redraw();
+        var box = state.dates;
+        afterLayout(() => box.hidden ? null : box.getBoundingClientRect().top, top => { if (top !== null) box.scrollIntoView?.({block:'start'}); });
+    }
     function chooseCourse(token, event) {
         // A name in the course summary is removed by the redraw (the summary hides once one course is chosen).
         var fromOverview = !!state && state.overview.contains(document.activeElement);
@@ -961,6 +1009,7 @@
             if (group.heading && group.lessons.length && selected === 'all') box.appendChild(detailsToggle(group, open, log?.log, source));
         });
         overview(groups);
+        gradeDates(groups);
         // Every course of the term counts, whichever course or class type is shown.
         var counts = classAbsences(groups.flatMap(group => group.lessons), facts), hours = counts.unexcused;
         state.term.hidden = !hours && !counts.excused;
@@ -1001,6 +1050,7 @@
         var limit = el('p', 'univer-app-attendance-limit'); limit.dataset.band = 'low'; limit.hidden = true;
         var term = el('div', 'univer-app-attendance-term');
         var note = el('p', 'univer-app-attendance-filter-note'), summaryList = el('section', 'univer-app-attendance-overview');
+        var dates = el('section', 'univer-app-grade-dates'); dates.id = 'grade-dates'; dates.hidden = true;
         // The report for printing or sending (a parent, a curator) is drawn by the app from every course's totals.
         var share = el('button', 'univer-app-attendance-report'); share.type = 'button'; share.hidden = true;
         onTap(share, function () { deliver('univer-report:', reportData()); });
@@ -1014,11 +1064,11 @@
         });
         goal.append(goalCaption, goalList);
         // The goal sits under the course overview, next to the score colours: the summary stays on the first screen.
-        var tools = el('div', 'univer-app-attendance-tools'); tools.append(term, limit, courses, caption, bar, note, share, summaryList, goal);
+        var tools = el('div', 'univer-app-attendance-tools'); tools.append(term, limit, courses, caption, bar, note, share, summaryList, goal, dates);
         insertAfterCell(groups[0].heading || groups[0].lessons[0].cell, tools, true);
         // The filter bar has its own lifetime; summary rebuilds must not remove it.
         var host = owned.pop();
-        state = {bar, host, term, limit, caption, note, share, goal, goalCaption, courses, courseCaption, courseList, allCourse, courseButtons:new Map(), overview:summaryList, signature:null};
+        state = {bar, host, term, limit, caption, note, share, goal, goalCaption, courses, courseCaption, courseList, allCourse, courseButtons:new Map(), overview:summaryList, dates, signature:null};
     }
     function termOf() { return reader.term(document, location.pathname); }
     // What the app's report needs and nothing more: the term, the name shown in the site header and each course's
@@ -1058,11 +1108,16 @@
         var signature = signatureOf(groups);
         if (!state) buildTools(groups);
         if (state.signature !== signature) { freshness(groups); render(); }
+        // The mark is dropped once used, so a reload or pull to refresh does not open every day again.
+        if (!datesAsked && location.hash === '#grade-dates') {
+            datesAsked = true; showDates();
+            try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {}
+        }
     }
     function release() {
         restoreLogs(); resetVisibility(); restoreAbsenceMarks(); removeOwned(); restoreLabels();
         plans.clear(); planTries.clear(); planQueue = []; planBusy = false; planEpoch++;
         state?.host.remove(); state = null;
     }
-    window.__univerAttendanceV1 = {apply, release};
+    window.__univerAttendanceV1 = {apply, release, showDates};
 })();

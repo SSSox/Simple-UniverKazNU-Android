@@ -670,6 +670,7 @@ class MainActivity : AppCompatActivity() {
             R.id.nav_gpa -> openSection(AppSection.GPA)
             R.id.nav_plan -> openSection(AppSection.PLAN)
             R.id.nav_recbook -> { openRecordBook(); return false }
+            R.id.nav_grade_dates -> { openGradeDates(); return false }
             R.id.nav_debts -> openSection(AppSection.DEBTS)
             R.id.nav_retakes -> openSection(AppSection.RETAKES)
             R.id.nav_advisor -> openSection(AppSection.ADVISOR)
@@ -931,6 +932,17 @@ class MainActivity : AppCompatActivity() {
     private fun openRecordBook() {
         if (sessionChanging || model.sessionClearPending || !model.state.value.canBrowse) return
         openDocument(SitePolicy.ORIGIN + "/student/recbook/")
+    }
+
+    /** The journal's grades by date: on the journal itself the block opens in place (a fragment-only load would leave the cover up). */
+    private fun openGradeDates() {
+        if (sessionChanging || model.sessionClearPending || !model.state.value.canBrowse) return
+        if (rendererUnavailable) { retry(); return }
+        if (documents.isOpen) documents.close()
+        val here = binding.webView.url
+        if (SitePolicy.trusted(here) && here!!.toUri().path.orEmpty().startsWith("/student/attendance/full")) {
+            binding.webView.evaluateJavascript("window.__univerAttendanceV1&&window.__univerAttendanceV1.showDates&&window.__univerAttendanceV1.showDates()", null)
+        } else loadPage(AppSection.JOURNAL.url + "#grade-dates")
     }
 
     private fun openSection(section: AppSection) {

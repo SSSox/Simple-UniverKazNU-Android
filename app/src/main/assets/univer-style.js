@@ -1765,6 +1765,21 @@ html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-type { min
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-type:not([hidden])~.univer-app-attendance-log-type:not([hidden]) { margin-top:8px; }
 html:root:root:root:root.univer-mobile #l4 h3.univer-app-attendance-log-title { margin:0 -12px!important; padding:9px 12px!important; border:0; border-bottom:1px solid var(--u-line); border-radius:11px 11px 0 0; background:var(--u-surface-2); color:var(--u-ink)!important; font-size:var(--u-fs-body)!important; font-weight:600; line-height:1.4; }
 /* Grades by class (univer-attendance.js workList), under each class type's tables: the date, the teacher's label with the syllabus topic under it, the score out of the syllabus maximum. */
+/* Grades by date across every course: day headings like the period headings of the grade list, newest first. */
+html:root:root:root:root.univer-mobile #l4 .univer-app-grade-dates { display:block; margin:12px 0 0; border:1px solid var(--u-line); border-radius:12px; background:var(--u-surface); overflow:hidden; text-align:left; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-grade-dates[hidden] { display:none!important; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-grade-dates-head { padding:12px 16px 10px; }
+html:root:root:root:root.univer-mobile #l4 h3.univer-app-grade-dates-title { margin:0!important; color:var(--u-ink)!important; font-size:var(--u-fs-body)!important; font-weight:600; line-height:1.4; }
+html:root:root:root:root.univer-mobile #l4 p.univer-app-grade-dates-note { margin:2px 0 0!important; color:var(--u-muted); font-size:var(--u-fs-meta)!important; }
+html:root:root:root:root.univer-mobile #l4 h4.univer-app-grade-day-date { margin:0!important; padding:8px 16px!important; border:0!important; border-top:1px solid var(--u-line)!important; border-radius:0!important; background:var(--u-surface-2)!important; color:var(--u-ink)!important; font-size:var(--u-fs-meta)!important; font-weight:600; font-variant-numeric:tabular-nums; }
+html:root:root:root:root.univer-mobile #l4 ul.univer-app-grade-day-list { margin:0!important; padding:0!important; list-style:none; }
+html:root:root:root:root.univer-mobile #l4 li.univer-app-grade-day-item { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0!important; padding:8px 16px!important; border-top:1px solid var(--u-line); list-style:none; }
+html:root:root:root:root.univer-mobile #l4 li.univer-app-grade-day-item:first-child { border-top:0; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-grade-day-main { display:flex; flex-direction:column; gap:2px; min-width:0; }
+html:root:root:root:root.univer-mobile #l4 b.univer-app-grade-day-course { color:var(--u-ink); font-size:var(--u-fs-body); font-weight:500; overflow-wrap:anywhere; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-grade-day-work { color:var(--u-muted); font-size:var(--u-fs-meta); overflow-wrap:anywhere; }
+html:root:root:root:root.univer-mobile #l4 b.univer-app-grade-day-score { flex:none; color:var(--u-ink); font-size:var(--u-fs-body); font-weight:600; font-variant-numeric:tabular-nums; }
+html:root:root:root:root.univer-mobile #l4 button.univer-app-grade-dates-more { display:block; width:100%; min-height:44px!important; margin:0!important; padding:10px 16px!important; border:0!important; border-top:1px solid var(--u-line)!important; border-radius:0!important; background:transparent!important; color:var(--u-brand)!important; font:600 var(--u-fs-body)/1.4 var(--u-font)!important; text-align:left; cursor:pointer; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-works { display:block; margin:10px 0 0; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-works-group { margin:0 0 8px; border:1px solid var(--u-line); border-radius:12px; background:var(--u-surface); overflow:hidden; }
 html:root:root:root:root.univer-mobile #l4 h4.univer-app-works-period { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0!important; padding:9px 12px!important; border:0!important; border-bottom:1px solid var(--u-line)!important; border-radius:0!important; background:var(--u-surface-2)!important; color:var(--u-ink)!important; font-size:var(--u-fs-body)!important; font-weight:600; line-height:1.4; }

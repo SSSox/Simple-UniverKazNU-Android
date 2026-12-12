@@ -184,6 +184,7 @@
     <string name="nav_gpa">Калькулятор GPA</string>
     <string name="nav_plan">Учебный план</string>
     <string name="nav_recbook">Зачётная книжка</string>
+    <string name="nav_grade_dates">Оценки по датам</string>
     <string name="nav_debts">Задолженности</string>
     <string name="nav_retakes">Пересдача FX</string>
     <string name="nav_advisor">Эдвайзер и преподаватели</string>

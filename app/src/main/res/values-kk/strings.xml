@@ -183,6 +183,7 @@
     <string name="nav_gpa">GPA калькуляторы</string>
     <string name="nav_plan">Оқу жоспары</string>
     <string name="nav_recbook">Сынақ кітапшасы</string>
+    <string name="nav_grade_dates">Күндер бойынша бағалар</string>
     <string name="nav_debts">Берешектер</string>
     <string name="nav_retakes">FX қайта тапсыру</string>
     <string name="nav_advisor">Эдвайзер және оқытушылар</string>
