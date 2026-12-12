@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 3x2 by default, resizable; the code redraws it when a class begins or ends and at midnight, so no update period.
+<!-- 3x2 by default, resizable; the code redraws it when a class begins or ends and at midnight. Those are the app's own
+     alarms, and an app in the rare or restricted standby bucket gets one alarm a day: the rest wait for hours and the
+     widget kept marking a finished class «Идёт сейчас». The system's 30-minute update (the shortest it allows) is not
+     counted against the app, so a missed edge is drawn again within half an hour.
      targetCell* and previewLayout are Android 12+; older launchers size it from minWidth/minHeight. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="UnusedAttribute"
@@ -13,5 +16,5 @@
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="3"
     android:targetCellHeight="2"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />
