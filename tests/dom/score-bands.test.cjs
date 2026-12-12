@@ -123,8 +123,8 @@ test('the report button sends every course\'s totals, the term and the student n
   assert.deepEqual(JSON.parse(sent[0].slice('univer-report:'.length)), {
     v: 1, term: {year: 2026, term: 1}, student: 'Иванова Айгерим',
     courses: [
-      {name: 'Социология', scores: [{label: 'РК1', max: '100', value: '63'}, {label: 'РК2', max: '100', value: '0'}], absences: 0, excused: 0},
-      {name: 'Психология', scores: [{label: 'РК1', max: '100', value: '92'}, {label: 'РК2', max: '100', value: ''}], absences: 0, excused: 0},
+      {name: 'Социология', scores: [{label: 'РК1', max: '100', value: '63'}, {label: 'РК2', max: '100', value: '0'}], absences: 0, excused: 0, exam: true},
+      {name: 'Психология', scores: [{label: 'РК1', max: '100', value: '92'}, {label: 'РК2', max: '100', value: ''}], absences: 0, excused: 0, exam: true},
     ],
     goal: null,
   });

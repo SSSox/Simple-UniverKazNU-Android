@@ -40,7 +40,27 @@
         });
         return {v:1, term:term(doc, path), lang:(doc.documentElement?.getAttribute('lang') || '').slice(0, 5), courses:courses.slice(0, 60)};
     }
-    window.__univerGradeReadV1 = {read, scores, isCourse, isOverall, courseName, term};
+    /* A course heading names the site's total formula: «([РК1 + РК2 + Экз] (100))», «([АБ1 + АБ2 + Емтих] (100))»,
+       «([RK1 + RK2 + Exam] (100))» (seen live 13 Dec 2026). It has no weights; the site's own «Сумма» on
+       /student/attestation/ is 0.3·РК1 + 0.3·РК2 + 0.4·экзамен (5 of 5 courses that day). Any other formula, such as a
+       state exam («ГЭК», «МЕК», «GAK»), gets no exam plan. */
+    var EXAM_FORMULA = /\(\[\s*(?:РК|АБ|RK)\s*1\s*\+\s*(?:РК|АБ|RK)\s*2\s*\+\s*(?:Экз|Емтих|Exam)\s*\]\s*\(\s*100\s*\)\s*\)/i;
+    function examFormula(source) { return EXAM_FORMULA.test(clean(source)); }
+    // «63», «12,5» or «12.5», like ScoreBand.number on the native side; anything else is not a score.
+    function amount(value) { var text = String(value == null ? '' : value).trim().replace(',', '.'); return /^-?\d+(?:\.\d+)?$/.test(text) ? Number(text) : NaN; }
+    /* For the marks 50, 70 and 90: the smallest whole exam score out of 100 that brings the total to the mark ('need'),
+       'reached' when the midterms alone already do, 'out' when even 100 does not. Both midterms must be above 0 and at
+       most 100: a midterm still at 0 is not set yet. Sums are kept in ten-thousandths, so no float error moves a mark. */
+    function examNeeds(first, second) {
+        var a = amount(first), b = amount(second);
+        if (!(a > 0 && a <= 100 && b > 0 && b <= 100)) return null;
+        var base = Math.round(3000 * a + 3000 * b);
+        return {now:base / 10000, needs:[50, 70, 90].map(at => {
+            var need = Math.ceil((10000 * at - base) / 4000);
+            return {at, need:Math.max(0, need), state:need <= 0 ? 'reached' : need > 100 ? 'out' : 'need'};
+        })};
+    }
+    window.__univerGradeReadV1 = {read, scores, isCourse, isOverall, courseName, term, examFormula, examNeeds, amount};
 })();
 
 /* Attendance filters hide complete lesson sections; the site's matrices and overall grades stay intact. */
@@ -70,9 +90,9 @@
     var expanded = new Map(), datesOpen = new Map(), moves = [], logAnimations = new Map();
     var TYPES = ['lecture', 'seminar', 'sro'];
     var WORDS = {
-        en: {all:'All classes', lecture:'Lectures', seminar:'Seminars', sro:'Independent work', filter:'Class type', kind:'Class type', total:'Total', outOf:'of', totals:'Totals by class type', overall:'Overall course total', empty:'No classes of this type', ungraded:'No grades yet', none:'none', note:'The overall course total includes every class type.', lectureLabel:'Lecture', seminarLabel:'Seminar', sroLabel:'Independent work', overview:'Course summary', showDetails:'Show class log', hideDetails:'Hide class log', courses:'Courses', allCourses:'All', noClasses:'No classes yet', low:'Below 50', pass:'Satisfactory', good:'Good', top:'Excellent', short:'{left} short of {at}', reached:'Every mark reached', goal:'Goal', noGoal:'None', goalReached:'Goal reached', absences:'Absences', absenceKinds:{lecture:'lectures', seminar:'seminars', sro:'independent work', other:'other'}, fresh:'new', freshSaid:'new since your last visit', legend:'Score colours', legendLow:'below 50: short', legendPass:'50–69: satisfactory, scholarship at risk', legendGood:'70–89: good', legendTop:'90 and above: excellent', report:'Share grades: PDF or image', works:'Grades by class', showDates:'Tables by date', hideDates:'Hide the tables by date', absent:'Absent', absentExcused:'Excused absence',},
-        kz: {all:'Барлық сабақтар', lecture:'Дәрістер', seminar:'Семинарлар', sro:'СӨЖ', filter:'Сабақ түрі', kind:'Сабақ түрі', total:'Барлығы', outOf:'/', totals:'Сабақ түрлері бойынша қорытынды', overall:'Пән бойынша жалпы қорытынды', empty:'Бұл түрдегі сабақтар жоқ', ungraded:'Бағалар әлі қойылмаған', none:'жоқ', note:'Пән бойынша жалпы қорытынды сабақтардың барлық түрін қамтиды.', lectureLabel:'Дәріс', seminarLabel:'Семинар', sroLabel:'СӨЖ', overview:'Пәндер бойынша қорытынды', showDetails:'Сабақ журналын көрсету', hideDetails:'Сабақ журналын жасыру', courses:'Пәндер', allCourses:'Барлығы', noClasses:'Сабақтар әлі жоқ', low:'Балл жетпейді', pass:'Қанағаттанарлық', good:'Жақсы', top:'Өте жақсы', short:'{at} шегіне {left} жетпейді', reached:'Барлық шектен өтті', goal:'Мақсат', noGoal:'Жоқ', goalReached:'Мақсатқа жетті', absences:'Қатыспаған сабақтар', absenceKinds:{lecture:'дәріс', seminar:'семинар', sro:'СӨЖ', other:'басқа'}, fresh:'жаңа', freshSaid:'соңғы кіруден кейін жаңа', legend:'Балл түстері', legendLow:'50-ден төмен: балл жетпейді', legendPass:'50–69: қанағаттанарлық, стипендия қауіпте', legendGood:'70–89: жақсы', legendTop:'90 және жоғары: өте жақсы', report:'Үлгерімді бөлісу: PDF не сурет', works:'Сабақтар бойынша бағалар', showDates:'Күндер бойынша кестелер', hideDates:'Күндер бойынша кестелерді жасыру', absent:'Қатыспады', absentExcused:'Себепті қатыспады',},
-        ru: {all:'Все занятия', lecture:'Лекции', seminar:'Семинары', sro:'СРО', filter:'Тип занятий', kind:'Вид занятий', total:'Итого', outOf:'из', totals:'Итоги по видам занятий', overall:'Общий итог предмета', empty:'Нет занятий этого вида', ungraded:'Оценки пока не выставлены', none:'нет', note:'Общий итог предмета учитывает все виды занятий.', lectureLabel:'Лекция', seminarLabel:'Семинар', sroLabel:'СРО / СРОП', overview:'Сводка по предметам', showDetails:'Показать журнал занятий', hideDetails:'Скрыть журнал занятий', courses:'Предметы', allCourses:'Все', noClasses:'Занятия пока не добавлены', low:'Недобор', pass:'Удовлетворительно', good:'Хорошо', top:'Отлично', short:'ещё {left} до {at}', reached:'Все пороги пройдены', goal:'Цель', noGoal:'Нет', goalReached:'Цель достигнута', absences:'Пропуски', absenceKinds:{lecture:'лекции', seminar:'семинары', sro:'СРО', other:'другие'}, fresh:'новое', freshSaid:'новое с прошлого захода', legend:'Цвета баллов', legendLow:'ниже 50: недобор', legendPass:'50–69: удовлетворительно, стипендия под риском', legendGood:'70–89: хорошо', legendTop:'90 и выше: отлично', report:'Поделиться успеваемостью: PDF или картинка', works:'Оценки по занятиям', showDates:'Таблицы по датам', hideDates:'Скрыть таблицы по датам', absent:'Пропуск', absentExcused:'Уважительный пропуск',}
+        en: {all:'All classes', lecture:'Lectures', seminar:'Seminars', sro:'Independent work', filter:'Class type', kind:'Class type', total:'Total', outOf:'of', totals:'Totals by class type', overall:'Overall course total', empty:'No classes of this type', ungraded:'No grades yet', none:'none', note:'The overall course total includes every class type.', lectureLabel:'Lecture', seminarLabel:'Seminar', sroLabel:'Independent work', overview:'Course summary', showDetails:'Show class log', hideDetails:'Hide class log', courses:'Courses', allCourses:'All', noClasses:'No classes yet', low:'Below 50', pass:'Satisfactory', good:'Good', top:'Excellent', short:'{left} short of {at}', reached:'Every mark reached', goal:'Goal', noGoal:'None', goalReached:'Goal reached', absences:'Absences', absenceKinds:{lecture:'lectures', seminar:'seminars', sro:'independent work', other:'other'}, fresh:'new', freshSaid:'new since your last visit', legend:'Score colours', legendLow:'below 50: short', legendPass:'50–69: satisfactory, scholarship at risk', legendGood:'70–89: good', legendTop:'90 and above: excellent', report:'Share grades: PDF or image', works:'Grades by class', showDates:'Tables by date', hideDates:'Hide the tables by date', absent:'Absent', absentExcused:'Excused absence', examTitle:'What you need on the exam', examRule:'{a} and {b} count 30% of the total each, the exam 40%.', examNow:'Without the exam: {n} of 100', examFor:'For {at}', examNeed:'{n} of 100', examReached:'Already reached', examOut:'Out of reach',},
+        kz: {all:'Барлық сабақтар', lecture:'Дәрістер', seminar:'Семинарлар', sro:'СӨЖ', filter:'Сабақ түрі', kind:'Сабақ түрі', total:'Барлығы', outOf:'/', totals:'Сабақ түрлері бойынша қорытынды', overall:'Пән бойынша жалпы қорытынды', empty:'Бұл түрдегі сабақтар жоқ', ungraded:'Бағалар әлі қойылмаған', none:'жоқ', note:'Пән бойынша жалпы қорытынды сабақтардың барлық түрін қамтиды.', lectureLabel:'Дәріс', seminarLabel:'Семинар', sroLabel:'СӨЖ', overview:'Пәндер бойынша қорытынды', showDetails:'Сабақ журналын көрсету', hideDetails:'Сабақ журналын жасыру', courses:'Пәндер', allCourses:'Барлығы', noClasses:'Сабақтар әлі жоқ', low:'Балл жетпейді', pass:'Қанағаттанарлық', good:'Жақсы', top:'Өте жақсы', short:'{at} шегіне {left} жетпейді', reached:'Барлық шектен өтті', goal:'Мақсат', noGoal:'Жоқ', goalReached:'Мақсатқа жетті', absences:'Қатыспаған сабақтар', absenceKinds:{lecture:'дәріс', seminar:'семинар', sro:'СӨЖ', other:'басқа'}, fresh:'жаңа', freshSaid:'соңғы кіруден кейін жаңа', legend:'Балл түстері', legendLow:'50-ден төмен: балл жетпейді', legendPass:'50–69: қанағаттанарлық, стипендия қауіпте', legendGood:'70–89: жақсы', legendTop:'90 және жоғары: өте жақсы', report:'Үлгерімді бөлісу: PDF не сурет', works:'Сабақтар бойынша бағалар', showDates:'Күндер бойынша кестелер', hideDates:'Күндер бойынша кестелерді жасыру', absent:'Қатыспады', absentExcused:'Себепті қатыспады', examTitle:'Емтиханда қанша балл керек', examRule:'{a} мен {b} қорытындының әрқайсысы 30%, емтихан 40%.', examNow:'Емтихансыз: {n} / 100', examFor:'{at} үшін', examNeed:'{n} / 100', examReached:'Жиналып қойды', examOut:'Жету мүмкін емес',},
+        ru: {all:'Все занятия', lecture:'Лекции', seminar:'Семинары', sro:'СРО', filter:'Тип занятий', kind:'Вид занятий', total:'Итого', outOf:'из', totals:'Итоги по видам занятий', overall:'Общий итог предмета', empty:'Нет занятий этого вида', ungraded:'Оценки пока не выставлены', none:'нет', note:'Общий итог предмета учитывает все виды занятий.', lectureLabel:'Лекция', seminarLabel:'Семинар', sroLabel:'СРО / СРОП', overview:'Сводка по предметам', showDetails:'Показать журнал занятий', hideDetails:'Скрыть журнал занятий', courses:'Предметы', allCourses:'Все', noClasses:'Занятия пока не добавлены', low:'Недобор', pass:'Удовлетворительно', good:'Хорошо', top:'Отлично', short:'ещё {left} до {at}', reached:'Все пороги пройдены', goal:'Цель', noGoal:'Нет', goalReached:'Цель достигнута', absences:'Пропуски', absenceKinds:{lecture:'лекции', seminar:'семинары', sro:'СРО', other:'другие'}, fresh:'новое', freshSaid:'новое с прошлого захода', legend:'Цвета баллов', legendLow:'ниже 50: недобор', legendPass:'50–69: удовлетворительно, стипендия под риском', legendGood:'70–89: хорошо', legendTop:'90 и выше: отлично', report:'Поделиться успеваемостью: PDF или картинка', works:'Оценки по занятиям', showDates:'Таблицы по датам', hideDates:'Скрыть таблицы по датам', absent:'Пропуск', absentExcused:'Уважительный пропуск', examTitle:'Сколько нужно на экзамене', examRule:'{a} и {b} дают по 30% итога, экзамен — 40%.', examNow:'Без экзамена: {n} из 100', examFor:'На {at}', examNeed:'{n} из 100', examReached:'Уже набрано', examOut:'Недостижимо',}
     };
     // The journal opens with every course and class type each time; the choice is not kept. A tap on a course in the
     // home overview or in Текущая аттестация hands that course over once: it is read and removed here, so a refresh or
@@ -221,6 +241,35 @@
         Array.from(box.children).forEach(child => child.setAttribute('aria-hidden', 'true'));
         return box;
     }
+    // Both midterms of a course whose heading names the recognised formula, before an exam score is in; else null.
+    function midterms(group, periods) {
+        if (!group.formula || periods.length !== 2) return null;
+        var first = periods.find(p => /1$/.test(p.label)), second = periods.find(p => /2$/.test(p.label));
+        if (!first || !second || [first, second].some(p => p.max && reader.amount(p.max) !== 100)) return null;
+        var plan = reader.examNeeds(first.value, second.value);
+        return plan ? {first, second, plan} : null;
+    }
+    /* What the exam has to bring for 50, 70 and 90, under the course's totals. The weights are written out, since the
+       site's formula line does not give them; the chosen goal's row stands out. */
+    function examPlan(group, periods) {
+        var found = midterms(group, periods); if (!found) return null;
+        var t = text(), goalAt = {pass:50, good:70, top:90}[dom.goal()] || 0, box = el('div', 'univer-app-exam');
+        box.setAttribute('role', 'group'); box.setAttribute('aria-label', t.examTitle);
+        box.append(el('p', 'univer-app-exam-title', t.examTitle),
+            el('p', 'univer-app-exam-rule', words(t.examRule, {a:found.first.label, b:found.second.label}) + ' ' +
+                words(t.examNow, {n:number(Math.round(found.plan.now * 10) / 10)})));
+        var list = el('ul', 'univer-app-exam-list');
+        found.plan.needs.forEach(item => {
+            var row = el('li', 'univer-app-exam-row'), band = {50:'pass', 70:'good', 90:'top'}[item.at];
+            row.dataset.band = band; row.dataset.state = item.state;
+            if (item.at === goalAt) row.dataset.univerGoal = 'true';
+            var value = item.state === 'reached' ? t.examReached : item.state === 'out' ? t.examOut : words(t.examNeed, {n:item.need});
+            row.append(el('span', 'univer-app-exam-at', words(t.examFor, {at:item.at}) + ' · ' + t[band]), el('b', 'univer-app-exam-value', value));
+            list.appendChild(row);
+        });
+        box.appendChild(list);
+        return box;
+    }
     function legend() {
         var t = text(), box = el('p', 'univer-app-band-legend');
         box.appendChild(el('span', 'univer-app-band-legend-title', t.legend));
@@ -289,7 +338,7 @@
                 if (group) group.end = event.start;
                 var source = clean(event.cell.querySelector('.univer-app-course-source') || event.cell);
                 var name = reader.courseName(source);
-                group = {heading:event.cell, start:event.start, end:null, token:source.normalize('NFC').toLocaleLowerCase(), name, lessons:[], overall:null};
+                group = {heading:event.cell, start:event.start, end:null, token:source.normalize('NFC').toLocaleLowerCase(), name, formula:reader.examFormula(source), lessons:[], overall:null};
                 groups.push(group);
             } else if (event.tag === 'overall') {
                 if (group) group.overall = event.cell;
@@ -768,6 +817,8 @@
             totals.appendChild(el('p', 'univer-app-progress-title', t.total));
             periods.forEach(item => totals.appendChild(progress(item, group.name)));
             box.appendChild(totals);
+            var exam = examPlan(group, periods);
+            if (exam) box.appendChild(exam);
         }
         var lessons = group.lessons.filter(lesson => selected === 'all' || lesson.type === selected);
         var counts = classAbsences(lessons, facts);
@@ -983,6 +1034,8 @@
                     name:group.name.slice(0, 200),
                     scores:(group.overall ? scores(clean(group.overall)) : []).slice(0, 8).map(item => ({label:item.label, max:item.max, value:item.value})),
                     absences:Math.min(999, counts.unexcused), excused:Math.min(999, counts.excused),
+                    // Native code works out the exam plan itself from the two midterms; this says only that the formula fits.
+                    exam:group.formula === true,
                 };
             }),
             goal:dom.goal(),

@@ -1714,6 +1714,18 @@ html:root:root:root:root.univer-mobile #l4 .univer-app-progress-track>i.univer-a
 html:root:root:root:root.univer-mobile #l4 .univer-app-progress-scale { position:relative; height:14px; color:var(--u-muted); font-size:var(--u-fs-caption); line-height:14px; font-variant-numeric:tabular-nums; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-progress-scale>span { position:absolute; left:var(--at); transform:translateX(-50%); }
 html:root:root:root:root.univer-mobile #l4 p.univer-app-progress-next { display:block!important; margin:0!important; color:var(--u-text); font-size:var(--u-fs-meta)!important; line-height:1.4!important; }
+/* What the exam has to bring: three rows (50, 70, 90) under the totals; the goal's row is outlined. */
+html:root:root:root:root.univer-mobile #l4 .univer-app-exam { grid-column:1/-1; display:grid; gap:6px; min-width:0; padding:10px 14px; border-top:1px solid var(--u-line); }
+html:root:root:root:root.univer-mobile #l4 p.univer-app-exam-title { margin:0!important; color:var(--u-ink); font-size:var(--u-fs-body)!important; font-weight:600; line-height:1.4!important; }
+html:root:root:root:root.univer-mobile #l4 p.univer-app-exam-rule { margin:0!important; color:var(--u-muted); font-size:var(--u-fs-meta)!important; line-height:1.4!important; }
+html:root:root:root:root.univer-mobile #l4 ul.univer-app-exam-list { display:grid; gap:4px; margin:2px 0 0!important; padding:0!important; list-style:none!important; }
+html:root:root:root:root.univer-mobile #l4 li.univer-app-exam-row { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:2px 12px; min-height:40px; margin:0!important; padding:8px 12px!important; border:1px solid transparent; border-radius:10px; background:var(--u-band-soft); list-style:none!important; }
+html:root:root:root:root.univer-mobile #l4 li.univer-app-exam-row[data-univer-goal] { border-color:var(--u-band); }
+html:root:root:root:root.univer-mobile #l4 li.univer-app-exam-row[data-univer-goal] .univer-app-exam-at { color:var(--u-ink); font-weight:600; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-exam-at { color:var(--u-text); font-size:var(--u-fs-meta); }
+html:root:root:root:root.univer-mobile #l4 .univer-app-exam-value { color:var(--u-band-ink); font-size:var(--u-fs-body); font-weight:600; font-variant-numeric:tabular-nums; }
+html:root:root:root:root.univer-mobile #l4 li.univer-app-exam-row[data-state=out] { background:var(--u-surface); }
+html:root:root:root:root.univer-mobile #l4 li.univer-app-exam-row[data-state=out] .univer-app-exam-value { color:var(--u-muted); font-weight:500; }
 html:root:root:root:root.univer-mobile #l4 p.univer-app-band-legend { display:flex!important; flex-wrap:wrap; gap:4px 14px; margin:4px 0 10px!important; padding:10px 14px 0; border-top:1px solid var(--u-line); color:var(--u-muted); font-size:var(--u-fs-caption)!important; line-height:1.5!important; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-band-legend-title { flex-basis:100%; color:var(--u-ink); font-weight:600; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-band-legend-item { display:inline-flex; align-items:center; gap:6px; }

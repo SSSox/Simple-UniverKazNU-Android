@@ -358,6 +358,11 @@
     <string name="report_reached">Все пороги пройдены</string>
     <string name="report_goal">Цель — «%1$s», от %2$d&#160;%% максимума. Под каждой оценкой указано, сколько баллов до неё осталось.</string>
     <string name="report_goal_reached">Цель достигнута</string>
+    <string name="report_exam_title">Сколько нужно на экзамене</string>
+    <string name="report_exam_for">на %1$d — %2$s</string>
+    <string name="report_exam_reached">уже набрано</string>
+    <string name="report_exam_out">недостижимо</string>
+    <string name="report_exam_rule">РК1 и РК2 дают по 30%% итога, экзамен — 40%%. Без экзамена: %1$s из 100.</string>
     <string name="report_absences">Пропуски</string>
     <string name="report_absences_term">Пропуски за семестр</string>
     <string name="report_absences_unexcused">Без уважительной причины %1$d</string>

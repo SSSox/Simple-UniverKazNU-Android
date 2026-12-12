@@ -12,8 +12,11 @@ data class GradeReport(val term: Term?, val student: String, val courses: List<C
 
     /** [term] 1 is the autumn term, 2 the spring term and 3 the summer term of the academic year starting in [year]. */
     data class Term(val year: Int, val term: Int)
-    /** [absences] counts «н» (unexcused). [excused] is the count of excused marks. */
-    data class Course(val name: String, val scores: List<Score>, val absences: Int = 0, val excused: Int = 0)
+    /**
+     * [absences] counts «н» (unexcused). [excused] is the count of excused marks. [exam] is true when the heading names
+     * the formula «[РК1 + РК2 + Экз] (100)», so [ExamNeed] can count what the exam needs.
+     */
+    data class Course(val name: String, val scores: List<Score>, val absences: Int = 0, val excused: Int = 0, val exam: Boolean = false)
     /** A control period ("РК1") with its maximum and grade as written ("100", "63", "12,5"); either may be empty. */
     data class Score(val label: String, val max: String, val value: String)
 
@@ -65,7 +68,9 @@ data class GradeReport(val term: Term?, val student: String, val courses: List<C
             }
             val absences = absenceCount(map, "absences") ?: return null
             val excused = absenceCount(map, "excused") ?: return null
-            return Course(name, scores, absences, excused)
+            // Absent is false; anything but a boolean voids the report.
+            val exam = if ("exam" in map) map["exam"] as? Boolean ?: return null else false
+            return Course(name, scores, absences, excused, exam)
         }
 
         private fun absenceCount(course: Map<*, *>, key: String): Int? =

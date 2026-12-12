@@ -64,6 +64,19 @@ class ReportQaTest {
         }
     }
 
+    @Test fun aCourseWithTheSiteFormulaSaysWhatTheExamNeeds() {
+        // Социология 63 and 48: 33,3 now, 42 for 50, 92 for 70, 90 out of reach. Психология has no РК2: no plan.
+        val exam = demo.copy(courses = demo.courses.take(2).map { it.copy(exam = true) })
+        for (language in AppLanguage.entries) {
+            val drawing = drawing(exam, language)
+            assertEquals("one exam block, for Социология only", drawing(demo.copy(courses = demo.courses.take(2)), language).blocks.size + 1, drawing.blocks.size)
+            drawing.writePng(File(qa, "report-exam-" + language.siteCode + ".png"))
+        }
+        val words = AppLanguage.RUSSIAN.context(context)
+        assertEquals("на 50 — 42 из 100", words.getString(R.string.report_exam_for, 50, words.getString(R.string.report_out_of, "42", "100")))
+        assertEquals("РК1 и РК2 дают по 30% итога, экзамен — 40%. Без экзамена: 33,3 из 100.", words.getString(R.string.report_exam_rule, "33,3"))
+    }
+
     @Test fun aChosenGoalAndTheAbsencesAreOnThePaper() {
         val goal = demo.copy(goal = Band.TOP, courses = demo.courses.mapIndexed { index, course -> course.copy(absences = if (index == 0) 4 else 0) })
         for (language in AppLanguage.entries) {

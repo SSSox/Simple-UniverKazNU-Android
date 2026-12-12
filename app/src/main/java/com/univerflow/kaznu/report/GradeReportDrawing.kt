@@ -20,6 +20,7 @@ import androidx.core.graphics.withTranslation
 import com.univerflow.kaznu.R
 import com.univerflow.kaznu.domain.AppLanguage
 import com.univerflow.kaznu.domain.Band
+import com.univerflow.kaznu.domain.ExamNeed
 import com.univerflow.kaznu.domain.GradeReport
 import com.univerflow.kaznu.domain.ScoreBand
 import java.io.File
@@ -201,13 +202,38 @@ class GradeReportDrawing(private val words: Context, private val language: AppLa
     private fun course(course: GradeReport.Course): List<Block> {
         val name = layout(course.name, paint(13f, INK, bold = true), width)
         val rows = (if (course.scores.isEmpty()) listOf(emptyRow(words.getString(R.string.report_no_grades))) else course.scores.map(::scoreRow)) +
-            listOfNotNull(absences(course.absences, course.excused))
+            listOfNotNull(exam(course), absences(course.absences, course.excused))
         val first = rows.first()
         val top = name.height + 6f
         return listOf(Block(top + first.height, GAP) { canvas ->
             canvas.text(name, 0f, 0f)
             canvas.withTranslation(0f, top) { first.draw(this) }
         }) + rows.drop(1).map { Block(it.height, it.gap, course.name, it.draw) }
+    }
+
+    /** «Сколько нужно на экзамене: на 50 — 23, на 70 — 73, на 90 — недостижимо», with the weights written out. */
+    private fun exam(course: GradeReport.Course): Block? {
+        val plan = ExamNeed.of(course) ?: return null
+        val pad = 10f
+        val title = words.getString(R.string.report_exam_title)
+        val parts = plan.needs.map { need ->
+            val value = when (need.state) {
+                ExamNeed.State.REACHED -> words.getString(R.string.report_exam_reached)
+                ExamNeed.State.OUT -> words.getString(R.string.report_exam_out)
+                ExamNeed.State.NEED -> words.getString(R.string.report_out_of, need.score.toString(), "100")
+            }
+            words.getString(R.string.report_exam_for, need.mark, value)
+        }
+        val now = ScoreBand.format((plan.now * 10).roundToInt() / 10.0, language)
+        val text = SpannableStringBuilder(title).append("   ").append(parts.joinToString("   ·   "))
+            .append("\n").append(words.getString(R.string.report_exam_rule, now))
+        text.setSpan(StyleSpan(Typeface.BOLD), 0, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val line = layout(text, paint(10f, TEXT), width - 2 * pad)
+        val height = line.height + 2 * pad
+        return Block(height, ROW_GAP) { canvas ->
+            canvas.drawRoundRect(RectF(0f, 0f, width, height), 8f, 8f, fill(SURFACE))
+            canvas.text(line, pad, pad)
+        }
     }
 
     private fun absences(unexcused: Int, excused: Int, term: Boolean = false): Block? {
