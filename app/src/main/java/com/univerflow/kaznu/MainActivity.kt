@@ -670,6 +670,9 @@ class MainActivity : AppCompatActivity() {
             R.id.nav_gpa -> openSection(AppSection.GPA)
             R.id.nav_plan -> openSection(AppSection.PLAN)
             R.id.nav_recbook -> { openRecordBook(); return false }
+            R.id.nav_debts -> openSection(AppSection.DEBTS)
+            R.id.nav_retakes -> openSection(AppSection.RETAKES)
+            R.id.nav_advisor -> openSection(AppSection.ADVISOR)
             R.id.nav_schedule -> openSection(AppSection.SCHEDULE)
             R.id.nav_journal -> openSection(AppSection.JOURNAL)
             R.id.nav_materials -> openSection(AppSection.MATERIALS)

@@ -169,6 +169,9 @@ class MainChrome(private val activity: AppCompatActivity, private val binding: A
             AppSection.MATERIALS -> R.string.nav_materials
             AppSection.ATTESTATION -> R.string.nav_attestation
             AppSection.DISTANCE -> R.string.nav_distance
+            AppSection.DEBTS -> R.string.nav_debts
+            AppSection.RETAKES -> R.string.nav_retakes
+            AppSection.ADVISOR -> R.string.title_advisor
             else -> null
         }
         showTitle(name?.let(text) ?: pageTitle?.takeIf { it.isNotBlank() }
@@ -183,6 +186,9 @@ class MainChrome(private val activity: AppCompatActivity, private val binding: A
             AppSection.MATERIALS -> R.id.nav_materials
             AppSection.ATTESTATION -> R.id.nav_attestation
             AppSection.DISTANCE -> R.id.nav_distance
+            AppSection.DEBTS -> R.id.nav_debts
+            AppSection.RETAKES -> R.id.nav_retakes
+            AppSection.ADVISOR -> R.id.nav_advisor
             null -> null
         }
         val tab = when (section) {
@@ -251,7 +257,7 @@ class MainChrome(private val activity: AppCompatActivity, private val binding: A
         val NAVIGATION_LABELS = listOf(
             R.id.nav_home to R.string.nav_home, R.id.nav_schedule to R.string.nav_schedule, R.id.nav_journal to R.string.nav_journal,
             R.id.nav_materials to R.string.nav_materials, R.id.nav_attestation to R.string.nav_attestation, R.id.nav_distance to R.string.nav_distance,
-            R.id.nav_news to R.string.nav_news, R.id.nav_gpa to R.string.nav_gpa, R.id.nav_plan to R.string.nav_plan, R.id.nav_recbook to R.string.nav_recbook,
+            R.id.nav_news to R.string.nav_news, R.id.nav_gpa to R.string.nav_gpa, R.id.nav_plan to R.string.nav_plan, R.id.nav_recbook to R.string.nav_recbook, R.id.nav_debts to R.string.nav_debts, R.id.nav_retakes to R.string.nav_retakes, R.id.nav_advisor to R.string.nav_advisor,
             R.id.nav_moodle to R.string.nav_moodle, R.id.nav_group_main to R.string.nav_group_main, R.id.nav_group_study to R.string.nav_group_study,
             R.id.nav_group_materials to R.string.nav_group_materials, R.id.nav_group_app to R.string.nav_group_app,
             R.id.nav_downloads to R.string.downloads, R.id.nav_all_sections to R.string.nav_all_sections, R.id.nav_settings to R.string.settings,

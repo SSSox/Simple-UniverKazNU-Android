@@ -28,7 +28,7 @@
             orderNote:'Courses you can apply for will be listed here.', noRequests:'No applications yet',
             noAppeals:'No appeals yet', appealsNote:'Complaints and suggestions you send appear here with their status.',
             answers:'Answers', allDone:'Every questionnaire in this survey is answered', left:function (n) { return 'Left to answer: ' + n; },
-            scale:'Answer scale', advisor:'Your advisor', teacher:'Teacher', examiner:'Examiner', write:'Write', call:'Call', noContacts:'No contacts given',
+            scale:'Answer scale', advisor:'Your advisor', teacher:'Teacher', examiner:'Examiner', teachers:'Teachers this term', teachersFrom:'From the record book', write:'Write', call:'Call', noContacts:'No contacts given',
             grades:'Grade scale', otherMarks:'Other marks', zeroShow:function (n) { return 'Show categories without credits (' + n + ')'; },
             zeroHide:'Hide categories without credits', zeroAll:'Credits are not split into categories yet', files:function (n) { return n + (n === 1 ? ' file' : ' files'); },
             courses:function (n) { return n + (n === 1 ? ' course' : ' courses'); }, credits:function (n) { return n + (n === 1 ? ' credit' : ' credits'); },
@@ -44,7 +44,7 @@
             orderNote:'Өтінім беруге болатын пәндер осында шығады.', noRequests:'Әзірге өтінім жоқ',
             noAppeals:'Әзірге өтініш жоқ', appealsNote:'Жіберген шағымдарыңыз бен ұсыныстарыңыз мәртебесімен осында шығады.',
             answers:'Жауаптар', allDone:'Бұл сауалнаманың барлық анкетасы толтырылды', left:function (n) { return 'Жауап беру керек: ' + n; },
-            scale:'Жауап шкаласы', advisor:'Сіздің эдвайзеріңіз', teacher:'Оқытушы', examiner:'Емтихан алушы', write:'Жазу', call:'Қоңырау шалу', noContacts:'Байланыс деректері көрсетілмеген',
+            scale:'Жауап шкаласы', advisor:'Сіздің эдвайзеріңіз', teacher:'Оқытушы', examiner:'Емтихан алушы', teachers:'Осы семестрдің оқытушылары', teachersFrom:'Сынақ кітапшасы бойынша', write:'Жазу', call:'Қоңырау шалу', noContacts:'Байланыс деректері көрсетілмеген',
             grades:'Бағалау шкаласы', otherMarks:'Басқа белгілер', zeroShow:function (n) { return 'Кредитсіз санаттарды көрсету (' + n + ')'; },
             zeroHide:'Кредитсіз санаттарды жасыру', zeroAll:'Кредиттер санаттарға әлі бөлінбеген', files:function (n) { return n + ' файл'; },
             courses:function (n) { return n + ' пән'; }, credits:function (n) { return n + ' кредит'; },
@@ -60,7 +60,7 @@
             orderNote:'Здесь появятся дисциплины, по которым можно подать заявку.', noRequests:'Заявок пока нет',
             noAppeals:'Обращений пока нет', appealsNote:'Отправленные жалобы и предложения появятся здесь вместе со статусом.',
             answers:'Ответы', allDone:'Все анкеты этого опроса заполнены', left:function (n) { return 'Осталось ответить: ' + n; },
-            scale:'Шкала ответов', advisor:'Ваш эдвайзер', teacher:'Преподаватель', examiner:'Экзаменатор', write:'Написать', call:'Позвонить', noContacts:'Контакты не указаны',
+            scale:'Шкала ответов', advisor:'Ваш эдвайзер', teacher:'Преподаватель', examiner:'Экзаменатор', teachers:'Преподаватели семестра', teachersFrom:'По зачётной книжке', write:'Написать', call:'Позвонить', noContacts:'Контакты не указаны',
             grades:'Шкала оценок', otherMarks:'Другие отметки', zeroShow:function (n) { return 'Показать категории без кредитов (' + n + ')'; },
             zeroHide:'Скрыть категории без кредитов', zeroAll:'Кредиты по категориям пока не распределены', files:function (n) { return n + ' ' + plural(n, 'файл', 'файла', 'файлов'); },
             courses:function (n) { return n + ' ' + plural(n, 'дисциплина', 'дисциплины', 'дисциплин'); },
@@ -735,6 +735,54 @@
         enter('advisor', [card]);
     }
 
+    // The advisor page names no teachers, so the term's teachers come from the record book: one GET of
+    // /student/recbook/ per page life (the session's language, never a numbered language link), kept only in memory.
+    var teacherRead = null;
+    function readTeachers() {
+        if (teacherRead) return teacherRead;
+        teacherRead = {state:'wait'};
+        var entry = teacherRead;
+        if (typeof fetch !== 'function' || typeof DOMParser !== 'function') { entry.state = 'fail'; return entry; }
+        fetch('/student/recbook/', {credentials:'same-origin', redirect:'error', cache:'no-store'}).then(function (response) {
+            if (!response.ok) throw new Error('status');
+            return response.text();
+        }).then(function (text) {
+            var doc = new DOMParser().parseFromString(text, 'text/html');
+            if (doc.querySelector('#login_frm')) throw new Error('signed out');
+            var table = Array.from(doc.querySelectorAll('table')).find(function (t) { return recordRows(t); });
+            var data = table && recordRows(table), term = data && data.terms[data.terms.length - 1], byName = {}, list = [];
+            (term ? term.courses : []).forEach(function (c) {
+                var name = c.teacher.trim(); if (!name) return;
+                if (!byName[name]) list.push(byName[name] = {name:name, courses:[]});
+                if (byName[name].courses.indexOf(c.name) < 0) byName[name].courses.push(c.name);
+            });
+            entry.state = 'done'; entry.term = term ? term.title : ''; entry.list = list;
+        }).catch(function () { entry.state = 'fail'; }).then(function () { if (page === 'advisor') quiet(teachers); });
+        return entry;
+    }
+    function teachers() {
+        var anchor = views.advisor ? views.advisor.node : document.querySelector('#group_list');
+        if (!anchor) { forget('teachers'); return; }
+        var read = readTeachers();
+        if (read.state !== 'done' || !read.list.length) { forget('teachers'); return; }
+        var view = views.teachers, signature = language + '|' + read.term + '|' + JSON.stringify(read.list);
+        if (view && view.signature === signature && view.node.isConnected && view.node.previousElementSibling === anchor) return;
+        forget('teachers');
+        var w = words(), box = create('section', 'univer-scr-view univer-scr-teachers');
+        var head = el('div', 'univer-scr-teachers-head');
+        head.append(el('h3', 'univer-scr-teachers-title', w.teachers), el('p', 'univer-scr-teachers-meta', [read.term, w.teachersFrom].filter(Boolean).join(' · ')));
+        var list = el('ul', 'univer-scr-teachers-list');
+        read.list.forEach(function (t) {
+            var item = el('li', 'univer-scr-teacher');
+            item.append(el('p', 'univer-scr-teacher-name', t.name), el('p', 'univer-scr-teacher-courses', t.courses.join(', ')));
+            list.appendChild(item);
+        });
+        box.append(head, list);
+        anchor.after(box);
+        views.teachers = {name:'teachers', node:box, signature:signature};
+        enter('teachers', [box]);
+    }
+
     function contactWords() { return CONTACT_WORDS[language] || CONTACT_WORDS.ru; }
     function contactKind(label) {
         if (/телефон|phone/i.test(label)) return 'phone';
@@ -1152,7 +1200,7 @@
         [/^\/student\/(fail|failfx|gpaincrease)(\/|$)/i, 'orders', orders],
         [/^\/my\/appeals(\/|$)/i, 'appeals', appeals],
         [/^\/student\/rating(\/|$)/i, 'rating', rating],
-        [/^\/student\/advicer(\/|$)/i, 'advisor', advisor],
+        [/^\/student\/advicer(\/|$)/i, 'advisor', function () { advisor(); teachers(); }],
         [/^\/my\/calculatorgpa(\/|$)/i, 'gpa', calculator],
         [/^\/student\/educplan(\/|$)/i, 'plan', plan],
         [/^\/my\/(messages|faq|docs)(\/|$)/i, 'site', faq],
@@ -1330,6 +1378,15 @@ ${P} #l4 details.univer-app-faq>summary.univer-scr-long-q { font-weight:500; }
    22px height also let large text spill out of the pill. */
 ${P} #l4 summary>.up-count { flex:none; height:auto; min-height:22px; white-space:nowrap; overflow-wrap:normal; }
 ${P} #l4 .univer-scr-contact-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; }
+${P} #l4 .univer-scr-teachers { display:flex; flex-direction:column; gap:12px; margin-top:12px; padding:16px; border:1px solid var(--u-line); border-radius:16px; background:var(--u-surface); }
+${P} #l4 .univer-scr-teachers-head { display:flex; flex-direction:column; gap:2px; }
+${P} #l4 h3.univer-scr-teachers-title { color:var(--u-ink); font-size:var(--u-fs-section); font-weight:600; line-height:1.3; }
+${P} #l4 .univer-scr-teachers-meta { color:var(--u-muted); font-size:var(--u-fs-meta); }
+${P} #l4 .univer-scr-teachers-list { display:flex; flex-direction:column; margin:0; padding:0; list-style:none; }
+${P} #l4 .univer-scr-teacher { display:flex; flex-direction:column; gap:2px; padding:10px 0; border-top:1px solid var(--u-line); }
+${P} #l4 .univer-scr-teacher:first-child { border-top:0; padding-top:0; }
+${P} #l4 .univer-scr-teacher-name { color:var(--u-ink); font-size:var(--u-fs-body); font-weight:500; overflow-wrap:anywhere; }
+${P} #l4 .univer-scr-teacher-courses { color:var(--u-muted); font-size:var(--u-fs-meta); overflow-wrap:anywhere; }
 ${P} #l4 a.univer-scr-action { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:0 16px; border-radius:12px; background:var(--u-brand-fill,var(--u-brand)); color:#fff; font-size:var(--u-fs-body); font-weight:500; text-decoration:none; }
 ${P} #l4 a.univer-scr-action-call { border:1px solid var(--u-brand-line); background:var(--u-surface); color:var(--u-brand); }
 ${P} #l4 a.univer-scr-action::before { content:''; width:18px; height:18px; background:currentColor; }

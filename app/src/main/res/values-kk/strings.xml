@@ -183,6 +183,10 @@
     <string name="nav_gpa">GPA калькуляторы</string>
     <string name="nav_plan">Оқу жоспары</string>
     <string name="nav_recbook">Сынақ кітапшасы</string>
+    <string name="nav_debts">Берешектер</string>
+    <string name="nav_retakes">FX қайта тапсыру</string>
+    <string name="nav_advisor">Эдвайзер және оқытушылар</string>
+    <string name="title_advisor">Менің эдвайзерім</string>
     <string name="nav_group_app">Қолданба</string>
     <string name="nav_moodle">Moodle ҚОЖ</string>
     <!-- App lock: PIN and biometrics -->

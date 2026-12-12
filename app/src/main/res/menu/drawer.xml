@@ -17,6 +17,9 @@
                 <item android:id="@+id/nav_gpa" android:icon="@drawable/ic_calculator" android:title="@string/nav_gpa" />
                 <item android:id="@+id/nav_plan" android:icon="@drawable/ic_file" android:title="@string/nav_plan" />
                 <item android:id="@+id/nav_recbook" android:icon="@drawable/ic_reader" android:title="@string/nav_recbook" android:checkable="false" />
+                <item android:id="@+id/nav_debts" android:icon="@drawable/ic_warning" android:title="@string/nav_debts" />
+                <item android:id="@+id/nav_retakes" android:icon="@drawable/ic_refresh" android:title="@string/nav_retakes" />
+                <item android:id="@+id/nav_advisor" android:icon="@drawable/ic_account" android:title="@string/nav_advisor" />
             </group>
         </menu>
     </item>

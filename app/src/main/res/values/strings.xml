@@ -184,6 +184,10 @@
     <string name="nav_gpa">Калькулятор GPA</string>
     <string name="nav_plan">Учебный план</string>
     <string name="nav_recbook">Зачётная книжка</string>
+    <string name="nav_debts">Задолженности</string>
+    <string name="nav_retakes">Пересдача FX</string>
+    <string name="nav_advisor">Эдвайзер и преподаватели</string>
+    <string name="title_advisor">Эдвайзер</string>
     <string name="nav_group_app">Приложение</string>
     <string name="nav_moodle">СДО Moodle</string>
     <!-- App lock: PIN and biometrics -->

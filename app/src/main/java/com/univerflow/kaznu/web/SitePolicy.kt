@@ -11,7 +11,7 @@ import com.univerflow.kaznu.domain.StartPage
 enum class AppSection(val path: String) {
     HOME("/student/bachelor/"), NEWS("/"), SCHEDULE("/student/myschedule/"), JOURNAL("/student/attendance/full/"),
     ATTESTATION("/student/attestation/"), GPA("/my/calculatorgpa/"), PLAN("/student/educplan/"), MATERIALS("/student/umkd/"),
-    DISTANCE("/student/discussion/index/");
+    DISTANCE("/student/discussion/index/"), DEBTS("/student/fail/"), RETAKES("/student/failfx/"), ADVISOR("/student/advicer/");
     val url get() = SitePolicy.ORIGIN + path
 }
 
@@ -31,6 +31,9 @@ object SitePolicy {
         Regex("^/student/attestation(/|$)", RegexOption.IGNORE_CASE) to AppSection.ATTESTATION,
         Regex("^/student/umkd(/|$)", RegexOption.IGNORE_CASE) to AppSection.MATERIALS,
         Regex("^/student/discussion(/|$)", RegexOption.IGNORE_CASE) to AppSection.DISTANCE,
+        Regex("^/student/fail(/|$)", RegexOption.IGNORE_CASE) to AppSection.DEBTS,
+        Regex("^/student/failfx(/|$)", RegexOption.IGNORE_CASE) to AppSection.RETAKES,
+        Regex("^/student/advicer(/|$)", RegexOption.IGNORE_CASE) to AppSection.ADVISOR,
     )
     private val LANGUAGE_CHANGE = Regex("^/lang/change/(ru|kz|en)/?$")
     private val PRINT_DOCUMENT = Regex("^/student/(?:iup(?:/\\d+)*(?:/)?|transcript(?:/\\d+)?/?|recbook(?:/\\d+)?/?|interactive/syllabus/print/\\d+/\\d+/?|myschedule/print/\\d+/\\d+/?)$", RegexOption.IGNORE_CASE)

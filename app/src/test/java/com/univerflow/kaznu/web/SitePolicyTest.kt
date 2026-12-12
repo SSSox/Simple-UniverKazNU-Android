@@ -74,6 +74,9 @@ class SitePolicyTest {
             assertEquals(news, AppSection.NEWS, SitePolicy.section(SitePolicy.ORIGIN + news))
         assertEquals(AppSection.GPA, SitePolicy.section(SitePolicy.ORIGIN + "/my/calculatorgpa/"))
         assertEquals(AppSection.PLAN, SitePolicy.section(SitePolicy.ORIGIN + "/student/educplan/"))
+        assertEquals(AppSection.DEBTS, SitePolicy.section(SitePolicy.ORIGIN + "/student/fail/"))
+        assertEquals(AppSection.RETAKES, SitePolicy.section(SitePolicy.ORIGIN + "/student/failfx/"))
+        assertEquals(AppSection.ADVISOR, SitePolicy.section(SitePolicy.ORIGIN + "/student/advicer/"))
         assertNull(SitePolicy.section("https://univer.kaznu.kz.evil.test/student/bachelor/"))
         // The news stay the site's own start route, and a chosen start page keeps its address.
         assertEquals("https://univer.kaznu.kz/", SitePolicy.HOME)
