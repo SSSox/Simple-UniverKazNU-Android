@@ -100,6 +100,41 @@ class GradeWatchTest {
         assertNull(GradeWindow.next(Outcome.UNCHANGED, leftAt, 60_000L, allowed = true))
     }
 
+    private fun withWorks(course: GradeReport.Course, vararg works: Pair<String, String>) =
+        course.copy(works = works.map { GradeReport.Work(it.first, it.second) })
+
+    @Test fun aMalformedClassIsLeftOutWithoutVoidingTheReading() {
+        val score = mapOf("label" to "РК1", "max" to "100", "value" to "71")
+        val works = listOf(mapOf("label" to "семинар\u0001 2", "value" to "15"), mapOf("label" to "семинар 3", "value" to "н"),
+            mapOf("label" to "семинар 4", "value" to "12"))
+        val totals = GradeTotals.of(mapOf("v" to 1, "term" to null, "lang" to "ru",
+            "courses" to listOf(mapOf("name" to "Социология", "scores" to listOf(score), "works" to works))))
+        assertEquals(listOf(GradeReport.Work("семинар 4", "12")), totals!!.courses.single().works)
+    }
+
+    @Test fun aNewGradeNamesTheClassesBehindIt() {
+        val term = GradeReport.Term(2026, 1)
+        val store = GradeStore(folder.newFile("grades-works.json"), useAtomicFile = false)
+        // Only Социология listed its classes when the base was kept: Право names none, since nothing says which are new.
+        val first = totals(term, withWorks(course("Социология", "РК1" to "60"), "семинар 1" to "20"), course("Право", "РК1" to "50"))
+        assertTrue(store.keep(first, store.generation))
+        val second = totals(term,
+            withWorks(course("Социология", "РК1" to "75"), "семинар 1" to "20", "семинар 2" to "15", "семинар 2" to "0"),
+            withWorks(course("Право", "РК1" to "62"), "СРО 1" to "12"))
+        val changes = second.changesFrom(store.baseSnapshot(second))
+        assertEquals(listOf("семинар 2"), changes.single { it.course == "Социология" }.works.map { it.label })
+        assertEquals("a course whose classes were not kept before names none",
+            emptyList<GradeReport.Work>(), changes.single { it.course == "Право" }.works)
+
+        // Kept and read back from the file; a repeated label counts by its place, a changed score is new again.
+        assertTrue(store.keep(second, store.generation))
+        val third = totals(term,
+            withWorks(course("Социология", "РК1" to "80"), "семинар 1" to "20", "семинар 2" to "15", "семинар 2" to "5"),
+            withWorks(course("Право", "РК1" to "62"), "СРО 1" to "12"))
+        val next = third.changesFrom(store.baseSnapshot(third))
+        assertEquals(listOf(GradeChange("Социология", "РК1", "80", "100", listOf(GradeReport.Work("семинар 2", "5")))), next)
+    }
+
     @Test fun gradeStoreStillReadsExistingStoredFilesWithoutCoursesField() {
         val file = folder.newFile("grades.json")
         // Legacy format written before course names were also recorded.

@@ -29,6 +29,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 /**
  * Retry policy for a background grade check: retry ONLY a [GradeCheck.Outcome.FAILED] read after 1 minute and 5
@@ -257,7 +258,7 @@ object GradeAlerts {
             .setContentIntent(open)
             .setAutoCancel(true)
         if (hidden) return base.setContentTitle(some).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).build()
-        val lines = changes.map { words.getString(R.string.grade_line, it.course, it.label, it.score) }
+        val lines = changes.map { line(words, it) }
         val public = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_grades).setContentTitle(some).build()
         return base.setContentTitle(words.getString(if (changes.size == 1) R.string.grade_new else R.string.grades_new))
             .setContentText(lines.joinToString("; "))
@@ -265,5 +266,18 @@ object GradeAlerts {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public).build()
     }
 
+    /**
+     * "Социология, РК1 — 71", or with the classes behind it "Социология · Семинар 4 — 15, СРО 2 — 10 (РК1: 71)"; at
+     * most [MAX_WORKS] classes, then "…".
+     */
+    internal fun line(words: Context, change: GradeChange): String {
+        if (change.works.isEmpty()) return words.getString(R.string.grade_line, change.course, change.label, change.score)
+        val named = change.works.take(MAX_WORKS).joinToString(", ") { work ->
+            words.getString(R.string.grade_work, work.label.replaceFirstChar { it.titlecase(Locale.ROOT) }, work.value)
+        } + if (change.works.size > MAX_WORKS) ", …" else ""
+        return words.getString(R.string.grade_line_works, change.course, named, change.label, change.score)
+    }
+
     private const val MAX_LINES = 8
+    private const val MAX_WORKS = 3
 }

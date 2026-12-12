@@ -14,9 +14,19 @@ data class GradeReport(val term: Term?, val student: String, val courses: List<C
     data class Term(val year: Int, val term: Int)
     /**
      * [absences] counts «н» (unexcused). [excused] is the count of excused marks. [exam] is true when the heading names
-     * the formula «[РК1 + РК2 + Экз] (100)», so [ExamNeed] can count what the exam needs.
+     * the formula «[РК1 + РК2 + Экз] (100)», so [ExamNeed] can count what the exam needs. [works] are the graded class
+     * cells in page order, each with the teacher's label from its title; null when the reading did not list them.
      */
-    data class Course(val name: String, val scores: List<Score>, val absences: Int = 0, val excused: Int = 0, val exam: Boolean = false)
+    data class Course(
+        val name: String,
+        val scores: List<Score>,
+        val absences: Int = 0,
+        val excused: Int = 0,
+        val exam: Boolean = false,
+        val works: List<Work>? = null,
+    )
+    /** One graded class: the teacher's label ("семинар 2") and its score ("15"). */
+    data class Work(val label: String, val value: String)
     /** A control period ("РК1") with its maximum and grade as written ("100", "63", "12,5"); either may be empty. */
     data class Score(val label: String, val max: String, val value: String)
 
@@ -26,6 +36,7 @@ data class GradeReport(val term: Term?, val student: String, val courses: List<C
         const val MAX_COURSES = 60
         const val MAX_SCORES = 8
         const val MAX_ABSENCES = 999
+        const val MAX_WORKS = 400
         private val GOALS = mapOf("pass" to Band.PASS, "good" to Band.GOOD, "top" to Band.TOP)
         private val SPACES = Regex("\\s+")
         private val LABEL = Regex("^[\\p{L}\\p{N}*.()]{1,16}$")
@@ -70,7 +81,20 @@ data class GradeReport(val term: Term?, val student: String, val courses: List<C
             val excused = absenceCount(map, "excused") ?: return null
             // Absent is false; anything but a boolean voids the report.
             val exam = if ("exam" in map) map["exam"] as? Boolean ?: return null else false
-            return Course(name, scores, absences, excused, exam)
+            // Absent is null; a list that is too long voids the course, a malformed class is only left out.
+            val works = if ("works" in map) works(map["works"]) ?: return null else null
+            return Course(name, scores, absences, excused, exam, works)
+        }
+
+        private fun works(value: Any?): List<Work>? {
+            val list = value as? List<*> ?: return null
+            if (list.size > MAX_WORKS) return null
+            return list.mapNotNull { item ->
+                val work = item as? Map<*, *> ?: return@mapNotNull null
+                val label = text(work["label"], 60) ?: return@mapNotNull null
+                val grade = (work["value"] as? String)?.trim()?.takeIf { it.isNotEmpty() && AMOUNT.matches(it) } ?: return@mapNotNull null
+                Work(label, grade)
+            }
         }
 
         private fun absenceCount(course: Map<*, *>, key: String): Int? =

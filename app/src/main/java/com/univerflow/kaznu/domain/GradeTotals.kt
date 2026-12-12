@@ -9,10 +9,15 @@ import java.util.Locale
  * script on the site could send the message, so these checks (the report's own) are the only trust.
  */
 data class GradeTotals(val term: GradeReport.Term?, val language: String, val courses: List<GradeReport.Course>) {
-    /** A stored baseline for one term: the non-empty cell values and the normalized course names that were present. */
+    /**
+     * A stored baseline for one term: the non-empty cell values and the normalized course names that were present.
+     * [works] maps each course to its graded classes by [workKeys]; null when the stored reading had none, and a course
+     * missing from it has no known classes, so none of its classes is called new.
+     */
     data class Base(
         val values: Map<String, String>,
         val courses: Set<String> = values.keys.mapTo(LinkedHashSet()) { it.substringBefore('|') },
+        val works: Map<String, Map<String, String>>? = null,
     )
 
     /** "2026/1", or "current" when the page does not say which term it shows. */
@@ -28,6 +33,15 @@ data class GradeTotals(val term: GradeReport.Term?, val language: String, val co
 
     /** Course and period to its grade; case and Unicode form of the course name do not count. */
     fun values(): Map<String, String> = grades().mapValues { it.value.value }
+
+    /**
+     * Each course's graded classes, by [courseKey] and then by label key: the label in the same normalized form, with
+     * "#2", "#3" for its later repeats in page order. Null when no course in this reading listed its classes.
+     */
+    fun workValues(): Map<String, Map<String, String>>? {
+        if (courses.none { it.works != null }) return null
+        return courses.filter { it.works != null }.associate { course -> courseKey(course.name) to workKeys(course.works.orEmpty()) }
+    }
 
     /** The grades new or changed since [base]; null means nothing to compare against, so nothing is new. */
     fun changes(base: Map<String, String>?): List<GradeChange> = changesFrom(base?.let(::Base))
@@ -54,7 +68,28 @@ data class GradeTotals(val term: GradeReport.Term?, val language: String, val co
             current.isEmpty() || isZero(current)
         }
         if (resets >= 2) return emptyList()
-        return grades().filter { (cellKey, grade) -> !isZero(grade.value) && base.values[cellKey] != grade.value }.values.toList()
+        val changed = grades().filter { (cellKey, grade) -> !isZero(grade.value) && base.values[cellKey] != grade.value }.values.toList()
+        return withWorks(changed, base.works)
+    }
+
+    /**
+     * Names the classes behind a changed total: each course's classes new or changed since [known] (not empty, not
+     * zero) go with its first changed total. A course [known] does not list gets none, since nothing says which are new.
+     */
+    private fun withWorks(changed: List<GradeChange>, known: Map<String, Map<String, String>>?): List<GradeChange> {
+        if (known == null) return changed
+        val current = courses.filter { it.works != null }.associateBy { courseKey(it.name) }
+        val named = HashSet<String>()
+        return changed.map { change ->
+            val key = courseKey(change.course)
+            val before = known[key]
+            val course = current[key]
+            if (before == null || course == null || !named.add(key)) return@map change
+            val works = workKeys(course.works.orEmpty()).entries.zip(course.works.orEmpty()).filter { (entry, _) ->
+                !isZero(entry.value) && before[entry.key] != entry.value
+            }.map { it.second }
+            change.copy(works = works)
+        }
     }
 
     companion object {
@@ -71,6 +106,19 @@ data class GradeTotals(val term: GradeReport.Term?, val language: String, val co
         fun key(course: String, label: String) =
             courseKey(course) + "|" + label.uppercase(Locale.ROOT)
 
+        /** Label key to score for one course's classes, in page order (see [workValues]). */
+        fun workKeys(works: List<GradeReport.Work>): LinkedHashMap<String, String> {
+            val seen = HashMap<String, Int>()
+            val keys = LinkedHashMap<String, String>()
+            works.forEach { work ->
+                val label = courseKey(work.label)
+                val count = (seen[label] ?: 0) + 1
+                seen[label] = count
+                keys[if (count == 1) label else "$label#$count"] = work.value
+            }
+            return keys
+        }
+
         /** Null for anything but the journal's shape, and for a journal without a single control period. */
         fun of(message: Map<String, Any?>): GradeTotals? {
             if ((message["v"] as? Number)?.toInt() != 1) return null
@@ -84,8 +132,14 @@ data class GradeTotals(val term: GradeReport.Term?, val language: String, val co
     }
 }
 
-/** A total new or changed since the last look: "Социология", "РК2", "71" of "100". */
-data class GradeChange(val course: String, val label: String, val value: String, val max: String) {
+/** A total new or changed since the last look: "Социология", "РК2", "71" of "100", with the classes that are new in it. */
+data class GradeChange(
+    val course: String,
+    val label: String,
+    val value: String,
+    val max: String,
+    val works: List<GradeReport.Work> = emptyList(),
+) {
     /** "85", or "12/25" for a grade not out of 100. */
     val score: String get() = if (max.isEmpty() || max == "100") value else "$value/$max"
 }

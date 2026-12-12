@@ -29,14 +29,22 @@
         var middle = low + 1;
         return {year:Math.floor(middle / 2), term:middle % 2 + 1};
     }
-    // Each course's control-period totals, in the site's language; null without the journal's grade area.
+    /* Each course's control-period totals, in the site's language; null without the journal's grade area. A course also
+       lists its graded class cells in page order as works: the teacher's label from the cell's title («семинар 2») and
+       the score, so a grade alert can say what the new score was for. At most WORKS of them in all, so the message
+       stays within its native limit. */
+    var WORKS = 400, WORK_SCORE = /^\d{1,6}(?:[.,]\d{1,6})?$/;
     function read(doc, path) {
         var root = doc.querySelector('#l4'); if (!root) return null;
-        var courses = [], course = null;
-        root.querySelectorAll('.ct').forEach(cell => {
+        var courses = [], course = null, works = 0;
+        root.querySelectorAll('.ct, table.inner td[title]').forEach(cell => {
             if (cell.closest('#tools,.univer-app-attendance-summary')) return;
-            if (isCourse(cell)) courses.push(course = {name:courseName(clean(cell.querySelector('.univer-app-course-source') || cell)).slice(0, 200), scores:[]});
-            else if (course && isOverall(cell)) course.scores = scores(clean(cell)).slice(0, 8).map(item => ({label:item.label, max:item.max, value:item.value}));
+            if (cell.classList.contains('ct') && isCourse(cell)) courses.push(course = {name:courseName(clean(cell.querySelector('.univer-app-course-source') || cell)).slice(0, 200), scores:[], works:[]});
+            else if (course && cell.classList.contains('ct') && isOverall(cell)) course.scores = scores(clean(cell)).slice(0, 8).map(item => ({label:item.label, max:item.max, value:item.value}));
+            else if (course && cell.tagName === 'TD' && works < WORKS) {
+                var label = clean((cell.getAttribute('title') || '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')).slice(0, 60), value = clean(cell);
+                if (label && WORK_SCORE.test(value)) { course.works.push({label, value}); works++; }
+            }
         });
         return {v:1, term:term(doc, path), lang:(doc.documentElement?.getAttribute('lang') || '').slice(0, 5), courses:courses.slice(0, 60)};
     }

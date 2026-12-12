@@ -147,4 +147,15 @@ class GradeCheckTest {
         assertNull("with a PIN nothing names the course", pin.text())
         assertEquals(Notification.VISIBILITY_PUBLIC, pin.visibility)
     }
+
+    @Test
+    fun aGradeWithItsClassesNamesThemExceptWithAPin() {
+        val works = (1..4).map { GradeReport.Work("семинар $it", "1$it") }
+        val change = listOf(GradeChange("Социология", "РК1", "71", "100", works))
+        assertEquals("Социология · Семинар 1 — 11, Семинар 2 — 12, Семинар 3 — 13, … (РК1: 71)",
+            GradeAlerts.notification(context, change, hidden = false).text())
+        val pin = GradeAlerts.notification(context, change, hidden = true)
+        assertNull("with a PIN no class is named", pin.text())
+        assertNull(pin.extras.getCharSequence(Notification.EXTRA_BIG_TEXT))
+    }
 }

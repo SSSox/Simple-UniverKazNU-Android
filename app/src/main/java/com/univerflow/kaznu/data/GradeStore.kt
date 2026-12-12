@@ -23,7 +23,13 @@ class GradeStore internal constructor(private val path: File, private val useAto
     constructor(context: Context, name: String = NAME) :
         this(File(context.applicationContext.noBackupFilesDir, name), useAtomicFile = true)
 
-    private class Entry(val term: String, val language: String, val values: Map<String, String>, val courses: Set<String>?)
+    private class Entry(
+        val term: String,
+        val language: String,
+        val values: Map<String, String>,
+        val courses: Set<String>?,
+        val works: Map<String, Map<String, String>>? = null,
+    )
 
     @Volatile var generation = 0
         private set
@@ -38,7 +44,8 @@ class GradeStore internal constructor(private val path: File, private val useAto
     /** Same baseline with its stored course names (falling back to the keys in older stored files). */
     @Synchronized internal fun baseSnapshot(totals: GradeTotals): GradeTotals.Base? =
         read().firstOrNull { it.term == totals.termKey }?.takeIf { it.language == totals.language }?.let { entry ->
-            if (entry.courses != null) GradeTotals.Base(entry.values, entry.courses) else GradeTotals.Base(entry.values)
+            if (entry.courses != null) GradeTotals.Base(entry.values, entry.courses, entry.works)
+            else GradeTotals.Base(entry.values, works = entry.works)
         }
 
     /**
@@ -48,8 +55,10 @@ class GradeStore internal constructor(private val path: File, private val useAto
     @Synchronized fun keep(totals: GradeTotals, since: Int, after: Int? = null): Boolean {
         if (since != generation || after != null && after != version) return false
         val entries = read().filter { it.term != totals.termKey } +
-            Entry(totals.termKey, totals.language, totals.values(), totals.courseNames())
-        val payload = json(entries.takeLast(TERMS)).toString().toByteArray(Charsets.UTF_8)
+            Entry(totals.termKey, totals.language, totals.values(), totals.courseNames(), totals.workValues())
+        // Class labels are the bulk; a file that would be too large to read back keeps the totals alone.
+        val payload = json(entries.takeLast(TERMS)).toString().toByteArray(Charsets.UTF_8).takeIf { it.size <= MAX_SIZE }
+            ?: json(entries.takeLast(TERMS).map { Entry(it.term, it.language, it.values, it.courses) }).toString().toByteArray(Charsets.UTF_8)
         if (!writeBytes(payload)) return false
         version++
         return true
@@ -85,7 +94,7 @@ class GradeStore internal constructor(private val path: File, private val useAto
     private fun read(): List<Entry> = runCatching {
         val bytes = readBytes() ?: return emptyList()
         if (bytes.size > MAX_SIZE) return emptyList()
-        val map = PageJson.map(bytes.toString(Charsets.UTF_8), "", MAX_SIZE, maxDepth = 3) ?: return emptyList()
+        val map = PageJson.map(bytes.toString(Charsets.UTF_8), "", MAX_SIZE, maxDepth = 4) ?: return emptyList()
         (map["terms"] as? List<*>).orEmpty().mapNotNull { item ->
             val entry = item as? Map<*, *> ?: return@mapNotNull null
             val values = (entry["values"] as? Map<*, *>)?.entries?.mapNotNull { (key, value) ->
@@ -93,13 +102,20 @@ class GradeStore internal constructor(private val path: File, private val useAto
             }?.toMap() ?: return@mapNotNull null
             val courses = (entry["courses"] as? List<*>)?.asSequence()?.filterIsInstance<String>()
                 ?.filter { it.isNotEmpty() }?.take(GradeReport.MAX_COURSES)?.toCollection(LinkedHashSet())
-            Entry(entry["term"] as? String ?: return@mapNotNull null, entry["lang"] as? String ?: return@mapNotNull null, values, courses)
+            val works = (entry["works"] as? Map<*, *>)?.entries?.mapNotNull { (course, list) ->
+                val classes = (list as? Map<*, *>)?.entries?.mapNotNull { (key, value) ->
+                    if (key is String && value is String) key to value else null
+                }?.toMap()
+                if (course is String && classes != null) course to classes else null
+            }?.toMap()
+            Entry(entry["term"] as? String ?: return@mapNotNull null, entry["lang"] as? String ?: return@mapNotNull null, values, courses, works)
         }
     }.getOrDefault(emptyList())
 
     private fun json(entries: List<Entry>) = JSONObject().put("v", 1).put("terms", JSONArray(entries.map { entry ->
         JSONObject().put("term", entry.term).put("lang", entry.language).put("values", JSONObject(entry.values)).apply {
             entry.courses?.let { put("courses", JSONArray(it.toList())) }
+            entry.works?.let { works -> put("works", JSONObject(works.mapValues { JSONObject(it.value) })) }
         }
     }))
 

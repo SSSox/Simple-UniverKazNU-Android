@@ -9,7 +9,7 @@ const {JSDOM} = require('jsdom');
 const read = name => fs.readFileSync('app/src/main/assets/' + name, 'utf8');
 const plain = value => JSON.parse(JSON.stringify(value));
 const lesson = (id, sum) => `<tr class="mid"><td class="ts"><a class="lt" href="/student/attendance/show/${id}/2026/1">лекция - Teacher ${id}</a></td></tr>` +
-  `<tr><td><table class="inner"><tr><th rowspan="2">РК1</th><th>01.09</th><th>Сумма</th></tr><tr><td>${sum}</td><td>${sum}</td></tr></table></td></tr>`;
+  `<tr><td><table class="inner"><tr><th rowspan="2">РК1</th><th>01.09</th><th>Сумма</th></tr><tr><td title="семинар ${id}">${sum}</td><td>${sum}</td></tr></table></td></tr>`;
 const course = (name, totals, id) => `<tr class="top"><td class="ct">${name} ([РК1 + РК2 + Экз] (100)) 01.09.2026 - 12.12.2026</td></tr>` +
   `<tr class="mid"><td class="ct"><b>${totals}</b></td></tr>` + lesson(id, 5);
 const nav = '<tr><td><a href="/student/attendance/full/2025/2">Предыдущий</a><a href="/student/attendance/full/2026/2">Следующий</a></td></tr>';
@@ -26,8 +26,8 @@ async function journal(html = JOURNAL, path = '/student/attendance/full/') {
 const EXPECTED = {
   v: 1, term: {year: 2026, term: 1}, lang: 'ru',
   courses: [
-    {name: 'Социология', scores: [{label: 'РК1', max: '100', value: '63'}, {label: 'РК2', max: '100', value: '0'}]},
-    {name: 'Психология', scores: [{label: 'РК1', max: '100', value: '92'}, {label: 'РК2', max: '100', value: ''}]},
+    {name: 'Социология', scores: [{label: 'РК1', max: '100', value: '63'}, {label: 'РК2', max: '100', value: '0'}], works: [{label: 'семинар 1', value: '5'}]},
+    {name: 'Психология', scores: [{label: 'РК1', max: '100', value: '92'}, {label: 'РК2', max: '100', value: ''}], works: [{label: 'семинар 3', value: '5'}]},
   ],
 };
 // What web/GradesMessage.READ evaluates on the journal page.
