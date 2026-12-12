@@ -41,7 +41,8 @@ import kotlin.math.roundToInt
 
 /**
  * The offline screen: under a network error the error overlay also shows what the phone kept ([OfflineDigest]): the
- * last grades with the moment they were saved, the day's classes and the exams ahead. Read from the phone only; the main
+ * last grades with the moment they were saved, the day's classes, the exams ahead and the saved copies of the record
+ * book, the УМКД list and the teachers ([SectionCards], read only: nothing opens offline). Read from the phone only; the main
  * screen fills it only while unlocked and signed in, and empties it when the overlay leaves, on lock and on sign-out.
  * [shownChanged] runs when saved data comes into view or leaves it: meanwhile the window stays out of screenshots.
  *
@@ -60,6 +61,7 @@ class OfflinePanel(private val views: ViewOfflinePanelBinding, private val shown
     private val context = views.root.context
     private val inflater = LayoutInflater.from(context)
     private val density = context.resources.displayMetrics.density
+    private val sections = SectionCards(views.offlineSections)
 
     init {
         views.offlineWeek.setOnClickListener { openWeek() }
@@ -76,6 +78,9 @@ class OfflinePanel(private val views: ViewOfflinePanelBinding, private val shown
         showGrades(digest.grades, words, language, dates)
         showDay(digest, words, dates)
         showExams(digest, words, dates)
+        val copies = digest.sections
+        if (copies == null) sections.clear()
+        else sections.show(copies, digest.sectionKinds, words, language, SectionCards.Status.SAVED, now = now, zone = zone)
         views.root.isVisible = true
         setShown(!digest.empty)
     }
@@ -87,6 +92,7 @@ class OfflinePanel(private val views: ViewOfflinePanelBinding, private val shown
         listOf(views.offlineGradesTitle, views.offlineGradesEmpty, views.offlineGradesNote, views.offlineBandsTitle, views.offlineDayTitle,
             views.offlineDayNote, views.offlineExamsTitle).forEach { it.text = null }
         views.offlineBands.contentDescription = null
+        sections.clear()
         views.root.isVisible = false
         setShown(false)
     }

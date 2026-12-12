@@ -72,7 +72,7 @@ class SavedCopies(
     fun prepare(path: String?, words: Context, language: AppLanguage) {
         val kind = SavedSections.kindOf(path)
         val copy = kind?.let { sections?.inLanguage(language.siteCode) }
-        pending = kind?.takeIf { copy != null && has(copy, it) }
+        pending = kind?.takeIf { copy?.has(it) == true }
         if (pending == null) { coverCards.clear(); return }
         coverCards.show(copy!!, listOf(kind), words, language, SectionCards.Status.REFRESHING, open)
     }
@@ -126,12 +126,6 @@ class SavedCopies(
 
     /** Every copy in [language], for the offline screen. */
     fun all(language: AppLanguage): SavedSections? = sections?.inLanguage(language.siteCode)
-
-    private fun has(copy: SavedSections, kind: SavedSections.Kind) = when (kind) {
-        SavedSections.Kind.RECORD_BOOK -> copy.recordBook != null
-        SavedSections.Kind.MATERIALS -> copy.materials != null
-        SavedSections.Kind.TEACHERS -> copy.teachers != null
-    }
 
     private fun update() {
         val now = coverView.visibility == View.VISIBLE || failedKind != null

@@ -5,6 +5,8 @@ import com.univerflow.kaznu.domain.ExamKind
 import com.univerflow.kaznu.domain.ExamPlan
 import com.univerflow.kaznu.domain.LastGrades
 import com.univerflow.kaznu.domain.OfflineDigest
+import com.univerflow.kaznu.domain.SavedSections
+import com.univerflow.kaznu.domain.SavedSections.Kind
 import com.univerflow.kaznu.domain.Timetable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,5 +89,19 @@ class OfflineDigestTest {
         assertNull(digest.timetableSaved)
         assertTrue(digest.exams.isEmpty())
         assertFalse(OfflineDigest.of(grades, null, null, at(20, 12), almaty).empty)
+    }
+
+    @Test fun savedSectionsAloneFillTheScreenShortestFirstWithoutTheOneShownAbove() {
+        val book = SavedSections.RecordBook(listOf(SavedSections.RecordBook.Term("1 семестр",
+            listOf(SavedSections.RecordBook.Course("Социология", "5", "91", "A", "Иванова А. Б.")))))
+        val list = SavedSections.Materials("2026", "1", "Текущий семестр", listOf(SavedSections.Materials.Course("50", "Социология", "Обязательная")))
+        val copies = SavedSections("m1", recordBook = SavedSections.Saved(1L, "ru", book), materials = SavedSections.Saved(2L, "ru", list))
+        val digest = OfflineDigest.of(null, null, null, at(20, 12), almaty, copies)
+        assertFalse(digest.empty)
+        assertEquals(listOf(Kind.MATERIALS, Kind.RECORD_BOOK), digest.sectionKinds)
+        assertEquals(listOf(Kind.RECORD_BOOK), OfflineDigest.of(null, null, null, at(20, 12), almaty, copies, skip = Kind.MATERIALS).sectionKinds)
+        val onlyFailed = OfflineDigest.of(null, null, null, at(20, 12), almaty, SavedSections("m1", materials = copies.materials), Kind.MATERIALS)
+        assertTrue(onlyFailed.empty)
+        assertNull(onlyFailed.sections)
     }
 }

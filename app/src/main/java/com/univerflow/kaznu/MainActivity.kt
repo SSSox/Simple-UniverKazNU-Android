@@ -61,6 +61,7 @@ import com.univerflow.kaznu.data.GradeStore
 import com.univerflow.kaznu.data.ExamStore
 import com.univerflow.kaznu.data.LastGradesStore
 import com.univerflow.kaznu.data.TimetableStore
+import com.univerflow.kaznu.data.SectionStore
 import com.univerflow.kaznu.databinding.ActivityMainBinding
 import com.univerflow.kaznu.databinding.SettingsSheetBinding
 import com.univerflow.kaznu.domain.AppLanguage
@@ -552,12 +553,15 @@ class MainActivity : AppCompatActivity() {
         offlineJob?.cancel()
         if (!offlineError()) { offline.clear(); return }
         val context = applicationContext
+        val owner = accountMark()
+        val language = model.state.value.language
+        val skip = copies.failedKind
         offlineJob = lifecycleScope.launch {
             val digest = withContext(Dispatchers.IO) {
                 OfflineDigest.of(LastGradesStore.of(context).read(), TimetableStore.read(context), ExamStore.read(context),
-                    System.currentTimeMillis(), TimeZone.getDefault())
+                    System.currentTimeMillis(), TimeZone.getDefault(),
+                    owner?.let { SectionStore.of(context).read(it) }?.inLanguage(language.siteCode), skip)
             }
-            val language = model.state.value.language
             if (offlineError()) offline.show(digest, languages.of(language), language) else offline.clear()
         }
     }

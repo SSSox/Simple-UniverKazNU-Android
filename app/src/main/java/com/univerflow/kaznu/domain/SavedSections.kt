@@ -37,6 +37,12 @@ data class SavedSections(val owner: String, val recordBook: Saved<RecordBook>? =
 
     val empty: Boolean get() = recordBook == null && materials == null && teachers == null
 
+    fun has(kind: Kind): Boolean = when (kind) {
+        Kind.RECORD_BOOK -> recordBook != null
+        Kind.MATERIALS -> materials != null
+        Kind.TEACHERS -> teachers != null
+    }
+
     /** These copies with [copy] in its place, saved at [now]; another account's copies are not kept. */
     fun with(copy: Copy, now: Long): SavedSections {
         val base = if (copy.owner == owner) this else SavedSections(copy.owner)
