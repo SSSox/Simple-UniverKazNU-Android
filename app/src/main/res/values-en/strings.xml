@@ -360,7 +360,7 @@
     <string name="report_goal_reached">Goal reached</string>
     <string name="report_exam_title">What you need on the exam</string>
     <string name="report_exam_for">for %1$d: %2$s</string>
-    <string name="report_exam_reached">already reached</string>
+    <string name="report_exam_floor">The exam itself needs at least 50 of 100.</string>
     <string name="report_exam_out">out of reach</string>
     <string name="report_exam_rule">RK1 and RK2 count 30%% of the total each, the exam 40%%. Without the exam: %1$s of 100.</string>
     <string name="report_absences">Absences</string>

@@ -359,7 +359,7 @@
     <string name="report_goal_reached">Мақсатқа жетті</string>
     <string name="report_exam_title">Емтиханда қанша балл керек</string>
     <string name="report_exam_for">%1$d үшін — %2$s</string>
-    <string name="report_exam_reached">жиналып қойды</string>
+    <string name="report_exam_floor">Емтиханның өзінен кемінде 50 / 100 балл керек.</string>
     <string name="report_exam_out">жету мүмкін емес</string>
     <string name="report_exam_rule">АБ1 мен АБ2 қорытындының әрқайсысы 30%%, емтихан 40%%. Емтихансыз: %1$s / 100.</string>
     <string name="report_absences">Қатыспаған сабақтар</string>

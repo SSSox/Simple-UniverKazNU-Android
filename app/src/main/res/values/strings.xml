@@ -366,7 +366,7 @@
     <string name="report_goal_reached">Цель достигнута</string>
     <string name="report_exam_title">Сколько нужно на экзамене</string>
     <string name="report_exam_for">на %1$d — %2$s</string>
-    <string name="report_exam_reached">уже набрано</string>
+    <string name="report_exam_floor">На самом экзамене нужно не меньше 50 из 100.</string>
     <string name="report_exam_out">недостижимо</string>
     <string name="report_exam_rule">РК1 и РК2 дают по 30%% итога, экзамен — 40%%. Без экзамена: %1$s из 100.</string>
     <string name="report_absences">Пропуски</string>

@@ -49,10 +49,12 @@ test('the exam score is the least whole score that brings the total to the mark,
     assert.deepEqual(Array.from(plan.needs, n => n.at), [50, 70, 90]);
     plan.needs.forEach(({at, need, state}) => {
       const goal = 10000 * at;
-      if (state === 'reached') { assert.equal(need, 0); assert.ok(total(a, b, 0) >= goal, `${a}/${b} reaches ${at}`); return; }
       if (state === 'out') { assert.ok(total(a, b, 100) < goal, `${a}/${b} cannot reach ${at}`); return; }
+      // Whatever the midterms give, the answer is a whole score from the exam's floor of 50 to its maximum of 100.
+      assert.ok(Number.isInteger(need) && need >= 50 && need <= 100, `${a}/${b} → ${need}`);
+      assert.ok(total(a, b, need) >= goal, `${need} brings ${a}/${b} to ${at}`);
+      if (state === 'floor') { assert.equal(need, 50); assert.ok(total(a, b, 49) >= goal, `${a}/${b} reaches ${at} with less than 50`); return; }
       assert.equal(state, 'need');
-      assert.ok(Number.isInteger(need) && need >= 1 && need <= 100, `${a}/${b} → ${need}`);
       assert.ok(total(a, b, need) >= goal, `${need} brings ${a}/${b} to ${at}`);
       assert.ok(total(a, b, need - 1) < goal, `${need - 1} is not enough for ${a}/${b} → ${at}`);
     });
@@ -82,7 +84,8 @@ test('a course card shows what the exam needs for 50, 70 and 90; unset midterms 
   assert.equal(plan.querySelector('.univer-app-exam-title').textContent, 'Сколько нужно на экзамене');
   assert.equal(plan.querySelector('.univer-app-exam-rule').textContent, 'РК1 и РК2 дают по 30% итога, экзамен — 40%. Без экзамена: 41,1 из 100');
   const rows = Array.from(plan.querySelectorAll('.univer-app-exam-row'), row => [row.dataset.state, row.querySelector('.univer-app-exam-at').textContent, row.querySelector('.univer-app-exam-value').textContent]);
-  assert.deepEqual(rows, [['need', 'На 50 · Удовлетворительно', '23 из 100'], ['need', 'На 70 · Хорошо', '73 из 100'], ['out', 'На 90 · Отлично', 'Недостижимо']]);
+  assert.deepEqual(rows, [['floor', 'На 50 · Удовлетворительно', '50 из 100'], ['need', 'На 70 · Хорошо', '73 из 100'], ['out', 'На 90 · Отлично', 'Недостижимо']]);
+  assert.equal(plan.querySelectorAll('.univer-app-exam-rule')[1].textContent, 'На самом экзамене нужно не меньше 50 из 100.', 'the floor is said once');
   assert.equal(p.all('[data-univer-goal]').length, 0, 'no goal chosen');
   p.w.close();
 });

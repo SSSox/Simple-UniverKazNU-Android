@@ -23,10 +23,11 @@ class ExamNeedTest {
             plan.needs.forEach { need ->
                 val goal = 10000L * need.mark
                 when (need.state) {
-                    ExamNeed.State.REACHED -> { assertEquals(0, need.score); assertTrue("$a/$b", total(a, b, 0) >= goal) }
                     ExamNeed.State.OUT -> assertTrue("$a/$b", total(a, b, 100) < goal)
+                    // The exam itself needs 50 whatever the midterms give.
+                    ExamNeed.State.FLOOR -> { assertEquals(50, need.score); assertTrue("$a/$b", total(a, b, 49) >= goal) }
                     ExamNeed.State.NEED -> {
-                        assertTrue("$a/$b → ${need.score}", need.score in 1..100)
+                        assertTrue("$a/$b → ${need.score}", need.score in 50..100)
                         assertTrue(total(a, b, need.score) >= goal)
                         assertTrue(total(a, b, need.score - 1) < goal)
                     }
@@ -36,13 +37,13 @@ class ExamNeedTest {
     }
 
     @Test fun theSameCoursesAsThePageGiveTheSameAnswers() {
-        // tests/dom/exam-plan.test.cjs: 87 and 50 give 41,1 now, 23 for 50, 73 for 70, 90 out of reach.
+        // tests/dom/exam-plan.test.cjs: 87 and 50 give 41,1 now, the floor of 50 for 50, 73 for 70, 90 out of reach.
         val plan = ExamNeed.of(87.0, 50.0)!!
         assertEquals(41.1, plan.now, 1e-9)
-        assertEquals(listOf(23, 73, 123), plan.needs.map { it.score })
-        assertEquals(ExamNeed.State.OUT, plan.needs[2].state)
-        assertEquals(listOf(0, 25, 75), ExamNeed.of(100.0, 100.0)!!.needs.map { it.score })
-        assertEquals(ExamNeed.State.REACHED, ExamNeed.of(100.0, 100.0)!!.needs[0].state)
+        assertEquals(listOf(50, 73, 123), plan.needs.map { it.score })
+        assertEquals(listOf(ExamNeed.State.FLOOR, ExamNeed.State.NEED, ExamNeed.State.OUT), plan.needs.map { it.state })
+        assertEquals(listOf(50, 50, 75), ExamNeed.of(100.0, 100.0)!!.needs.map { it.score })
+        assertEquals(ExamNeed.State.FLOOR, ExamNeed.of(100.0, 100.0)!!.needs[0].state)
         for ((a, b) in listOf(0.0 to 50.0, 50.0 to 0.0, 101.0 to 50.0, -5.0 to 60.0)) assertNull("$a/$b", ExamNeed.of(a, b))
     }
 

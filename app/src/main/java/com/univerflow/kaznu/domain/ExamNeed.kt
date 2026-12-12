@@ -9,8 +9,11 @@ import kotlin.math.roundToLong
  * 0.3·РК1 + 0.3·РК2 + 0.4·экзамен (checked live on 13 Dec 2026). Same rule as `examNeeds` in univer-attendance.js.
  */
 object ExamNeed {
-    enum class State { NEED, REACHED, OUT }
-    /** [score] is the least whole exam score out of 100 that brings the total to [mark]; 0 when [State.REACHED]. */
+    /** The least exam score that closes a course (the owner's word, 13 Dec 2026), whatever the midterms give. */
+    const val FLOOR = 50
+    /** [State.FLOOR]: the formula reaches the mark with less than [FLOOR], and the exam itself needs [FLOOR]. */
+    enum class State { NEED, FLOOR, OUT }
+    /** [score] is the least whole exam score out of 100 that brings the total to [mark], never below [FLOOR]. */
     data class Need(val mark: Int, val score: Int, val state: State)
     /** [now] is the total the midterms give without the exam. */
     data class Plan(val now: Double, val needs: List<Need>)
@@ -23,8 +26,8 @@ object ExamNeed {
         return Plan(base / 10000.0, ScoreBand.MARKS.map { mark ->
             val need = ceil((10000.0 * mark - base) / 4000).toInt()
             when {
-                need <= 0 -> Need(mark, 0, State.REACHED)
                 need > 100 -> Need(mark, need, State.OUT)
+                need < FLOOR -> Need(mark, FLOOR, State.FLOOR)
                 else -> Need(mark, need, State.NEED)
             }
         })
