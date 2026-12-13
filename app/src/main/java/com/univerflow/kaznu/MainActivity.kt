@@ -912,9 +912,9 @@ class MainActivity : AppCompatActivity() {
             lost != null -> loadPage(lost)
             // A shortcut's section opens first instead of the news while the site session is there; without one the
             // language page and login come first and the section follows (followLaunchTarget).
-            else -> launchTarget?.section?.takeIf {
+            else -> launchTarget?.url?.takeIf {
                 SitePolicy.hasSession(CookieManager.getInstance().getCookie(SitePolicy.ORIGIN))
-            }?.let { loadPage(it.url) } ?: automation.open()
+            }?.let { loadPage(it) } ?: automation.open()
         }
         restoredDocument?.let { saved ->
             val service = saved.getBoolean("service")
@@ -997,11 +997,13 @@ class MainActivity : AppCompatActivity() {
         } else loadPage(AppSection.JOURNAL.url + "#grade-dates")
     }
 
-    private fun openSection(section: AppSection) {
+    private fun openSection(section: AppSection) = openPage(section.url)
+
+    private fun openPage(url: String) {
         if (sessionChanging || model.sessionClearPending || !model.state.value.canBrowse) return
         if (rendererUnavailable) { retry(); return }
         if (documents.isOpen) documents.close()
-        loadPage(section.url)
+        loadPage(url)
     }
 
     /**
@@ -1587,10 +1589,11 @@ class MainActivity : AppCompatActivity() {
         if (!state.ready || isDestroyed) return
         if (!state.canBrowse) { launchTarget = null; return }
         if (state.locked || AppLockSession.locked || sessionChanging || model.sessionClearPending || !webOpened) return
-        if (target.section == null) { launchTarget = null; openDownloads(); return }
+        val url = target.url
+        if (url == null) { launchTarget = null; openDownloads(); return }
         if (rendererUnavailable || automationStatus != AutomationStatus.IDLE) return
         launchTarget = null
-        if (SitePolicy.section(currentUrl()) != target.section || documents.isOpen || pageFailed) openSection(target.section)
+        if (!target.shows(currentUrl()) || documents.isOpen || pageFailed) openPage(url)
     }
 
     /** The launcher's long-press list, named in the app's language while an account is open, removed without one. */

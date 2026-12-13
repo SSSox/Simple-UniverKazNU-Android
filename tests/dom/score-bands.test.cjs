@@ -291,3 +291,17 @@ test('«новое» marks the totals that changed since the previous visit, and
   const stillUnmarked = await visit(later, {});
   assert.deepEqual([stillUnmarked.tiles, stillUnmarked.chips, stillUnmarked.kept], [0, 0, null]);
 });
+
+test('every colour variable the style sheet uses is defined, and the «новое» badge keeps white words in the dark theme', () => {
+  const dir = 'app/src/main/assets/';
+  const all = fs.readdirSync(dir).filter(name => name.endsWith('.js')).map(name => fs.readFileSync(dir + name, 'utf8')).join('\n');
+  const style = read('univer-style.js');
+  // A variable with no definition makes the whole declaration invalid: absence counts and cells lost their colours that way.
+  const missing = [...new Set(Array.from(style.matchAll(/var\((--[a-z0-9-]+)\)/g), m => m[1]))]
+    .filter(name => !all.includes(name + ':') && !all.includes("'" + name + "'") && !all.includes('"' + name + '"'));
+  assert.deepEqual(missing, []);
+  // The palette turns the badge's fill into the mid blue made for white text; dark words on it read at 2.8:1.
+  const fresh = style.split('\n').filter(line => /\.univer-app-fresh\s*\{/.test(line));
+  assert.equal(fresh.length, 1);
+  assert.match(fresh[0], /background:var\(--u-brand\); color:#fff/);
+});

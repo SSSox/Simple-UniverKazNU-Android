@@ -163,8 +163,16 @@ internal class PinScreen(context: Context, private val describe: (Int) -> String
     }
 
     override fun showMessage(text: String?, isError: Boolean) {
+        message.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_ASSERTIVE
         message.text = text.orEmpty()
         message.setTextColor(if (isError) error else onSurfaceVariant)
+    }
+
+    override fun showCountdown(text: String, announce: Boolean) {
+        // The line stays readable by touch; it only stops interrupting the screen reader on every tick.
+        message.accessibilityLiveRegion = if (announce) ACCESSIBILITY_LIVE_REGION_ASSERTIVE else ACCESSIBILITY_LIVE_REGION_NONE
+        message.text = text
+        message.setTextColor(error)
     }
 
     override fun setInputEnabled(enabled: Boolean) {

@@ -93,6 +93,10 @@ object ExamReminders {
      * [reminders]: all due at one moment, soonest first; the first gives the title, every one gets a line.
      * [hidden]: a PIN is set, so only the kind of event and the times show.
      */
+    /** A tap opens the timetable the reminder is about (the first one's, when both kinds are due at once), not the classes. */
+    internal fun target(reminders: List<ExamReminder>): LaunchTarget =
+        if (reminders.first().item.kind == ExamKind.EXAM) LaunchTarget.EXAMS else LaunchTarget.MIDTERMS
+
     internal fun notification(context: Context, reminders: List<ExamReminder>, now: Long, hidden: Boolean): Notification {
         val reminder = reminders.first()
         val words = AppPreferences(context).language.context(context)
@@ -117,7 +121,7 @@ object ExamReminders {
         val title = titleOf(reminder)
         val hiddenLines = reminders.map { "${soonOf(it)} · ${startsOf(it.item)}" }.distinct()
         val lines = reminders.map { "${titleOf(it)} · ${details(it.item)}" }
-        val open = PendingIntent.getActivity(context, 7, LaunchTarget.SCHEDULE.intent(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(context, 7, target(reminders).intent(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val base = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_calendar)
             .setColor(ContextCompat.getColor(context, R.color.md_primary))

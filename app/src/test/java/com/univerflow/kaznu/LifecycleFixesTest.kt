@@ -265,6 +265,9 @@ class LifecycleFixesTest {
             messages += text
         }
 
+        val announced = mutableListOf<Boolean>()
+        override fun showCountdown(text: String, announce: Boolean) { announced += announce; showMessage(text, true) }
+
         override fun setInputEnabled(enabled: Boolean) { inputAllowed = enabled }
         override fun setCloseEnabled(enabled: Boolean) { closeAllowed = enabled }
         override fun reset() { resets++ }
@@ -535,6 +538,10 @@ class LifecycleFixesTest {
         assertFalse("Digit keys stay disabled during wait countdown", pad.inputAllowed)
         assertTrue("Close button re-enables once PBKDF2 finishes even during wait", pad.closeAllowed)
         assertTrue(pad.lastMessage.orEmpty().contains("Wait 0:02"))
+        // The wait is spoken once; the ticks after it only redraw the line.
+        advanceTimeBy(1_100)
+        assertEquals(listOf(true, false, false), pad.announced)
+        assertTrue(pad.lastMessage.orEmpty().contains("Wait 0:01"))
 
         // Back closes the closeable screen during wait and cancels the countdown cleanly.
         assertTrue(controller.handleBack())

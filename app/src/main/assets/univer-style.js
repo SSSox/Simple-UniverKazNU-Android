@@ -1741,15 +1741,14 @@ html:root:root:root:root.univer-mobile #l4 .univer-app-goal-list>button { min-wi
 html:root:root:root:root.univer-mobile #l4 .univer-app-goal-list>button[aria-pressed=true] { border-color:var(--u-brand)!important; background:var(--u-brand-soft)!important; color:var(--u-brand-strong)!important; }
 html:root:root:root:root.univer-mobile #l4 p.univer-app-progress-next[data-univer-left] { color:var(--u-band-ink)!important; font-size:var(--u-fs-body)!important; font-weight:650; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-fresh { padding:1px 7px; border-radius:999px; background:var(--u-brand); color:#fff; font-size:var(--u-fs-caption); font-weight:600; line-height:1.5; }
-html:root:root:root:root.univer-mobile.univer-app-dark #l4 .univer-app-fresh { color:var(--u-bg); }
 html:root:root:root:root.univer-mobile .univer-app-overview-score[data-univer-fresh]::after { content:''; position:absolute; top:4px; right:4px; width:7px; height:7px; border-radius:50%; background:var(--u-brand); }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-term,
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-absences { display:flex; flex-wrap:wrap; gap:6px 8px; padding:10px 14px; color:var(--u-text); font-size:var(--u-fs-meta); line-height:1.4; text-align:start; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-term { margin:0 0 12px; border:1px solid var(--u-line-strong); border-radius:12px; background:var(--u-surface-2); }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-absences { border-top:1px solid var(--u-line); }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-absence-title { flex:0 0 100%; color:var(--u-ink); font-weight:600; }
-html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-absence-count { padding:3px 8px; border-radius:6px; background:var(--univer-band-fair-soft); color:var(--univer-band-fair-ink); }
-html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-absence-count[data-kind=unexcused] { background:var(--univer-band-low-soft); color:var(--univer-band-low-ink); }
+html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-absence-count { padding:3px 8px; border-radius:6px; background:var(--u-band-pass-soft); color:var(--u-band-pass-ink); }
+html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-absence-count[data-kind=unexcused] { background:var(--u-band-low-soft); color:var(--u-band-low-ink); }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-absence-count>b { padding-inline-start:4px; font-variant-numeric:tabular-nums; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-absence-breakdown { flex:0 0 100%; color:var(--u-muted); }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-term[hidden],
@@ -1810,8 +1809,8 @@ html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-rows { wid
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-rows>tbody>tr>td { height:auto!important; padding:0!important; border:0!important; background:none!important; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-type .univer-app-lesson-label>strong { display:none; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log-type .univer-app-lesson-label>span { color:var(--u-ink); font-weight:500; }
-html:root:root:root:root.univer-mobile #l4 td[data-univer-absence=unexcused] { background:var(--univer-band-low-soft)!important; color:var(--univer-band-low-ink)!important; font-weight:700; }
-html:root:root:root:root.univer-mobile #l4 td[data-univer-absence=excused] { background:var(--univer-band-fair-soft)!important; color:var(--univer-band-fair-ink)!important; font-weight:700; }
+html:root:root:root:root.univer-mobile #l4 td[data-univer-absence=unexcused] { background:var(--u-band-low-soft)!important; color:var(--u-band-low-ink)!important; font-weight:700; }
+html:root:root:root:root.univer-mobile #l4 td[data-univer-absence=excused] { background:var(--u-band-pass-soft)!important; color:var(--u-band-pass-ink)!important; font-weight:700; }
 @media (prefers-reduced-motion:reduce) {
  html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log { height:auto!important; overflow:visible!important; }
  html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-log[aria-hidden=true] { display:none!important; }

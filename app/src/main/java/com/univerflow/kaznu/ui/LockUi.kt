@@ -27,6 +27,12 @@ internal interface PinPad {
 
     fun configure(titleText: String, hint: String?, closeable: Boolean, biometric: Boolean, forgotText: String?)
     fun showMessage(text: String?, isError: Boolean = true)
+
+    /**
+     * One tick of the wait after wrong PINs. Only the first ([announce]) is spoken: the line is rewritten twice a second,
+     * and a screen reader that reads every rewrite never gets to «Забыли PIN-код?».
+     */
+    fun showCountdown(text: String, announce: Boolean) = showMessage(text, true)
     fun setInputEnabled(enabled: Boolean)
     fun setCloseEnabled(enabled: Boolean)
     fun reset()
@@ -228,11 +234,13 @@ internal class PinFlowController(
         view.setInputEnabled(false)
         val timer = scope.launch(start = CoroutineStart.LAZY) {
             val current = coroutineContext[Job]
+            var first = true
             while (true) {
                 if (session != mySession || !active || !padActive(view)) return@launch
                 val left = deadline - clock()
                 if (left <= 0) break
-                view.showMessage(wrongPinTexts().duringWait(clockText(left), attemptsLeft), isError = true)
+                view.showCountdown(wrongPinTexts().duringWait(clockText(left), attemptsLeft), first)
+                first = false
                 delay(500)
             }
             if (session != mySession || !active || !padActive(view)) return@launch

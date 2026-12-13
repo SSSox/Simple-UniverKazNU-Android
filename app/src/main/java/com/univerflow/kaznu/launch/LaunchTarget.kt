@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import com.univerflow.kaznu.MainActivity
 import com.univerflow.kaznu.web.AppSection
+import com.univerflow.kaznu.web.SitePolicy
 
 /**
  * Where a launcher shortcut, the widget or a notification asks the main screen to go. The Intent carries only one of
@@ -11,8 +12,21 @@ import com.univerflow.kaznu.web.AppSection
  * and the worst it can do is open a section the student could open from the drawer. It still waits for the account
  * and the PIN.
  */
-enum class LaunchTarget(val section: AppSection?) {
-    SCHEDULE(AppSection.SCHEDULE), JOURNAL(AppSection.JOURNAL), MATERIALS(AppSection.MATERIALS), DOWNLOADS(null);
+enum class LaunchTarget(val section: AppSection?, private val page: String? = null) {
+    SCHEDULE(AppSection.SCHEDULE), JOURNAL(AppSection.JOURNAL), MATERIALS(AppSection.MATERIALS), DOWNLOADS(null),
+
+    /** The exam and midterm timetables: pages of the site with no drawer entry, opened by their reminders. */
+    EXAMS(null, "/student/myexam/schedule/"), MIDTERMS(null, "/student/mymidterm/schedule/");
+
+    /** The page this request opens; null for a screen of the app (Downloads). */
+    val url: String? get() = section?.url ?: page?.let { SitePolicy.ORIGIN + it }
+
+    /** Whether the main screen already shows that page, so nothing is loaded again. */
+    fun shows(current: String?): Boolean = when {
+        section != null -> SitePolicy.section(current) == section
+        page != null -> current?.substringBefore('#')?.substringBefore('?')?.trimEnd('/').equals(SitePolicy.ORIGIN + page.trimEnd('/'), ignoreCase = true)
+        else -> false
+    }
 
     /**
      * Brings the running main screen forward (onNewIntent) instead of opening a second one with a second WebView;
