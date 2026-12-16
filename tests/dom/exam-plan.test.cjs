@@ -68,10 +68,11 @@ test('the exam score is the least whole score that brings the total to the mark,
 test('only the site formula of midterms plus exam out of 100 is recognised, in ru, kk and en', () => {
   const w = reader(), formula = w.__univerGradeReadV1.examFormula;
   ['Социология ([РК1 + РК2 + Экз] (100)) 01.09.2026 - 12.12.2026', 'Әлеуметтану ([АБ1 + АБ2 + Емтих] (100)) 01.09.2026 - 12.12.2026',
-    'Sociology ([RK1 + RK2 + Exam] (100)) 01.09.2026 - 12.12.2026', 'Курс ([РК1+РК2+Экз](100))']
+    'Sociology ([RK1 + RK2 + Exam] (100)) 01.09.2026 - 12.12.2026', 'Курс ([РК1+РК2+Экз](100))',
+    // A state exam in the exam's place counts the same 30/30/40 (seen live 17 Dec 2026).
+    'История ([РК1+РК2+ ГЭК] (100)) 01.09.2026', 'Тарих ([АБ1+ АБ2+ МЕК] (100))', 'History ([RK1+RK2+ GAK] (100))']
     .forEach(source => assert.equal(formula(source), true, source));
-  ['История ([РК1+РК2+ ГЭК] (100)) 01.09.2026', 'Тарих ([АБ1+ АБ2+ МЕК] (100))', 'History ([RK1+RK2+ GAK] (100))',
-    'Курс ([РК1 + РК2 + Экз] (90))', 'Курс ([РК1 + Экз] (100))', 'Курс 01.09.2026 - 12.12.2026']
+  ['Курс ([РК1 + РК2 + Экз] (90))', 'Курс ([РК1 + РК2 + Курсовая] (100))', 'Курс ([РК1 + Экз] (100))', 'Курс 01.09.2026 - 12.12.2026']
     .forEach(source => assert.equal(formula(source), false, source));
   w.close();
 });
@@ -79,8 +80,11 @@ test('only the site formula of midterms plus exam out of 100 is recognised, in r
 test('a course card shows what the exam needs for 50, 70 and 90; unset midterms and other formulas show nothing', async () => {
   const p = await page();
   const plans = p.all('.univer-app-exam');
-  assert.equal(plans.length, 1, 'only Социология: Психология has РК2 at 0, История has a state exam');
+  assert.equal(plans.length, 2, 'Социология and История (state exam); Психология has РК2 at 0');
   const plan = plans[0];
+  // История Казахстана 89/60: 44,7 without the exam, so 50 → 50 (floor), 70 → 64, 90 → 114 (out).
+  const state = Array.from(plans[1].querySelectorAll('.univer-app-exam-row'), row => [row.dataset.state, row.querySelector('.univer-app-exam-value').textContent]);
+  assert.deepEqual(state, [['floor', '50 из 100'], ['need', '64 из 100'], ['out', 'Недостижимо']]);
   assert.equal(plan.querySelector('.univer-app-exam-title').textContent, 'Сколько нужно на экзамене');
   assert.equal(plan.querySelector('.univer-app-exam-rule').textContent, 'РК1 и РК2 дают по 30% итога, экзамен — 40%. Без экзамена: 41,1 из 100');
   const rows = Array.from(plan.querySelectorAll('.univer-app-exam-row'), row => [row.dataset.state, row.querySelector('.univer-app-exam-at').textContent, row.querySelector('.univer-app-exam-value').textContent]);
@@ -94,7 +98,7 @@ test('the chosen goal outlines its row and other languages read in their own wor
   const p = await page('en');
   p.w.__univerDomV1.setGoal('good');
   const goal = p.all('.univer-app-exam-row[data-univer-goal]');
-  assert.equal(goal.length, 1); assert.equal(goal[0].dataset.band, 'good');
+  assert.equal(goal.length, 2, 'one row in each course card'); assert.ok(goal.every(row => row.dataset.band === 'good'));
   assert.equal(p.all('.univer-app-exam-rule')[0].textContent, 'РК1 and РК2 count 30% of the total each, the exam 40%. Without the exam: 41.1 of 100');
   assert.equal(p.all('.univer-app-exam-at')[0].textContent, 'For 50 · Satisfactory');
   p.w.close();

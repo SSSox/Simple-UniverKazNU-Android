@@ -5,7 +5,7 @@ import kotlin.math.roundToLong
 
 /**
  * What the exam has to bring for the marks 50, 70 and 90, for a course whose heading names the site formula
- * «[РК1 + РК2 + Экз] (100)». The weights are not in that line; the site's own «Сумма» on /student/attestation/ is
+ * «[РК1 + РК2 + Экз] (100)» (or a state exam, ГЭК, in its place). The weights are not in that line; the site's own «Сумма» on /student/attestation/ is
  * 0.3·РК1 + 0.3·РК2 + 0.4·экзамен (checked live on 13 Dec 2026). Same rule as `examNeeds` in univer-attendance.js.
  */
 object ExamNeed {

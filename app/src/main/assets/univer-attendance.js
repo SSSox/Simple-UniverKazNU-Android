@@ -50,9 +50,10 @@
     }
     /* A course heading names the site's total formula: «([РК1 + РК2 + Экз] (100))», «([АБ1 + АБ2 + Емтих] (100))»,
        «([RK1 + RK2 + Exam] (100))» (seen live 13 Dec 2026). It has no weights; the site's own «Сумма» on
-       /student/attestation/ is 0.3·РК1 + 0.3·РК2 + 0.4·экзамен (5 of 5 courses that day). Any other formula, such as a
-       state exam («ГЭК», «МЕК», «GAK»), gets no exam plan. */
-    var EXAM_FORMULA = /\(\[\s*(?:РК|АБ|RK)\s*1\s*\+\s*(?:РК|АБ|RK)\s*2\s*\+\s*(?:Экз|Емтих|Exam)\s*\]\s*\(\s*100\s*\)\s*\)/i;
+       /student/attestation/ is 0.3·РК1 + 0.3·РК2 + 0.4·экзамен (5 of 5 courses that day). A state exam in its place
+       («[РК1+РК2+ ГЭК] (100)», kk «МЕК», en «GAK») is weighted the same: История Казахстана 89/60 → «Сумма» 45
+       (17 Dec 2026). Any other formula gets no exam plan. */
+    var EXAM_FORMULA = /\(\[\s*(?:РК|АБ|RK)\s*1\s*\+\s*(?:РК|АБ|RK)\s*2\s*\+\s*(?:Экз|Емтих|Exam|ГЭК|МЕК|GAK)\s*\]\s*\(\s*100\s*\)\s*\)/i;
     function examFormula(source) { return EXAM_FORMULA.test(clean(source)); }
     // «63», «12,5» or «12.5», like ScoreBand.number on the native side; anything else is not a score.
     function amount(value) { var text = String(value == null ? '' : value).trim().replace(',', '.'); return /^-?\d+(?:\.\d+)?$/.test(text) ? Number(text) : NaN; }

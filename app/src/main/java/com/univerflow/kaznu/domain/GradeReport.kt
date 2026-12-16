@@ -14,7 +14,7 @@ data class GradeReport(val term: Term?, val student: String, val courses: List<C
     data class Term(val year: Int, val term: Int)
     /**
      * [absences] counts «н» (unexcused). [excused] is the count of excused marks. [exam] is true when the heading names
-     * the formula «[РК1 + РК2 + Экз] (100)», so [ExamNeed] can count what the exam needs. [works] are the graded class
+     * the formula «[РК1 + РК2 + Экз] (100)» (or a state exam, ГЭК, in its place), so [ExamNeed] can count what the exam needs. [works] are the graded class
      * cells in page order, each with the teacher's label from its title; null when the reading did not list them.
      */
     data class Course(
