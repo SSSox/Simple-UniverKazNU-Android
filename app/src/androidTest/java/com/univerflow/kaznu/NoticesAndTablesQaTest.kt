@@ -189,6 +189,30 @@ class NoticesAndTablesQaTest {
         instrumentation.sendPointerSync(MotionEvent.obtain(time, time + 60, MotionEvent.ACTION_UP, x, y, 0))
         Thread.sleep(500)
     }
+    private fun doubleTap(selector: String) {
+        val (x, y) = point(selector).let { it[0] to it[1] }
+        repeat(2) {
+            val time = SystemClock.uptimeMillis()
+            instrumentation.sendPointerSync(MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, y, 0))
+            instrumentation.sendPointerSync(MotionEvent.obtain(time, time + 40, MotionEvent.ACTION_UP, x, y, 0))
+            Thread.sleep(120)
+        }
+    }
+    /** One finger from [fromY] to [toY] pixels below the top of [selector], at a calm pace; [hold] captures it held. */
+    private fun drag(selector: String, fromY: Float, toY: Float, hold: String? = null) {
+        val (x, middle) = point(selector).let { it[0] to it[1] }
+        var scale = 1f
+        val half = number("document.querySelector(${org.json.JSONObject.quote(selector)}).getBoundingClientRect().height/2/innerWidth")
+        instrumentation.runOnMainSync { scale = web.width.toFloat() }
+        val top = middle - (half * scale).toFloat()
+        val down = SystemClock.uptimeMillis()
+        fun send(action: Int, y: Float) = instrumentation.sendPointerSync(MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, top + y, 0))
+        send(MotionEvent.ACTION_DOWN, fromY)
+        for (step in 1..16) { send(MotionEvent.ACTION_MOVE, fromY + (toY - fromY) * step / 16); Thread.sleep(20) }
+        if (hold != null) capture(hold)
+        send(MotionEvent.ACTION_UP, toY)
+        Thread.sleep(60)
+    }
     /** Two real fingers on [selector], moving apart from [from] to [to] pixels each side of its centre. */
     private fun pinch(selector: String, from: Float, to: Float) {
         val (cx, cy) = point(selector).let { it[0] to it[1] }
@@ -204,8 +228,8 @@ class NoticesAndTablesQaTest {
         send(MotionEvent.ACTION_UP, 1, to)
         Thread.sleep(500)
     }
-    private fun capture(name: String) {
-        Thread.sleep(500)
+    private fun capture(name: String, settle: Long = 500) {
+        Thread.sleep(settle)
         val image = instrumentation.uiAutomation.takeScreenshot()
         val directory = File(instrumentation.targetContext.getExternalFilesDir(null), "qa").apply { mkdirs() }
         File(directory, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -294,10 +318,33 @@ class NoticesAndTablesQaTest {
             eval("document.getElementById('h1').click()")
             assertEquals("1", eval("window.sorted"))
 
-            // Back (the native callback runs this) puts the table back in its box on the page.
+            // Back (the native callback runs this) is answered at once; the table flies back into its box on the page.
             assertEquals("true", eval("window.__univerTablesV1.close()"))
-            assertEquals("true", eval("document.getElementById('wide').parentElement.classList.contains('univer-app-table-scroll')&&!document.querySelector('.univer-app-table-viewer')&&!document.documentElement.classList.contains('univer-app-table-viewing')"))
             assertEquals("false", eval("window.__univerTablesV1.close()"))
+            Thread.sleep(1200)
+            assertEquals("true", eval("document.getElementById('wide').parentElement.classList.contains('univer-app-table-scroll')&&!document.querySelector('.univer-app-table-viewer')&&!document.documentElement.classList.contains('univer-app-table-viewing')"))
+            assertEquals("the view has flown back", "false", eval("!!document.querySelector('.univer-app-table-viewer')"))
+
+            // A double tap on the table opens it too; mid-flight it is between its place and the full screen.
+            // Every frame of the flight is recorded: the backdrop's opacity and the table's scale.
+            eval("window.frames_=[];(function f(){var b=document.querySelector('.univer-app-table-viewer-backdrop'),c=document.querySelector('.univer-app-table-viewer-scroll');" +
+                "if(b)frames_.push(b.style.opacity+'|'+(c.style.transform.match(/scale\\(([^)]+)\\)/)||[0,''])[1]);if(frames_.length<400)requestAnimationFrame(f);})()")
+            doubleTap(".univer-app-table-scroll:has(#wide)")
+            assertEquals("true", eval("window.__univerTablesV1.isOpen()"))
+            Thread.sleep(800)
+            val opening = string("frames_.join(' ')")!!.split(' ').filter { it.isNotBlank() }.map { it.substringBefore('|').toDouble() }
+            assertTrue("the view fades in over many frames: $opening", opening.count { it > 0.02 && it < 0.98 } >= 8)
+            assertTrue("and never steps back while opening: $opening", opening.zipWithNext().all { (a, b) -> b >= a - 0.001 })
+            assertEquals(1.0, opening.last(), 0.001)
+            // Pulling it down by a finger follows the finger, then lets go of the view.
+            eval("window.frames_=[];(function f(){var b=document.querySelector('.univer-app-table-viewer-backdrop'),c=document.querySelector('.univer-app-table-viewer-scroll');" +
+                "if(b)frames_.push(b.style.opacity+'|'+(c.style.transform.match(/scale\\(([^)]+)\\)/)||[0,''])[1]);if(frames_.length<400)requestAnimationFrame(f);})()")
+            drag(".univer-app-table-viewer-scroll", 40f, 520f, hold = "tables-viewer-pulled")
+            assertEquals("false", eval("window.__univerTablesV1.isOpen()"))
+            Thread.sleep(900)
+            val leaving = string("frames_.join(' ')")!!.split(' ').filter { it.isNotBlank() }.map { it.substringBefore('|').toDouble() }
+            assertTrue("the backdrop follows the finger and fades out over many frames: $leaving", leaving.count { it > 0.02 && it < 0.98 } >= 8 && leaving.last() < 0.05)
+            assertEquals("true", eval("document.getElementById('wide').parentElement.classList.contains('univer-app-table-scroll')&&!document.querySelector('.univer-app-table-viewer')"))
 
             // Original with the view open: everything returns as the site drew it.
             // The hint shows again on the adapter's next pass after the table is back.

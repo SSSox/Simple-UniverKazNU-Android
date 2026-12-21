@@ -6,7 +6,7 @@
     if (location.origin !== 'https://univer.kaznu.kz' || window.__univerTablesV1) return;
     // A table fitted below SHRUNK offers the full-screen view; in place, fingers zoom it from its fit up to PAGE_MAX.
     var MIN_FIT = 0.4, SHRUNK = 0.8, PAGE_MAX = 3, MIN_ZOOM = 0.25, MAX_ZOOM = 4;
-    var clean = window.__univerDomV1.clean, language = 'ru', viewer = null, fitted = new Map(), fits = new Map(), chosen = new Map(), pinchBoxes = new Set(), pinch = null;
+    var clean = window.__univerDomV1.clean, language = 'ru', viewer = null, fitted = new Map(), fits = new Map(), chosen = new Map(), pinchBoxes = new Set(), pinch = null, tap = null, lastTap = null, leaving = null;
     var SKIP = '.univer-app-cards,.univer-app-courses,.univer-app-materials,.univer-app-document-layout,.univer-app-pairs,.univer-app-nav-table';
     function labels() {
         return language === 'en' ? {expand:'Expand', close:'Close', bigger:'Zoom in', smaller:'Zoom out', fit:'Fit width', table:'Table', zoom:'Zoom'} :
@@ -65,8 +65,27 @@
         box.addEventListener('touchend', pagePinchEnd);
         box.addEventListener('touchcancel', pagePinchEnd);
     }
+    // A double tap on a fitted table opens it full screen. Taps on the site's own controls, links and handlers are theirs.
+    var OWN_TAP = 'a,button,input,select,textarea,label,summary,[onclick],[ondblclick],[role=button]';
+    function pageTapEnd(event) {
+        var box = event.currentTarget, start = tap, touch = event.changedTouches[0];
+        tap = null;
+        if (!start || start.box !== box || event.touches.length || !touch || viewer) { lastTap = null; return; }
+        var now = Date.now(), x = touch.clientX, y = touch.clientY;
+        if (now - start.time > 300 || Math.hypot(x - start.x, y - start.y) > 10 || event.target.closest?.(OWN_TAP)) { lastTap = null; return; }
+        if (lastTap && lastTap.box === box && now - lastTap.time < 320 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30) {
+            lastTap = null;
+            // While the table is away (flying back) the box is empty: nothing to open.
+            var table = boxTable(box);
+            if (table) { event.preventDefault(); open(table); }
+            return;
+        }
+        lastTap = {box:box, time:now, x:x, y:y};
+    }
     function pagePinchStart(event) {
         var box = event.currentTarget, table = boxTable(box);
+        if (event.touches.length === 1) { tap = {box:box, time:Date.now(), x:event.touches[0].clientX, y:event.touches[0].clientY}; return; }
+        tap = null; lastTap = null;
         if (event.touches.length !== 2 || !table || !fits.has(table) || viewer) return;
         event.preventDefault();
         pinch = {box:box, table:table, distance:Math.max(1, distance(event.touches)), zoom:parseFloat(table.style.zoom) || 1, frame:0};
@@ -81,7 +100,8 @@
         p.frame = requestAnimationFrame(function () { p.frame = 0; if (pinch === p) zoomInPlace(p, zoom, x, y); });
     }
     function pagePinchEnd(event) {
-        if (pinch && event.touches.length < 2) { if (pinch.frame) cancelAnimationFrame(pinch.frame); pinch = null; }
+        if (pinch && event.touches.length < 2) { if (pinch.frame) cancelAnimationFrame(pinch.frame); pinch = null; tap = null; return; }
+        if (event.type === 'touchend') pageTapEnd(event); else tap = null;
     }
     function zoomInPlace(p, zoom, x, y) {
         var box = p.box, table = p.table, old = parseFloat(table.style.zoom) || 1;
@@ -156,6 +176,9 @@
         if (event.touches.length === 2) {
             var at = point(event, event.touches);
             v.pinch = {distance:Math.max(1, distance(event.touches)), zoom:v.zoom, x:at.x, y:at.y};
+            // A second finger during a pull turns it into a pinch: the view settles back first.
+            if (v.drag && v.drag.on) settle(v, 0);
+            v.drag = null;
             event.preventDefault();
         }
     }
@@ -172,6 +195,7 @@
         var v = viewer;
         if (!v) return;
         if (v.pinch) { if (event.touches.length < 2) v.pinch = null; v.lastTap = 0; return; }
+        if (v.drag && v.drag.on) { v.lastTap = 0; return; }
         if (event.touches.length || event.changedTouches.length !== 1) return;
         var touch = event.changedTouches[0], now = Date.now(), at = point(event, [touch]);
         if (v.lastTap && now - v.lastTap < 320 && Math.hypot(at.x - v.tapX, at.y - v.tapY) < 30) {
@@ -182,6 +206,105 @@
         }
         v.lastTap = now; v.tapX = at.x; v.tapY = at.y;
     }
+
+    /* Motion. Two values drive the whole view: [p], how far it is open (0 = the table where it stands on the page,
+       1 = full screen), and [y], how far a finger pulls it down. The table's flight, the backdrop and the bar are all
+       drawn from them, so they never drift apart. While a finger is down y follows it 1:1; on release a spring takes
+       over from the finger's speed, and any spring can be caught by a new touch. */
+    function still() {
+        return document.documentElement.classList.contains('univer-app-still') || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    }
+    // Where the table stood on the page, as a scale and offset of the scroller (origin at its top left corner).
+    function measureFlight(v) {
+        var moved = v.scroller.style.transform;
+        v.scroller.style.transform = 'none';
+        var c = v.scroller.getBoundingClientRect(), s = v.stage.getBoundingClientRect(), o = v.origin;
+        v.scroller.style.transform = moved;
+        var k = s.width > 0 && o.width > 0 ? o.width / s.width : 1;
+        v.flight = {k:k, x:o.left - c.left - k * (s.left - c.left), y:o.top - c.top - k * (s.top - c.top), w:c.width};
+    }
+    function draw(v) {
+        var p = v.p, y = v.y, f = v.flight, mix = function (from, to) { return from + (to - from) * p; };
+        var pull = Math.max(0, y), shrink = 1 - Math.min(pull, 600) / 2400, k = mix(f.k, 1) * shrink;
+        var x = mix(f.x, 0) + f.w * mix(f.k, 1) * (1 - shrink) / 2, top = mix(f.y, 0) + y;
+        v.scroller.style.transform = 'translate(' + x.toFixed(2) + 'px,' + top.toFixed(2) + 'px) scale(' + k.toFixed(4) + ')';
+        var shown = Math.max(0, Math.min(1, p)) * (1 - Math.min(1, pull / 420));
+        v.backdrop.style.opacity = shown.toFixed(3);
+        v.bar.style.opacity = shown.toFixed(3);
+        v.bar.style.transform = 'translateY(' + ((1 - Math.min(1, Math.max(0, p))) * -24 - pull * 0.15).toFixed(2) + 'px)';
+    }
+    // A damped spring per value (mass 1), stepped in 4 ms slices so a slow frame does not overshoot.
+    var SETTLE = {k:220, c:29.7}, BACK = {k:420, c:33};
+    function animate(v, targets, done) {
+        if (v.raf) cancelAnimationFrame(v.raf);
+        v.targets = targets; v.done = done || null;
+        var last = 0;
+        var step = function (time) {
+            var dt = last ? Math.min(0.064, (time - last) / 1000) : 1 / 60, moving = false;
+            last = time;
+            Object.keys(v.targets).forEach(function (key) {
+                var t = v.targets[key], spring = t.spring, rest = key === 'p' ? 0.003 : 0.5;
+                for (var left = dt; left > 0; left -= 0.004) {
+                    var h = Math.min(0.004, left), force = -spring.k * (v[key] - t.to) - spring.c * v['v' + key];
+                    v['v' + key] += force * h; v[key] += v['v' + key] * h;
+                }
+                if (Math.abs(v[key] - t.to) < rest && Math.abs(v['v' + key]) < rest * 10) { v[key] = t.to; v['v' + key] = 0; } else moving = true;
+            });
+            draw(v);
+            if (moving) { v.raf = requestAnimationFrame(step); return; }
+            v.raf = 0;
+            var finish = v.done; v.done = null;
+            if (finish) finish();
+        };
+        v.raf = requestAnimationFrame(step);
+    }
+    function stop(v) {
+        if (v.raf) cancelAnimationFrame(v.raf);
+        v.raf = 0; v.done = null;
+    }
+    // Pulling down from the top of the table (or by the bar) takes the view away; a short pull springs back.
+    function dragStart(event) {
+        var v = viewer;
+        if (!v || event.touches.length !== 1 || event.target.closest?.('button')) { if (v) v.drag = null; return; }
+        var touch = event.touches[0];
+        v.drag = {x:touch.clientX, y:touch.clientY, top:v.scroller.scrollTop <= 0 || v.bar.contains(event.target), on:false, base:0, samples:[]};
+    }
+    function dragMove(event) {
+        var v = viewer, d = v && v.drag;
+        if (!d || v.pinch || event.touches.length !== 1) { if (v) v.drag = d && d.on ? d : null; return; }
+        var touch = event.touches[0], dx = touch.clientX - d.x, dy = touch.clientY - d.y;
+        if (!d.on) {
+            if (!d.top || dy < 6 || dy < Math.abs(dx) * 1.2) { if (Math.abs(dx) > 10 || dy < -10) v.drag = null; return; }
+            d.on = true; d.y = touch.clientY; d.base = v.y;
+            stop(v); v.vy = 0;
+            v.overlay.classList.add('univer-app-table-viewer-pulling');
+        }
+        if (event.cancelable) event.preventDefault();
+        var y = d.base + touch.clientY - d.y;
+        // Past the top it resists: there is nothing above to pull to.
+        v.y = y < 0 ? y * 0.2 : y;
+        d.samples.push({t:event.timeStamp || Date.now(), y:touch.clientY});
+        if (d.samples.length > 6) d.samples.shift();
+        draw(v);
+    }
+    function dragEnd(event) {
+        var v = viewer, d = v && v.drag;
+        if (!d || event.touches.length) return;
+        v.drag = null;
+        if (!d.on) return;
+        v.overlay.classList.remove('univer-app-table-viewer-pulling');
+        var first = d.samples[0], last = d.samples[d.samples.length - 1];
+        var speed = first && last && last.t > first.t ? (last.y - first.y) / (last.t - first.t) * 1000 : 0;
+        // A pull past ~120 px, or a flick, lets go; the view keeps the finger's speed as it leaves.
+        if (v.y > Math.min(120, window.innerHeight * 0.15) || speed > 500 && v.y > 16) { v.vy = speed; close(); return; }
+        settle(v, speed);
+    }
+    // Back to fully open; a pull may have caught the opening flight half way, so p goes on to 1 as well.
+    function settle(v, speed) {
+        v.overlay.classList.remove('univer-app-table-viewer-pulling');
+        v.vy = speed;
+        animate(v, {p:{to:1, spring:SETTLE}, y:{to:0, spring:still() ? SETTLE : BACK}});
+    }
     function keydown(event) {
         if (event.key === 'Escape' && viewer) { event.preventDefault(); close(); }
     }
@@ -189,11 +312,13 @@
         if (viewer && viewer.fitted) setZoom(fitZoom(), true);
     }
     function open(table) {
+        finishLeaving();
         if (viewer || !table || !table.isConnected || !document.documentElement.classList.contains('univer-mobile')) return false;
         var text = labels(), name = title(table);
         var overlay = document.createElement('div');
         overlay.className = 'univer-app-table-viewer'; overlay.setAttribute('role', 'dialog');
         overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', name);
+        var backdrop = document.createElement('div'); backdrop.className = 'univer-app-table-viewer-backdrop';
         var bar = document.createElement('div'); bar.className = 'univer-app-table-viewer-bar';
         var heading = document.createElement('div'); heading.className = 'univer-app-table-viewer-title'; heading.textContent = name;
         var closeButton = button('close', text.close, '✕');
@@ -209,17 +334,23 @@
         var stage = document.createElement('div'); stage.className = 'univer-app-table-scroll univer-app-table-viewer-stage';
         var home = document.createComment('univer-table-home');
         var zoom = fitted.has(table) ? fitted.get(table) : table.style.zoom;
+        // The flight starts from the table as it is drawn on the page; its box keeps that height, so nothing below jumps.
+        var origin = table.getBoundingClientRect(), box = table.parentElement, held = box.style.minHeight;
+        var boxHeight = box.getBoundingClientRect().height;
         mutate(function () {
             if (fitted.has(table)) { fitted.delete(table); table.classList.remove('univer-app-table-fitted'); }
             table.style.zoom = zoom;
             // The table keeps the width (and so the line breaks) it has on the page.
             stage.style.setProperty('width', Math.ceil(table.getBoundingClientRect().width) + 'px', 'important');
-            table.before(home); stage.appendChild(table); scroller.appendChild(stage); overlay.append(bar, scroller);
+            box.style.minHeight = boxHeight + 'px';
+            table.before(home); stage.appendChild(table); scroller.appendChild(stage); overlay.append(backdrop, bar, scroller);
             document.body.appendChild(overlay);
             document.documentElement.classList.add('univer-app-table-viewing');
         });
-        viewer = {table:table, home:home, overlay:overlay, scroller:scroller, stage:stage, level:level, smaller:smaller,
-            bigger:bigger, fit:fitButton, zoom:1, fitted:true, pinch:null, lastTap:0, frame:0, focus:document.activeElement};
+        viewer = {table:table, home:home, box:box, held:held, overlay:overlay, backdrop:backdrop, bar:bar, scroller:scroller,
+            stage:stage, level:level, smaller:smaller, bigger:bigger, fit:fitButton, zoom:1, fitted:true, pinch:null, lastTap:0,
+            frame:0, focus:document.activeElement, origin:origin, p:0, vp:0, y:0, vy:0, raf:0, drag:null};
+        var v = viewer;
         closeButton.addEventListener('click', function () { close(); });
         smaller.addEventListener('click', function () { if (viewer) setZoom(viewer.zoom / 1.25, false); });
         bigger.addEventListener('click', function () { if (viewer) setZoom(viewer.zoom * 1.25, false); });
@@ -228,20 +359,45 @@
         scroller.addEventListener('touchmove', touchMove, {passive:false});
         scroller.addEventListener('touchend', touchEnd, {passive:false});
         scroller.addEventListener('touchcancel', touchEnd, {passive:false});
+        overlay.addEventListener('touchstart', dragStart, {passive:true});
+        overlay.addEventListener('touchmove', dragMove, {passive:false});
+        overlay.addEventListener('touchend', dragEnd);
+        overlay.addEventListener('touchcancel', dragEnd);
         document.addEventListener('keydown', keydown, true);
         window.addEventListener('resize', resize);
         setZoom(fitZoom(), true, 0, 0);
         scroller.scrollLeft = 0; scroller.scrollTop = 0;
+        measureFlight(v);
+        if (still()) { v.p = 1; draw(v); } else { draw(v); animate(v, {p:{to:1, spring:SETTLE}}); }
         closeButton.focus({preventScroll:true});
         return true;
     }
-    function close() {
+    // The view flies back onto the table's place on the page, then the table goes home. Back and Original never wait:
+    // [viewer] is cleared at once, and a view still leaving is finished on the spot by the next open() or release().
+    function close(now) {
         var v = viewer;
         if (!v) return false;
         viewer = null;
         if (v.frame) cancelAnimationFrame(v.frame);
         document.removeEventListener('keydown', keydown, true);
         window.removeEventListener('resize', resize);
+        v.overlay.classList.add('univer-app-table-viewer-leaving');
+        v.overlay.classList.remove('univer-app-table-viewer-pulling');
+        v.drag = null;
+        leaving = v;
+        if (now || still() || !v.box.isConnected) { stop(v); finishLeaving(); return true; }
+        // The table may be zoomed or scrolled by now: the flight back is measured from where it is.
+        measureFlight(v);
+        animate(v, {p:{to:0, spring:SETTLE}, y:{to:0, spring:SETTLE}}, finishLeaving);
+        // A page whose frames stall (hidden, busy) still gets its table back.
+        v.timer = setTimeout(finishLeaving, 1000);
+        return true;
+    }
+    function finishLeaving() {
+        var v = leaving;
+        if (!v) return;
+        leaving = null;
+        stop(v); clearTimeout(v.timer);
         var hint = null;
         mutate(function () {
             var box = v.home.parentNode;
@@ -252,17 +408,18 @@
                 hint = box.__univerHint || null;
                 if (hint) hint.hidden = false;
             }
+            v.box.style.minHeight = v.held;
             v.overlay.remove();
             document.documentElement.classList.remove('univer-app-table-viewing');
         });
         // Focus returns to what opened the view, else to this table's own "Expand" (never another table's).
         var opener = hint && hint.isConnected ? hint.querySelector('.univer-app-table-open') : null;
         try { (v.focus && v.focus.isConnected && v.focus !== document.body ? v.focus : opener)?.focus({preventScroll:true}); } catch (_) { }
-        return true;
     }
     // Original layout: the table goes home and every fitted table gets its own zoom back.
     function release() {
-        close();
+        close(true);
+        finishLeaving();
         fitted.forEach(function (zoom, table) { table.style.zoom = zoom; table.classList.remove('univer-app-table-fitted'); });
         fitted.clear(); fits.clear(); chosen.clear(); pinch = null;
         pinchBoxes.forEach(function (box) {
