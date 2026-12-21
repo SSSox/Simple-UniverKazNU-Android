@@ -32,6 +32,7 @@
             grades:'Grade scale', otherMarks:'Other marks', zeroShow:function (n) { return 'Show categories without credits (' + n + ')'; },
             zeroHide:'Hide categories without credits', zeroAll:'Credits are not split into categories yet', files:function (n) { return n + (n === 1 ? ' file' : ' files'); },
             courses:function (n) { return n + (n === 1 ? ' course' : ' courses'); }, credits:function (n) { return n + (n === 1 ? ' credit' : ' credits'); },
+            docLanguage:'Document language', semesters:'Semesters', noGrades:'No grades yet', noRecords:'No records', signatures:'Signatures',
             days:function (n) { return n === 1 ? 'day' : 'days'; }, hours:'h', minutes:'min', inDays:function (n) { return 'in ' + n + ' ' + (n === 1 ? 'day' : 'days'); },
             months:['January','February','March','April','May','June','July','August','September','October','November','December'],
             short:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
@@ -48,6 +49,7 @@
             grades:'Бағалау шкаласы', otherMarks:'Басқа белгілер', zeroShow:function (n) { return 'Кредитсіз санаттарды көрсету (' + n + ')'; },
             zeroHide:'Кредитсіз санаттарды жасыру', zeroAll:'Кредиттер санаттарға әлі бөлінбеген', files:function (n) { return n + ' файл'; },
             courses:function (n) { return n + ' пән'; }, credits:function (n) { return n + ' кредит'; },
+            docLanguage:'Құжат тілі', semesters:'Семестрлер', noGrades:'Бағалар әлі жоқ', noRecords:'Жазбалар жоқ', signatures:'Қолдар',
             days:function () { return 'күн'; }, hours:'сағ', minutes:'мин', inDays:function (n) { return n + ' күннен кейін'; },
             months:['қаңтар','ақпан','наурыз','сәуір','мамыр','маусым','шілде','тамыз','қыркүйек','қазан','қараша','желтоқсан'],
             short:['қаң','ақп','нау','сәу','мам','мау','шіл','там','қыр','қаз','қар','жел'],
@@ -65,6 +67,7 @@
             zeroHide:'Скрыть категории без кредитов', zeroAll:'Кредиты по категориям пока не распределены', files:function (n) { return n + ' ' + plural(n, 'файл', 'файла', 'файлов'); },
             courses:function (n) { return n + ' ' + plural(n, 'дисциплина', 'дисциплины', 'дисциплин'); },
             credits:function (n) { return n + ' ' + plural(n, 'кредит', 'кредита', 'кредитов'); },
+            docLanguage:'Язык документа', semesters:'Семестры', noGrades:'Оценок пока нет', noRecords:'Нет записей', signatures:'Подписи',
             days:function (n) { return plural(n, 'день', 'дня', 'дней'); }, hours:'ч', minutes:'мин',
             inDays:function (n) { return 'через ' + n + ' ' + plural(n, 'день', 'дня', 'дней'); },
             months:['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'],
@@ -350,16 +353,19 @@
         onTap(button, function () { deliver('univer-calendar:', message); });
         return button;
     }
-    // The coming exams (or midterms, by the page) go to the app for its reminders, as local wall-clock times. The list
-    // replaces the app's copy of this kind, so it is sent whenever it changes, an empty one included; consultations are
-    // not exams. Never sent without the app's keyed sender (Original layout, frames).
+    // The coming exams (or midterms, by the page) go to the app, as local wall-clock times: exams for its reminders, and with
+    // the consultations (marked `consult`, never reminded of) for the widget and the offline schedule once the term's classes
+    // are over. The list replaces the app's copy of this kind, so it is sent whenever it changes, an empty one included. Never
+    // sent without the app's keyed sender (Original layout, frames).
     var sentExams = '';
     function saveExams(items, midterm) {
         if (typeof __univerNative !== 'function') return;
         var now = Date.now(), kind = midterm ? 'midterm' : 'exam', two = function (n) { return String(n).padStart(2, '0'); };
-        var coming = items.filter(function (item) { return item.kind !== 'consult' && item.at.getTime() > now; }).slice(0, 60).map(function (item) {
-            return {kind:kind, subject:item.name.slice(0, 200), start:item.at.getFullYear() + '-' + two(item.at.getMonth() + 1) + '-' + two(item.at.getDate()) + 'T' + hhmm(item.at),
+        var coming = items.filter(function (item) { return item.at.getTime() > now; }).slice(0, 60).map(function (item) {
+            var entry = {kind:kind, subject:item.name.slice(0, 200), start:item.at.getFullYear() + '-' + two(item.at.getMonth() + 1) + '-' + two(item.at.getDate()) + 'T' + hhmm(item.at),
                 place:item.place.slice(0, 200)};
+            if (item.kind === 'consult') entry.consult = true;
+            return entry;
         }).filter(function (item) { return item.subject; });
         var message = 'univer-exams:' + JSON.stringify({v:1, kind:kind, items:coming});
         if (message === sentExams) return;
@@ -833,14 +839,17 @@
         teacherRead = {state:'wait', language:language, kept:keptTeachers()};
         var entry = teacherRead;
         if (typeof fetch !== 'function' || typeof DOMParser !== 'function') { entry.state = 'fail'; return entry; }
-        fetch('/student/recbook/', {credentials:'same-origin', redirect:'error', cache:'no-store'}).then(function (response) {
+        // A read the server leaves unanswered ends at its deadline, body included; a page past 4 MiB is not read.
+        var abort = typeof AbortController === 'function' ? new AbortController() : null;
+        var timer = abort && setTimeout(function () { abort.abort(); }, 15000);
+        fetch('/student/recbook/', {credentials:'same-origin', redirect:'error', cache:'no-store', signal:abort ? abort.signal : undefined}).then(function (response) {
             if (!response.ok) throw new Error('status');
-            return response.text();
+            return dom.boundedText(response, 4 * 1024 * 1024);
         }).then(function (text) {
             var doc = new DOMParser().parseFromString(text, 'text/html');
             if (doc.querySelector('#login_frm')) throw new Error('signed out');
             var table = Array.from(doc.querySelectorAll('table')).find(function (t) { return recordRows(t); });
-            var data = table && recordRows(table), term = data && data.terms[data.terms.length - 1], byName = {}, list = [];
+            var data = table && recordRows(table), term = data && data.terms[data.terms.length - 1], byName = Object.create(null), list = [];
             (term ? term.courses : []).forEach(function (c) {
                 var name = c.teacher.trim(); if (!name) return;
                 if (!byName[name]) list.push(byName[name] = {name:name, courses:[]});
@@ -850,7 +859,7 @@
             if (entry !== teacherRead) return;
             if (data) sendCopy('recbook', recordCopy(data));
             if (list.length) keepTeachers(entry.term, list);
-        }).catch(function () { entry.state = 'fail'; }).then(function () { if (page === 'advisor' && entry === teacherRead) quiet(teachers); });
+        }).catch(function () { entry.state = 'fail'; }).then(function () { clearTimeout(timer); if (page === 'advisor' && entry === teacherRead) quiet(teachers); });
         return entry;
     }
     function teachers() {
@@ -1079,6 +1088,335 @@
         views.recbook = {name:'recbook', node:box, signature:signature, marks:[[holder, 'univer-scr-source']]};
     }
 
+    /* Transcript and individual study plan (/student/transcript/, /student/iup/…; print documents without #l4, seen live
+       22 Dec 2026). On a phone their tables shrank to unreadable columns between rows of blanks kept for the paper. Each
+       becomes a page of cards read from the site's own cells: who the document is about, then the terms with a card per
+       course; a section without records is named in one line instead of an empty table. Columns are found by shape
+       (cell counts, the numbering row, the site's own classes), never by words, so every document language reads alike.
+       The site's table stays in the page, hidden on screen and whole in print and in Original. */
+    var DOC_PATH = /^\/student\/(?:transcript|iup)(?:\/\d+)*\/?$/i;
+    function docLinks(scope, test) {
+        return Array.from(scope.querySelectorAll('a[href]')).filter(function (a) {
+            return !a.closest('.univer-scr-view') && DOC_PATH.test(a.getAttribute('href')) && test.test(clean(a));
+        }).map(function (a) { return {text:clean(a).replace(/[\[\]]/g, ''), href:a.getAttribute('href')}; });
+    }
+    function linkRow(label, links, upper) {
+        var row = el('nav', 'univer-scr-doc-links'); row.setAttribute('aria-label', label);
+        row.appendChild(el('span', 'univer-scr-doc-links-label', label));
+        links.forEach(function (link) {
+            var a = el('a', 'univer-scr-doc-link', upper ? link.text.toUpperCase() : link.text); a.setAttribute('href', link.href);
+            if (link.current) a.setAttribute('aria-current', 'true');
+            row.appendChild(a);
+        });
+        return row;
+    }
+    // Label and value cells side by side, as both documents print the student's details.
+    function pairsOf(table) {
+        var pairs = [];
+        ownRows(table).forEach(function (row) {
+            for (var i = 0; i + 1 < row.cells.length; i += 2) {
+                var label = clean(row.cells[i]).replace(/\s*:$/, ''), value = clean(row.cells[i + 1]);
+                if (label && value) pairs.push([label, value]);
+            }
+        });
+        return pairs;
+    }
+    function pairList(pairs) {
+        var list = el('dl', 'univer-scr-doc-pairs');
+        pairs.forEach(function (pair) {
+            var item = el('div', 'univer-scr-doc-pair'); item.append(el('dt', '', pair[0]), el('dd', '', pair[1])); list.appendChild(item);
+        });
+        return list;
+    }
+    function sentence(text) { return text ? text.charAt(0) + text.slice(1).toLocaleLowerCase() : ''; }
+    function nested(table) { return Array.from(table.querySelectorAll('table')).filter(function (t) { return !t.closest('.univer-scr-view'); }); }
+    function docCard(name, chip, bandValue) {
+        var card = el('li', 'univer-scr-doc-course'), top = el('div', 'univer-scr-doc-top');
+        top.appendChild(el('h4', 'univer-scr-doc-name', name));
+        if (chip) {
+            var grade = el('span', 'univer-scr-doc-chip', chip);
+            var band = bandValue ? dom.scoreBand(bandValue, '100') : null; if (band) grade.dataset.band = band.band;
+            top.appendChild(grade);
+        }
+        card.appendChild(top);
+        return card;
+    }
+    function docLine(card, label, value) {
+        if (!value) return;
+        var p = el('p', 'univer-scr-doc-line'); if (label) p.appendChild(el('span', 'univer-scr-doc-label', label));
+        p.appendChild(document.createTextNode(value)); card.appendChild(p);
+    }
+    function termHead(title, courses) {
+        var head = el('div', 'univer-scr-doc-head'), credits = courses.reduce(function (sum, c) { var n = number(c.credits); return isFinite(n) ? sum + n : sum; }, 0);
+        head.appendChild(el('h3', 'univer-scr-doc-title', title));
+        if (courses.length) head.appendChild(el('p', 'univer-scr-doc-sum', words().courses(courses.length) + ' · ' + words().credits(Math.round(credits * 100) / 100)));
+        return head;
+    }
+    function showDoc(name, box, signature, sources) {
+        sources[0].before(box);
+        sources.forEach(function (node) { mark(node, 'univer-scr-source'); });
+        views[name] = {name:name, node:box, signature:signature, marks:sources.map(function (node) { return [node, 'univer-scr-source']; })};
+    }
+    function sameDoc(name, signature, anchor) {
+        var view = views[name];
+        return !!view && view.signature === signature && view.node.isConnected && view.node.nextElementSibling === anchor;
+    }
+
+    // The transcript's grade table prints two halves side by side, each numbered 1–8: №, code, course, credits, ECTS and
+    // the grade in per cent, as a letter and in points. A row of one wide cell opens a term, a row of two closes a year.
+    function transcriptTerms(table) {
+        var rows = ownRows(table), at = rows.findIndex(function (row) {
+            return row.cells.length === 16 && Array.from(row.cells).every(function (cell, i) { return clean(cell) === String(i % 8 + 1); });
+        });
+        if (at < 1) return null;
+        var left = [], right = [];
+        rows.slice(at + 1).forEach(function (row) {
+            var span = 0, a = [], b = [];
+            Array.from(row.cells).forEach(function (cell) { (span < 8 ? a : b).push(cell); span += cell.colSpan || 1; });
+            left.push(a); right.push(b);
+        });
+        var terms = [], term = null;
+        left.concat(right).forEach(function (cells) {
+            var v = cells.map(clean);
+            if (cells.length === 1) { if (v[0]) terms.push(term = {title:v[0], courses:[], notes:[]}); return; }
+            if (cells.length === 8 && v[2]) {
+                if (!term) terms.push(term = {title:'', courses:[], notes:[]});
+                term.courses.push({code:v[1], name:v[2], credits:v[3], ects:v[4], percent:v[5], letter:v[6], points:v[7]});
+                return;
+            }
+            var note = v.filter(Boolean).join(' ').replace(/\s*;\s*/g, ' · ');
+            if (note && term) term.notes.push(note);
+        });
+        return terms;
+    }
+    // Any other table of the transcript: its heading rows name the columns, each filled row is a record.
+    function recordsOf(table) {
+        var rows = ownRows(table); if (!rows.length) return [];
+        var depth = Math.min(rows.length, Math.max.apply(null, Array.from(rows[0].cells, function (cell) { return cell.rowSpan || 1; })));
+        var labels = [], below = depth > 1 ? Array.from(rows[1].cells, clean) : [];
+        Array.from(rows[0].cells).forEach(function (cell) {
+            var text = clean(cell), span = cell.colSpan || 1;
+            if (span > 1 && below.length) for (var i = 0; i < span; i++) labels.push((text + ' ' + (below.shift() || '')).trim());
+            else for (var j = 0; j < span; j++) labels.push(text);
+        });
+        return rows.slice(depth).map(function (row) {
+            return Array.from(row.cells, function (cell, i) { return [labels[i] || '', clean(cell)]; }).filter(function (pair) { return pair[1]; });
+        }).filter(function (record) { return record.length; });
+    }
+    // The grade scale: a traditional grade spans several letters; each row gets its own.
+    function scaleRows(table) {
+        var carry = '', left = 0;
+        return ownRows(table).slice(1).map(function (row) {
+            var cells = Array.from(row.cells), v = cells.map(clean);
+            if (cells.length === 1) return {title:v[0]};
+            if (cells.length >= 4) { carry = v[3]; left = (cells[3].rowSpan || 1) - 1; }
+            else if (left > 0) left--; else carry = '';
+            return {letter:v[0], points:v[1], percent:v[2], word:carry};
+        }).filter(function (row) { return row.title || row.letter; });
+    }
+    function transcriptData(outer, grades) {
+        var rows = ownRows(outer), at = rows.findIndex(function (row) { return row.contains(grades); });
+        var info = nested(outer).find(function (t) { return t !== grades && (t.compareDocumentPosition(grades) & Node.DOCUMENT_POSITION_FOLLOWING) && !t.contains(grades); });
+        var data = {title:'', pairs:info ? pairsOf(info) : [], terms:transcriptTerms(grades), facts:[], sections:[], notes:[], scale:[]};
+        var infoRow = info ? rows.findIndex(function (row) { return row.contains(info); }) : -1;
+        if (infoRow > 0) data.title = sentence(clean(rows[infoRow - 1]));
+        var pending = null;
+        function flush() {
+            if (!pending) return;
+            // A bold line is a figure of the document (GPA, credits earned); a line left for a pen is not.
+            if (pending.bold && !/:$/.test(pending.text)) data.facts.push(pending.text);
+            else if (!pending.bold && !/_{3,}/.test(pending.text)) data.notes.push(pending.text);
+            pending = null;
+        }
+        rows.slice(at + 1).forEach(function (row) {
+            if (row.querySelector('.noprint,.signers')) { flush(); return; }
+            var table = row.querySelector('table'), text = clean(row);
+            if (table) {
+                if (table.querySelector('th')) { flush(); data.scale = scaleRows(table); return; }
+                var title = pending ? pending.text.replace(/\s*:$/, '') : ''; pending = null;
+                var lead = table.querySelector('td[rowspan]');
+                // The count of courses by grade has no heading row: a leading cell, then a number and its grade.
+                if (lead && lead.colSpan > 1) {
+                    data.sections.push({title:title, lines:[clean(lead)].concat(ownRows(table).map(function (r) {
+                        var v = Array.from(r.cells).filter(function (c) { return c !== lead; }).map(clean).filter(Boolean);
+                        return v.reverse().join(' — ');
+                    }).filter(Boolean))});
+                } else data.sections.push({title:title, records:recordsOf(table)});
+                return;
+            }
+            if (!text) return;
+            flush(); pending = {text:text, bold:!!row.querySelector('b,strong')};
+        });
+        flush();
+        return data;
+    }
+    function transcript() {
+        var found = null;
+        Array.from(document.querySelectorAll('body table')).some(function (t) {
+            if (t.closest('.univer-scr-view') || t.querySelector('table') || !transcriptTerms(t)) return false;
+            found = t; return true;
+        });
+        var outer = found && found.parentElement ? found.parentElement.closest('table') : null;
+        if (!outer) { forget('transcript'); return; }
+        var data = transcriptData(outer, found), w = words(), holder = holderOf(outer);
+        var languages = docLinks(document.body, /^\[?(kz|ru|en)\]?$/i);
+        var bar = Array.from(document.querySelectorAll('body>.noprint')).filter(function (node) { return node.querySelector('a[href]') && !node.contains(outer); });
+        var sources = [holder].concat(bar);
+        sources.sort(function (a, b) { return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1; });
+        var signature = language + '|' + JSON.stringify([data, languages]);
+        if (sameDoc('transcript', signature, sources[0])) return;
+        forget('transcript');
+        var box = create('section', 'univer-scr-view univer-scr-doc univer-scr-doc-transcript');
+        var intro = el('header', 'univer-scr-doc-intro'), person = data.pairs.length ? data.pairs[0][1] : '';
+        if (data.title) intro.appendChild(el('p', 'univer-scr-doc-kind', data.title));
+        if (person) intro.appendChild(el('h2', 'univer-scr-doc-person', person));
+        var stats = [], lines = [];
+        data.facts.forEach(function (fact) {
+            var m = fact.match(/^([A-Za-zА-Яа-яЁёӘ-ӯ .]{1,24}?)\s*:?\s*(\d+(?:[.,]\d+)?)$/);
+            if (m) stats.push([m[1].trim(), m[2]]); else lines.push(fact);
+        });
+        if (stats.length) {
+            var tiles = el('dl', 'univer-scr-doc-stats');
+            stats.forEach(function (stat) { var tile = el('div', 'univer-scr-doc-stat'); tile.append(el('dt', '', stat[0]), el('dd', '', stat[1])); tiles.appendChild(tile); });
+            intro.appendChild(tiles);
+        }
+        lines.forEach(function (line) { intro.appendChild(el('p', 'univer-scr-doc-fact', line)); });
+        if (data.pairs.length > 1) intro.appendChild(pairList(data.pairs.slice(1)));
+        box.appendChild(intro);
+        data.terms.forEach(function (term) {
+            var section = el('section', 'univer-scr-doc-term'), list = el('ul', 'univer-scr-doc-list');
+            if (term.title) section.appendChild(termHead(term.title, term.courses));
+            term.courses.forEach(function (c) {
+                var card = docCard(c.name, [c.percent, c.letter, c.points].filter(Boolean).join(' · '), c.percent);
+                var credits = isFinite(number(c.credits)) ? w.credits(number(c.credits)) : c.credits;
+                docLine(card, '', [c.code, credits, c.ects ? 'ECTS ' + c.ects : ''].filter(Boolean).join(' · '));
+                list.appendChild(card);
+            });
+            if (term.courses.length) section.appendChild(list); else section.appendChild(el('p', 'univer-scr-doc-none', w.noGrades));
+            term.notes.forEach(function (note) { section.appendChild(el('p', 'univer-scr-doc-note', note)); });
+            box.appendChild(section);
+        });
+        var empty = [];
+        data.sections.forEach(function (part) {
+            if (part.records && !part.records.length) { if (part.title) empty.push(part.title); return; }
+            var section = el('section', 'univer-scr-doc-term'); if (part.title) section.appendChild(el('h3', 'univer-scr-doc-title', part.title));
+            var list = el('ul', 'univer-scr-doc-list');
+            if (part.lines) { var only = el('li', 'univer-scr-doc-course'); part.lines.forEach(function (line) { docLine(only, '', line); }); list.appendChild(only); }
+            else part.records.forEach(function (record) {
+                var card = el('li', 'univer-scr-doc-course'); record.forEach(function (pair) { docLine(card, pair[0], pair[1]); }); list.appendChild(card);
+            });
+            section.appendChild(list); box.appendChild(section);
+        });
+        if (empty.length) box.appendChild(el('p', 'univer-scr-doc-none', w.noRecords + ': ' + empty.map(function (t) { return t.charAt(0).toLocaleLowerCase() + t.slice(1); }).join(', ')));
+        if (data.scale.length) {
+            var fold = el('details', 'univer-scr-doc-fold'), body = el('ul', 'univer-scr-doc-scale');
+            fold.appendChild(el('summary', '', w.grades));
+            data.scale.forEach(function (row) {
+                if (row.title) { body.appendChild(el('li', 'univer-scr-doc-scale-title', row.title)); return; }
+                var li = el('li'); li.append(el('b', '', row.letter), el('span', '', [row.points, row.percent].filter(function (v) { return v && v !== '-'; }).join(' · ')), el('span', 'univer-scr-doc-scale-word', row.word));
+                body.appendChild(li);
+            });
+            fold.appendChild(body);
+            data.notes.forEach(function (note) { fold.appendChild(el('p', 'univer-scr-doc-note', note)); });
+            box.appendChild(fold);
+        } else data.notes.forEach(function (note) { box.appendChild(el('p', 'univer-scr-doc-note', note)); });
+        if (languages.length) box.appendChild(linkRow(w.docLanguage, languages, true));
+        showDoc('transcript', box, signature, sources);
+    }
+
+    // The study plan's course table: a heading row per term (the site's tr.capt), a wide row per module, and eight cells
+    // per course: №, name, credits, weekly lecture, seminar and laboratory credits, the teachers by class type, the control.
+    function planTerms(table) {
+        var terms = [], term = null, kinds = [], labels = [];
+        ownRows(table).forEach(function (row) {
+            var cells = Array.from(row.cells), v = cells.map(clean), capt = row.classList.contains('capt');
+            if (cells.length === 1) {
+                if (!v[0]) return;
+                if (capt) terms.push(term = {title:v[0], items:[], courses:[]}); else if (term) term.items.push({module:v[0]});
+                return;
+            }
+            if (capt) { if (cells.length === 3) kinds = v; else labels = v; return; }
+            if (cells.length !== 8 || !/^\d+$/.test(v[0]) || !v[1]) return;
+            if (!term) terms.push(term = {title:'', items:[], courses:[]});
+            var people = [], text = '';
+            Array.from(cells[6].childNodes).concat([document.createElement('br')]).forEach(function (node) {
+                if (node.nodeName !== 'BR') { text += node.textContent; return; }
+                var line = text.replace(/\s+/g, ' ').trim(), cut = line.indexOf(':'); text = '';
+                if (!line) return;
+                var name = cut < 0 ? line : line.slice(cut + 1).trim(), kind = cut < 0 ? '' : line.slice(0, cut).trim();
+                var known = people.find(function (p) { return p.name === name; });
+                if (!known) people.push(known = {name:name, kinds:[]});
+                if (kind) known.kinds.push(kind);
+            });
+            var course = {name:v[1], credits:v[2], hours:[v[3], v[4], v[5]], people:people, control:v[7].replace(/^\[\s*(.*?)\s*\]\s*(?:\(\s*\d+\s*\))?$/, '$1')};
+            term.items.push({course:course}); term.courses.push(course);
+        });
+        terms = terms.filter(function (t) { return t.courses.length; });
+        return terms.length ? {terms:terms, kinds:kinds, control:labels[labels.length - 1] || ''} : null;
+    }
+    function studyPlan() {
+        var found = null, plan = null;
+        Array.from(document.querySelectorAll('body table')).some(function (t) {
+            if (t.closest('.univer-scr-view') || t.querySelector('table')) return false;
+            plan = planTerms(t); if (plan) found = t; return !!plan;
+        });
+        var outer = found && found.parentElement ? found.parentElement.closest('table') : null;
+        if (!outer) { forget('iup'); return; }
+        var w = words(), holder = holderOf(outer), rows = ownRows(outer);
+        var info = nested(outer).find(function (t) { return t !== found && !t.querySelector('table') && t.querySelector('td.line') && !t.closest('.signers') && !t.querySelector('.signers'); });
+        var top = outer.querySelector('.noprint'), status = top ? clean(top.querySelector('b,strong') || '') : '';
+        var captions = Array.from(outer.querySelectorAll('td.capt')).filter(function (cell) { return cell.closest('table') === outer; }).map(clean).filter(Boolean);
+        var approved = clean(outer.querySelector('tr.head4') || '');
+        var pairs = info ? pairsOf(info) : [];
+        var languages = docLinks(outer, /^\[?(kz|ru|en)\]?$/i), spans = docLinks(outer, /^\d+\s*[-–]\s*\d+$/);
+        // The pair of terms on screen: the details row lists them («1, 2»), the links name them «1-2».
+        var shown = pairs.map(function (pair) { return pair[1]; }).find(function (value) { return /^\d+\s*,\s*\d+$/.test(value); });
+        spans.forEach(function (link) { link.current = !!shown && link.text.replace(/\D+/g, ',') === shown.replace(/\s+/g, ''); });
+        var signers = Array.from(outer.querySelectorAll('td.signers>div,tr.signers>td>div')).map(function (node) {
+            return Array.from(node.children, clean).filter(Boolean);
+        }).filter(function (parts) { return parts.length > 1; });
+        var data = {status:status, captions:captions, approved:approved, pairs:pairs, plan:plan, signers:signers};
+        var signature = language + '|' + JSON.stringify([data, languages, spans]);
+        if (sameDoc('iup', signature, holder)) return;
+        forget('iup');
+        var box = create('section', 'univer-scr-view univer-scr-doc univer-scr-doc-iup');
+        var intro = el('header', 'univer-scr-doc-intro');
+        if (captions[0]) intro.appendChild(el('p', 'univer-scr-doc-kind', sentence(captions[0])));
+        if (captions.length > 2) intro.appendChild(el('h2', 'univer-scr-doc-person', captions[captions.length - 1]));
+        var meta = [captions.length > 1 ? captions[1] : '', status].filter(Boolean);
+        if (meta.length) {
+            var line = el('p', 'univer-scr-doc-meta');
+            meta.forEach(function (text, i) { line.appendChild(el('span', i === meta.length - 1 && status ? 'univer-scr-doc-status' : '', text)); });
+            intro.appendChild(line);
+        }
+        if (pairs.length) intro.appendChild(pairList(pairs));
+        box.appendChild(intro);
+        if (spans.length > 1) box.appendChild(linkRow(w.semesters, spans, false));
+        plan.terms.forEach(function (term) {
+            var section = el('section', 'univer-scr-doc-term'), list = null;
+            if (term.title || term.courses.length) section.appendChild(termHead(term.title || w.semesters, term.courses));
+            term.items.forEach(function (item) {
+                if (item.module) { section.appendChild(el('p', 'univer-scr-doc-module', item.module)); list = null; return; }
+                if (!list) { list = el('ul', 'univer-scr-doc-list'); section.appendChild(list); }
+                var c = item.course, card = docCard(c.name, isFinite(number(c.credits)) ? w.credits(number(c.credits)) : c.credits, '');
+                docLine(card, '', c.hours.map(function (value, i) { return number(value) > 0 ? (plan.kinds[i] || '') + ' ' + value : ''; }).filter(Boolean).join(' · '));
+                c.people.forEach(function (person) { docLine(card, person.kinds.join(', '), person.name); });
+                docLine(card, plan.control, c.control);
+                list.appendChild(card);
+            });
+            box.appendChild(section);
+        });
+        if (signers.length || approved) {
+            var signed = el('section', 'univer-scr-doc-term'), names = el('ul', 'univer-scr-doc-list'), all = el('li', 'univer-scr-doc-course');
+            signed.appendChild(el('h3', 'univer-scr-doc-title', w.signatures));
+            signers.forEach(function (parts) { docLine(all, parts[0], parts.slice(1).join(' · ')); });
+            if (approved) docLine(all, '', approved);
+            names.appendChild(all); signed.appendChild(names); box.appendChild(signed);
+        }
+        if (languages.length) box.appendChild(linkRow(w.docLanguage, languages, true));
+        showDoc('iup', box, signature, [holder]);
+    }
+
     // GPA calculator: the rows read as short cards, the result keeps the count of courses and credits under it, and
     // the wide reference tables become one folded grade scale.
     function number(value) { var n = Number(String(value).replace(',', '.')); return isFinite(n) ? n : NaN; }
@@ -1202,8 +1540,10 @@
         document.querySelectorAll('#l4 table.univer-app-cards tr.univer-app-card-row').forEach(function (row) {
             if (row.cells.length !== 10 || !row.cells[1].classList.contains('univer-app-long-field')) return;
             mark(row, 'univer-scr-course');
-            Array.from(row.cells).forEach(function (cell) {
-                if (/^-?$/.test(clean(cell)) && !cell.querySelector('input,select,textarea,button,a,img,svg')) mark(cell, 'univer-scr-blank');
+            Array.from(row.cells).forEach(function (cell, index) {
+                // Weekly hours of zero (lecture, seminar, lab) say nothing: the cell goes like a "-" one.
+                var empty = index >= 4 && index <= 6 ? /^(-|0([.,]0+)?)?$/ : /^-?$/;
+                if (empty.test(clean(cell)) && !cell.querySelector('input,select,textarea,button,a,img,svg')) mark(cell, 'univer-scr-blank');
                 else unmark(cell, 'univer-scr-blank');
             });
         });
@@ -1214,7 +1554,10 @@
         var boxes = Array.from(document.querySelectorAll('#l4 .up-facts.up-stats')).filter(function (box) {
             return box.querySelectorAll('.up-stat').length >= 6 && box.querySelectorAll('.up-stat.up-zero').length >= 3;
         });
-        var signature = language + '|' + boxes.map(function (box) { return box.querySelectorAll('.up-stat').length + ':' + box.querySelectorAll('.up-zero').length; }).join('|');
+        // A figure the card above already states (the number of semesters) is not said twice.
+        var said = Array.from(document.querySelectorAll('#l4 .up-fact')).filter(function (fact) { return !fact.classList.contains('up-stat'); }).map(clean);
+        var twice = function (box) { return Array.from(box.querySelectorAll('.up-stat')).filter(function (stat) { return !stat.classList.contains('up-zero') && said.indexOf(clean(stat)) >= 0; }); };
+        var signature = language + '|' + boxes.map(function (box) { return box.querySelectorAll('.up-stat').length + ':' + box.querySelectorAll('.up-zero').length + ':' + twice(box).length; }).join('|');
         var view = views.plan;
         if (view && view.signature === signature && view.nodes.every(function (n) { return n.isConnected; }) &&
             boxes.every(function (box, i) { return box.nextElementSibling === view.nodes[i]; })) return;
@@ -1222,7 +1565,8 @@
         if (!boxes.length) return;
         var w = words(), nodes = [], marks = [];
         boxes.forEach(function (box) {
-            var zeros = box.querySelectorAll('.up-stat.up-zero').length, all = zeros === box.querySelectorAll('.up-stat').length;
+            var zeros = box.querySelectorAll('.up-stat.up-zero').length, repeats = twice(box), all = zeros + repeats.length === box.querySelectorAll('.up-stat').length;
+            repeats.forEach(function (stat) { mark(stat, 'univer-scr-twice'); marks.push([stat, 'univer-scr-twice']); });
             var wrap = create('div', 'univer-scr-view univer-scr-zeros');
             if (all) wrap.appendChild(el('p', 'univer-scr-zeros-note', w.zeroAll));
             var button = el('button', 'univer-scr-zeros-toggle', w.zeroShow(zeros)); button.type = 'button'; button.setAttribute('aria-expanded', 'false');
@@ -1294,6 +1638,8 @@
     var ROUTES = [
         [/^\/student\/interactive\/syllabus\/print\/\d+\/\d+\/?$/i, 'syllabus-print', printedSyllabus],
         [/^\/student\/recbook(\/\d+)?\/?$/i, 'recbook', recordBook],
+        [/^\/student\/transcript(\/\d+)?\/?$/i, 'transcript', transcript],
+        [/^\/student\/iup(\/\d+)*\/?$/i, 'iup', studyPlan],
         [/^\/student\/my(exam|midterm)\/schedule(\/|$)/i, 'exams', exams],
         [/^\/student\/stud\/rating\/anket(\/|$)/i, 'igpa', igpa],
         [/^\/student\/(fail|failfx|gpaincrease)(\/|$)/i, 'orders', orders],
@@ -1524,19 +1870,23 @@ ${P} #l4 dl.univer-scr-marks>dt { color:var(--u-ink); font-size:var(--u-fs-meta)
 ${P} #l4 dl.univer-scr-marks>dd { color:var(--u-text); font-size:var(--u-fs-meta); line-height:1.4; }
 
 /* Study plan: zero categories fold away. */
-${P} #l4 .up-facts.univer-scr-zeros-hidden .up-stat.up-zero { display:none; }
+${P} #l4 .up-facts.univer-scr-zeros-hidden .up-stat.up-zero,
+${P} #l4 .up-facts .up-stat.univer-scr-twice { display:none; }
 ${P} #l4 .up-facts.univer-scr-zeros-hidden.univer-scr-zeros-all { display:none; }
 ${P} #l4 .univer-scr-zeros { display:flex; flex-direction:column; align-items:flex-start; gap:8px; margin:8px 0 16px; }
 ${P} #l4 .univer-scr-zeros-note { color:var(--u-muted); font-size:var(--u-fs-meta); }
 ${P} #l4 button.univer-scr-zeros-toggle { min-height:44px; margin:0; padding:0 14px; border:1px solid var(--u-brand-line); border-radius:10px; background:var(--u-surface); color:var(--u-brand); font:500 var(--u-fs-meta)/1.2 var(--u-font); text-align:start; cursor:pointer; }
 
 /* Study plan courses: the name on top, five short figures in one row, the rest under them. */
-${P} #l4 tr.univer-scr-course { grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px 8px; }
+${P} #l4 tr.univer-scr-course { grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px 8px; }
 ${P} #l4 tr.univer-scr-course>td { grid-column:auto; min-width:0; text-align:start; }
 ${P} #l4 tr.univer-scr-course>td.univer-scr-blank { display:none; }
 ${P} #l4 tr.univer-scr-course>td:nth-child(1), ${P} #l4 tr.univer-scr-course>td:nth-child(n+8) { grid-column:1 / -1; }
 ${P} #l4 tr.univer-scr-course>td:nth-child(2) { grid-column:1 / -1; order:-1; color:var(--u-ink); font-size:var(--u-fs-strong); font-weight:600; line-height:1.35; }
 ${P} #l4 tr.univer-scr-course>td:nth-child(2)::before { display:none; }
+${P} #l4 tr.univer-scr-course>td:nth-child(n+8):not(.univer-scr-blank) { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px; }
+${P} #l4 tr.univer-scr-course>td:nth-child(n+8)::before { display:inline; margin:0; }
+${P} #l4 tr.univer-scr-course>td:nth-child(n+3):nth-child(-n+7)::before { margin-bottom:0; }
 ${P} #l4 tr.univer-scr-course>td:nth-child(n+3):nth-child(-n+7) { font-variant-numeric:tabular-nums; }
 
 /* IGPA: buttons that read on their fill, one clear selected period, one row of sections (each on its own surface, so
@@ -1599,7 +1949,7 @@ ${M} #l4 :is(a.univer-scr-action,a.univer-scr-link,button.univer-scr-start,butto
         var root = document.documentElement;
         if (!route || !root.classList.contains('univer-mobile')) { release(); return; }
         if (page && page !== route[1]) release();
-        if (route[1] === 'syllabus-print' || route[1] === 'recbook') {
+        if (/^(syllabus-print|recbook|transcript|iup)$/.test(route[1])) {
             page = route[1]; mark(root, 'univer-scr-page-' + page);
             route[2](); return;
         }

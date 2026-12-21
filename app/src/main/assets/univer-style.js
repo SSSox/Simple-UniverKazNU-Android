@@ -927,14 +927,28 @@ html:root:root.univer-mobile .univer-app-materials .univer-app-material-details 
 html:root:root.univer-mobile .univer-app-materials .univer-app-material-details svg.star { padding:13px min(13px, calc((100% - 115px) / 10)); }
 /* Room after the last row of a page for «Наверх» (48 px, 28 px over the bottom edge, kept in its corner): the last row scrolls clear of it. */
 html:root.univer-mobile:not(.univer-app-document) body::after { content:''; display:block; height:92px; }
-/* The site's assistant (#kc-root, its window is the site's own iframe): on a phone its bar takes the palette, a roomier close target
-   and the app's type, in the dark too. Below 481 px only, where the site makes the window full screen. */
+/* The site's assistant (#kc-root, its window is the site's own iframe): below 481 px, where the site makes the window full
+   screen, it is a sheet in the app's palette and type. It rises from the bottom edge as it fades in (decelerating) and sinks
+   back faster (accelerating); its header carries a grab handle (univer-shortcuts.js follows the finger and closes it through
+   the site's own button) and a 48 px close button drawn as a cross, in the dark too. Movement only when animations are on. */
+html:root.univer-mobile #kc-root .kc-close { position:relative; width:48px; height:48px; padding:0; border-radius:50%; background:var(--u-surface-2); color:var(--u-ink); font-size:0!important; line-height:0!important; -webkit-tap-highlight-color:transparent; }
+html:root.univer-mobile #kc-root .kc-close::before, html:root.univer-mobile #kc-root .kc-close::after { content:''; position:absolute; top:50%; left:50%; width:18px; height:2px; margin:-1px 0 0 -9px; border-radius:1px; background:currentColor; transform:rotate(45deg); }
+html:root.univer-mobile #kc-root .kc-close::after { transform:rotate(-45deg); }
+html:root.univer-mobile #kc-root .kc-close:active { background:var(--u-line); }
+html:root.univer-mobile #kc-root .kc-close:focus-visible { outline:2px solid var(--u-brand); outline-offset:2px; }
 @media (max-width:480px) {
-html:root.univer-mobile #kc-root .kc-box { grid-template-rows:56px 1fr!important; background:var(--u-surface)!important; }
-html:root.univer-mobile #kc-root .kc-header { height:56px; padding:4px 4px 4px 16px; background:var(--u-surface); border-bottom:1px solid var(--u-line); }
+html:root.univer-mobile #kc-root .kc-box { grid-template-rows:60px 1fr!important; background:var(--u-surface)!important; transform:translateY(100%); box-shadow:0 -8px 28px rgba(16,28,44,.18); will-change:transform; }
+html:root.univer-mobile #kc-root .kc-box.is-open { transform:none; }
+html:root.univer-mobile #kc-root .kc-header { position:relative; height:60px; padding:10px 6px 2px 16px; box-sizing:border-box; background:var(--u-surface); border-bottom:1px solid var(--u-line); touch-action:none; }
+html:root.univer-mobile #kc-root .kc-header::before { content:''; position:absolute; top:6px; left:50%; width:36px; height:4px; margin-left:-18px; border-radius:2px; background:var(--u-line-strong,var(--u-muted)); opacity:.55; }
 html:root.univer-mobile #kc-root .kc-title { font:600 16px/1.25 var(--u-font); color:var(--u-ink); }
-html:root.univer-mobile #kc-root .kc-close { width:48px; height:48px; border-radius:50%; font-size:28px; line-height:1; color:var(--u-muted); }
-html:root.univer-mobile #kc-root .kc-close:active { background:var(--u-surface-2); }
+@media (prefers-reduced-motion:no-preference) {
+html:root.univer-mobile:not(.univer-app-still) #kc-root .kc-box { transition:transform 240ms cubic-bezier(.3,0,.8,.15), opacity 200ms ease-in 40ms, visibility 0s linear 240ms; }
+html:root.univer-mobile:not(.univer-app-still) #kc-root .kc-box.is-open { transition:transform 380ms cubic-bezier(.05,.7,.1,1), opacity 160ms ease-out, visibility 0s; }
+html:root.univer-mobile:not(.univer-app-still) #kc-root .kc-close { transition:background-color 140ms ease-out, transform 120ms ease-out; }
+html:root.univer-mobile:not(.univer-app-still) #kc-root .kc-close:active { transform:scale(.94); }
+}
+@media (prefers-reduced-motion:reduce) { html:root.univer-mobile #kc-root .kc-box, html:root.univer-mobile #kc-root .kc-box.is-open { transform:none; } }
 }
 /* A row's action (Е-услуги → Услуги: «Подать заявку») ends before the button's column, so the button never covers it at any
    scroll stop: the window less the row's start (40 px), the button's edge and gap (24 px) and the widest label, «Back to top»
@@ -1692,6 +1706,17 @@ html:root:root:root:root.univer-mobile [data-band=good] { --u-band:var(--u-band-
 html:root:root:root:root.univer-mobile [data-band=top] { --u-band:var(--u-band-top); --u-band-ink:var(--u-band-top-ink); --u-band-soft:var(--u-band-top-soft); }
 html:root:root:root:root.univer-mobile .univer-app-overview-score[data-band] { background:var(--u-band-soft)!important; border-color:transparent!important; }
 html:root:root:root:root.univer-mobile .univer-app-overview-score-bar[data-band] { background:var(--u-band)!important; }
+/* Бакалавр's course row after the exam: the exam, then the total with the site's letter beside it. */
+html:root:root:root:root.univer-mobile .univer-app-overview-course-main { display:flex; flex:1 1 auto; flex-direction:column; gap:2px; min-width:0; }
+html:root:root:root:root.univer-mobile .univer-app-overview-courses .univer-app-overview-course-main>a.univer-app-overview-course-link { display:block!important; flex:0 0 auto!important; min-height:0!important; margin:0!important; padding:0!important; color:var(--u-brand)!important; font-size:15px!important; font-weight:600!important; line-height:1.3!important; text-decoration:none!important; }
+html:root:root:root:root.univer-mobile .univer-app-overview-course-parts { color:var(--u-muted); font-size:13px; line-height:1.35; font-variant-numeric:tabular-nums; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-overview-main { display:flex; flex:1 1 auto; flex-direction:column; gap:2px; min-width:0; padding:6px 0; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-overview-main>button.univer-app-attendance-overview-name { flex:0 0 auto; min-height:32px!important; font-weight:600!important; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-overview-parts { color:var(--u-muted); font-size:13px; line-height:1.35; font-variant-numeric:tabular-nums; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-progress-letter { padding:1px 7px; border-radius:6px; background:var(--u-surface); color:var(--u-band-ink,var(--u-ink)); font-size:13px; font-weight:700; line-height:1.4; letter-spacing:.02em; }
+html:root:root:root:root.univer-mobile .univer-app-overview-score-total .univer-app-overview-score-value { font-size:17px!important; }
+html:root:root:root:root.univer-mobile .univer-app-overview-score-total .univer-app-overview-score-value { font-weight:750!important; }
+html:root:root:root:root.univer-mobile .univer-app-overview-score-letter { align-self:center; padding:1px 6px; border-radius:6px; background:var(--u-surface); color:var(--u-band-ink,var(--u-ink)); font-size:12px; font-weight:700; line-height:1.4; letter-spacing:.02em; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-score[data-band] .univer-app-score-bar { background:var(--u-band-soft)!important; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-score-bar[data-band]::after { background:var(--u-band)!important; }
 /* A course's totals: each control period against the marks 50, 70 and 90, with how far the next mark is. */
@@ -1817,6 +1842,54 @@ html:root:root:root:root.univer-mobile #l4 td[data-univer-absence=excused] { bac
 }
 html:root:root:root:root.univer-mobile.univer-app-still #l4 .univer-app-attendance-log { height:auto!important; overflow:visible!important; }
 html:root:root:root:root.univer-mobile.univer-app-still #l4 .univer-app-attendance-log[aria-hidden=true] { display:none!important; }
+/* Journal, summary first (22 Dec 2026): the page opens as the course summary; a row opens its course. The colour line,
+   the goal and the grades by date are one row each, so the first screen is the summary itself. */
+html:root:root:root:root.univer-mobile #l4 :is(.univer-app-attendance-filters,p.univer-app-attendance-filter-caption,.univer-app-attendance-term)[hidden] { display:none!important; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-overview { margin:0!important; }
+html:root:root:root:root.univer-mobile #l4 ul.univer-app-attendance-overview-list { padding:0!important; }
+html:root:root:root:root.univer-mobile #l4 ul.univer-app-attendance-overview-list>li { position:relative; min-height:56px; box-sizing:border-box; padding:8px 34px 8px 14px!important; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+html:root:root:root:root.univer-mobile #l4 ul.univer-app-attendance-overview-list>li::after { content:''; position:absolute; top:50%; right:16px; width:7px; height:7px; margin-top:-4px; border-top:1.5px solid var(--u-muted); border-right:1.5px solid var(--u-muted); transform:rotate(45deg); }
+html:root:root:root:root.univer-mobile #l4 ul.univer-app-attendance-overview-list>li:active { background:var(--u-brand-soft); }
+html:root:root:root:root.univer-mobile #l4 button.univer-app-attendance-overview-name { color:var(--u-ink)!important; font-weight:600!important; }
+html:root:root:root:root.univer-mobile #l4 p.univer-app-band-legend { flex-wrap:nowrap; align-items:center; justify-content:space-between; gap:4px 10px; margin:0!important; padding:10px 14px!important; background:var(--u-surface-2); white-space:nowrap; overflow:hidden; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-band-legend-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-term { margin:12px 0 0!important; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-goal { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:12px 0 0!important; }
+html:root:root:root:root.univer-mobile #l4 p.univer-app-goal-caption { flex:1 1 auto; min-width:0; margin:0!important; font-size:15px!important; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-goal-list { flex:none; display:flex; gap:0; padding:3px; border-radius:12px; background:var(--u-line); }
+html:root:root:root:root.univer-mobile #l4 .univer-app-goal-list>button { min-width:52px; min-height:44px!important; padding:0 10px!important; border:0!important; border-radius:9px!important; background:none!important; color:var(--u-text)!important; font-variant-numeric:tabular-nums; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-goal-list>button[aria-pressed=true] { background:var(--u-surface)!important; color:var(--u-brand-strong)!important; box-shadow:0 1px 2px rgba(16,32,48,.18)!important; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-grade-dates-head { padding:0; }
+html:root:root:root:root.univer-mobile #l4 h3.univer-app-grade-dates-title { display:block; }
+html:root:root:root:root.univer-mobile #l4 button.univer-app-grade-dates-fold { display:grid!important; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 12px; width:100%; min-height:56px!important; height:auto!important; margin:0!important; padding:8px 16px!important; border:0!important; border-radius:0!important; background:none!important; box-shadow:none!important; text-align:start; cursor:pointer; }
+html:root:root:root:root.univer-mobile #l4 button.univer-app-grade-dates-fold::after { content:''; grid-column:2; grid-row:1/3; width:7px; height:7px; margin:0 3px 4px; border-right:1.5px solid var(--u-muted); border-bottom:1.5px solid var(--u-muted); transform:rotate(45deg); }
+html:root:root:root:root.univer-mobile #l4 button.univer-app-grade-dates-fold[aria-expanded=true]::after { margin:4px 3px 0; transform:rotate(225deg); }
+html:root:root:root:root.univer-mobile #l4 .univer-app-grade-dates-name { grid-column:1; color:var(--u-ink); font:600 var(--u-fs-body)/1.4 var(--u-font); }
+html:root:root:root:root.univer-mobile #l4 span.univer-app-grade-dates-note { grid-column:1; color:var(--u-muted); font:400 var(--u-fs-meta)/1.4 var(--u-font); }
+html:root:root:root:root.univer-mobile #l4 button.univer-app-grade-dates-fold:focus-visible { outline:2px solid var(--u-brand)!important; outline-offset:-3px; }
+html:root:root:root:root.univer-mobile #l4 button.univer-app-attendance-report { width:100%; min-height:48px!important; margin:12px 0 0!important; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-course-list>button[data-course=all] { display:inline-flex; align-items:center; gap:8px; position:sticky; left:0; z-index:1; color:var(--u-brand)!important; box-shadow:-12px 0 0 var(--u-bg),6px 0 0 var(--u-bg)!important; }
+html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-course-list>button[data-course=all]::before { content:''; width:7px; height:7px; margin-inline-start:2px; border-left:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(45deg); }
+/* «Свернуть» under a long open block (grades, latest grades, the week's work, a news article, a task, a memo) rides the
+   window's bottom edge while the block's end is below the screen and stands in its place once that end shows
+   (univer-dock.js marks which and measures the row). It fills its row; riding, it ends before the assistant's column
+   (the round «Наверх» stands above the assistant) and the block fades into the page's surface above it, so it reads as
+   the fold of that block rather than a button over the text. The fade (::before) sits only above the button's box: a
+   pseudo-element at z-index:-1 overlapping the box would paint over its face; the solid surface around the button is its spread shadow. Sticky needs no clipping scroller above it. */
+html:root:root:root.univer-mobile :is(.univer-app-overview,#l4 .univer-app-news tr.news,#l4 .univer-app-task) { overflow:clip; }
+/* The site keeps the news in div.inner with overflow:auto, the scroller sticky would stick to; wide article tables
+   scroll in their own .univer-app-table-scroll. */
+html:root:root:root.univer-mobile #l4 div.inner:has(>table.univer-app-news) { overflow:visible!important; }
+html:root:root:root.univer-mobile #l4 :is(button.univer-app-overview-more,button.univer-app-news-toggle,button.univer-app-task-more,button.univer-scr-more)[aria-expanded=true]:not([hidden]) { position:sticky!important; bottom:16px; z-index:6; display:flex!important; align-items:center; justify-content:center; gap:10px; box-sizing:border-box!important; width:100%!important; max-width:100%!important; min-height:44px!important; margin:8px 0 0!important; padding:0 16px!important; border:1px solid var(--u-brand-line)!important; border-radius:12px!important; background:var(--u-brand-soft)!important; color:var(--u-brand)!important; font-size:14px!important; font-weight:600!important; line-height:1.2!important; text-align:center; box-shadow:0 0 0 rgba(16,40,70,0)!important; }
+html:root:root:root.univer-mobile #l4 :is(button.univer-app-overview-more,button.univer-app-task-more)[aria-expanded=true]::after { content:''; flex:none; width:6px; height:6px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:translateY(2px) rotate(225deg); }
+html:root:root:root.univer-mobile #l4 :is(button.univer-app-overview-more,button.univer-app-news-toggle,button.univer-app-task-more,button.univer-scr-more)[aria-expanded=true]:not([hidden])::before { content:''; position:absolute; z-index:-1; left:calc(-1px - var(--univer-dock-left,16px)); right:calc(-1px - var(--univer-dock-right,16px) - var(--univer-dock-room,0px)); top:-76px; bottom:calc(100% + 19px); background:linear-gradient(to bottom,transparent,var(--u-surface)); pointer-events:none; opacity:0; }
+html:root:root:root.univer-mobile #l4 :is(button.univer-app-overview-more,button.univer-app-news-toggle,button.univer-app-task-more,button.univer-scr-more)[data-univer-docked=true][aria-expanded=true]:not([hidden]) { width:calc(100% - var(--univer-dock-room,0px))!important; box-shadow:0 4px 14px rgba(16,40,70,.12),0 1px 3px rgba(16,40,70,.08),0 0 0 20px var(--u-surface),var(--univer-dock-room,0px) 0 0 20px var(--u-surface)!important; }
+html:root:root:root.univer-mobile #l4 :is(button.univer-app-overview-more,button.univer-app-news-toggle,button.univer-app-task-more,button.univer-scr-more)[data-univer-docked=true][aria-expanded=true]:not([hidden])::before { opacity:1; }
+html:root:root:root.univer-mobile.univer-app-dark #l4 :is(button.univer-app-overview-more,button.univer-app-news-toggle,button.univer-app-task-more,button.univer-scr-more)[data-univer-docked=true][aria-expanded=true]:not([hidden]) { box-shadow:0 4px 14px rgba(0,0,0,.45),0 1px 3px rgba(0,0,0,.3),0 0 0 20px var(--u-surface),var(--univer-dock-room,0px) 0 0 20px var(--u-surface)!important; }
+@media (prefers-reduced-motion:no-preference) {
+ html:root:root:root.univer-mobile:not(.univer-app-still) #l4 :is(button.univer-app-overview-more,button.univer-app-news-toggle,button.univer-app-task-more,button.univer-scr-more)[aria-expanded=true] { transition:width .24s var(--u-ease-out),box-shadow .24s var(--u-ease-out),background-color .24s var(--u-ease-out)!important; }
+ html:root:root:root.univer-mobile:not(.univer-app-still) #l4 :is(button.univer-app-overview-more,button.univer-app-news-toggle,button.univer-app-task-more,button.univer-scr-more)[aria-expanded=true]::before { transition:opacity .24s var(--u-ease-out); }
+}
 :root.univer-mobile.univer-app-dark { color-scheme:dark;
   --u-brand:#8ebbf0; --u-brand-strong:#b5d3f6; --u-brand-soft:#1a2b40; --u-brand-line:#34507a;
   --u-ink:#e6ecf3; --u-text:#cfd8e2; --u-muted:#9fadbc; --u-line:#2b3746; --u-line-strong:#3b4a5b;

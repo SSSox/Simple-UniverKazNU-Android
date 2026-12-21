@@ -205,8 +205,9 @@ class MobilePageAdapter(
             if(window.__univerTablesV1&&window.__univerTablesV1.close())return true;
             if(window.__univerShortcutsV1&&window.__univerShortcutsV1.close())return true;
             var menu=document.querySelector('.univer-app-menu[open]');
-            if(!menu)return false;
-            menu.open=false;menu.querySelector('summary').focus({preventScroll:true});return true;
+            if(menu){menu.open=false;menu.querySelector('summary').focus({preventScroll:true});return true;}
+            var journal=window.__univerAttendanceV1;
+            return !!(journal&&journal.close&&journal.close());
         })();""", { callback(it == "true") })
     }
 
@@ -271,7 +272,7 @@ class MobilePageAdapter(
          */
         val SCRIPTS = listOf("univer-palette.js", "univer-dom.js", "univer-lesson.js", "univer-news.js", "univer-attendance.js", "univer-study-links.js", "univer-materials.js", "univer-folds.js",
             "univer-overview.js", "univer-shortcuts-css.js", "univer-shortcuts.js", "univer-terms.js", "univer-attestation.js", "univer-discussion.js",
-            "univer-tables.js", "univer-syllabus.js", "univer-top.js", "univer-mobile-css.js", "univer-polish.js", "univer-screens.js", "univer-gpa.js", "univer-mobile.js", "univer-motion.js", "univer-kit.js", "univer-style.js")
+            "univer-tables.js", "univer-syllabus.js", "univer-top.js", "univer-dock.js", "univer-mobile-css.js", "univer-polish.js", "univer-screens.js", "univer-gpa.js", "univer-mobile.js", "univer-motion.js", "univer-kit.js", "univer-style.js")
 
         /** [SCRIPTS] concatenated (about 940 KB), kept for the process: activity recreations and document windows reuse it. */
         @Volatile private var joined: String? = null

@@ -36,7 +36,10 @@ An app for the [Univer KazNU](https://univer.kaznu.kz/) student account with the
 ### Schedule and studies
 
 - **Study pages fitted to the phone.** The exam and Midterm timetable is laid out by day: the next exam comes first with the days left, each slot shows its time, type, teacher and room, and an open exam starts from its own button. Questionnaires show the answer scale and how many are filled in; the advisor gets a card with Write and Call buttons when the site lists contacts. The GPA calculator reads the current attestation when it opens and shows a card per course: the name, then credits, grade and score in one row, and under them the row's share or why it is not counted. A course with no final grade yet gets the letter of the midterm scores set so far, and its card says so. Change any grade, or enter a score from 0 to 100 and the letter comes from the scale on the same page; a button at the bottom adds a course of your own, and «Refresh from attestation» reads the page again. The total is a strip at the bottom edge, and the grade table folds into an expandable scale. The site's own calculator does the sum; the app keeps nothing. Long memos fold, and empty lists of debts, FX retakes, GPA raising and appeals say plainly that they have no entries.
+- **Grades open as a summary.** The journal opens as a short list of courses with their midterm scores or the total. Tap a course to see its details: scores by class type, the exam calculation and the list of grades. «All courses» or the system Back button returns to the list. Below the list are the term's absences, the score goal, the folded «Grades by date» and the report button.
+- **Transcript and individual study plan on a phone.** The printed table is shown as cards: the name, GPA and main facts on top, then terms with courses, credits and grades; in the plan each course lists weekly hours, teachers and the control type. Empty sections are one «No records» line and the grade scale is folded. Printing and the original view keep the document as the site serves it. Course cards on the «Study plan» page are shorter.
 - **Scores with thresholds.** In the grades journal each total is coloured by its threshold: below 50 is short, 50–69 is admitted but the scholarship is at risk, 70–89 is good, 90 and above is excellent. A bar under the total marks 50, 70 and 90 and says how many points are missing to the nearest mark, for example "8 short of 70".
+- **Exam and total on Bachelor.** Once a course's exam is graded, the home page's Grades list shows the total with its letter on the right, as the current attestation's «Сумма» and letter columns give them, and RK1, RK2 and the exam in one line under the course name. The offline screen shows the course the same way. Before the exam the list stays as it was. In the journal, the course card shows «Exam» and «Course total» bars with the letter under RK1 and RK2, the «What you need on the exam» hint goes away, and the course summary row looks like the home page one. The shared report (PDF or image) shows the exam and the total with its letter for such a course instead of the exam plan.
 - **Grade report.** The "Share grades: PDF or image" button in the journal gathers every course of the term into a report that parents can read too: a PDF for printing and email, a PNG image for messengers (a long report goes as several images, one per page), or straight to a printer. Any app on the phone can send it.
 - **Class topics and independent work.** The schedule uses the printed syllabus for your own programme and academic year. Classes are matched against all weeks of the group schedule; when the group's seminars fall on other weeks than in the syllabus, the nearest week is used, and the plan found is kept for the term. Independent work (СРО) appears beside the nearest seminar; consultations (СРОП) are omitted. Switches and collapsible sections have touch targets. The week list has "‹ ›" arrows, and the schedule block on the Bachelor page says, with the date, that today's classes are over.
 
@@ -76,7 +79,7 @@ Steps:
 ## Security and privacy
 
 - The login and password are encrypted with AES-GCM under an Android Keystore key and never go into backups. With a PIN code the data is additionally locked with a PIN-derived key; after 10 wrong attempts the saved sign-in is erased.
-- The app connects only to `univer.kaznu.kz` and to Moodle (`dl.kaznu.kz`, `dl.kaznu.edu.kz`), over HTTPS only. For updates it connects to GitHub (`github.com`, `*.githubusercontent.com`) without a login or cookies. The link window opens only the sites whose links the student tapped. Certificate checks are never turned off.
+- The app connects only to `univer.kaznu.kz` and to Moodle (`dl.kaznu.kz`, `dl.kaznu.edu.kz`), over HTTPS only. For updates it connects to GitHub (`github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com`) without a login or cookies. The link window opens only the sites whose links the student tapped. Certificate checks are never turned off.
 - The app does not load the Google Analytics tag the site puts on its pages, so Google Analytics does not receive which pages you open. The links window does not block it.
 - The grade report is drawn on the phone, kept in the app's temporary folder and handed only to the app you pick. The file is deleted on sign-out, and once older than an hour at the next app start or new report.
 - Automatic actions (sign-in, the known read notice and the additional agreement) run only on the exact address `https://univer.kaznu.kz`. The app submits no other forms.
@@ -111,11 +114,11 @@ Build outputs:
 | Task | File | Signature |
 |---|---|---|
 | `:app:assembleDebug` | `app/build/outputs/apk/debug/app-debug.apk` | debug key |
-| `:app:assembleRelease` | `app/build/outputs/apk/release/app-release.apk` | key from `keystore.properties`; without it the APK is unsigned |
+| `:app:assembleRelease` | `app/build/outputs/apk/release/app-release.apk` | key from the signing credentials outside the repository; without them the APK is unsigned |
 | `:app:bundleRelease` | `app/build/outputs/bundle/release/app-release.aab` | the same, for Google Play |
 | `:app:assembleQa` | `app/build/outputs/apk/qa/app-qa.apk` | release build with R8 on the debug key: installs over debug and keeps the data |
 
-**Release signing.** Create a `keystore.properties` file next to `settings.gradle.kts` (it is in `.gitignore` and never goes into the repository):
+**Release signing.** Signing credentials stay outside the project and are never stored in the repository. Either set the environment variables `UNIVER_KEYSTORE_FILE`, `UNIVER_KEYSTORE_PASSWORD`, `UNIVER_KEY_ALIAS`, `UNIVER_KEY_PASSWORD`, or create `~/.univer-keys/keystore.properties` (or the file named by `UNIVER_KEYSTORE_PROPERTIES`):
 
 ```properties
 storeFile=C:/path/to/release.jks
@@ -125,6 +128,12 @@ keyPassword=...
 ```
 
 The release is built with R8 (code and resource shrinking); the rules are in [app/src/main/keepRules](app/src/main/keepRules).
+
+Gradle checks the SHA-256 of every dependency against [gradle/verification-metadata.xml](gradle/verification-metadata.xml), and the Gradle distribution itself against `distributionSha256Sum`. After adding or updating a dependency, regenerate the file and review its changes:
+
+```powershell
+.\gradlew.bat --write-verification-metadata sha256 help :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
 
 ## Checks
 
@@ -159,7 +168,7 @@ The app shows the real site: pages are neither copied nor replaced. The mobile l
 | [preview/](app/src/main/java/com/univerflow/kaznu/preview) | built-in PDF, Word, Excel, PowerPoint and HTML readers; OpenDocument text extraction for search |
 | [ui/](app/src/main/java/com/univerflow/kaznu/ui), [main/](app/src/main/java/com/univerflow/kaznu/main) | native screens: "Downloads", file viewer, PIN, settings, notifications, the page skeleton while loading ([PageSkeleton.kt](app/src/main/java/com/univerflow/kaznu/ui/PageSkeleton.kt)), the status strip under the app bar ([StatusBanner.kt](app/src/main/java/com/univerflow/kaznu/main/StatusBanner.kt)), screen coroutines: a failure becomes a message, cancellation is no error ([Coroutines.kt](app/src/main/java/com/univerflow/kaznu/ui/Coroutines.kt)), the Downloads cards ([DownloadsAdapter.kt](app/src/main/java/com/univerflow/kaznu/ui/DownloadsAdapter.kt)), the document window frame ([DocumentPanel.kt](app/src/main/java/com/univerflow/kaznu/ui/DocumentPanel.kt)), two-finger zoom in the file viewer ([LayoutPinch.kt](app/src/main/java/com/univerflow/kaznu/ui/LayoutPinch.kt)), the site notification check ([NoticeFlow.kt](app/src/main/java/com/univerflow/kaznu/main/NoticeFlow.kt)), network tracking ([NetworkWatch.kt](app/src/main/java/com/univerflow/kaznu/main/NetworkWatch.kt)), erasing the site data on logout ([SiteData.kt](app/src/main/java/com/univerflow/kaznu/main/SiteData.kt)) |
 | [assets/](app/src/main/assets) | JavaScript for the site's pages: sign-in ([univer-automation.js](app/src/main/assets/univer-automation.js)), mobile layout and its styling ([univer-style.js](app/src/main/assets/univer-style.js), segment thumbs in [univer-kit.js](app/src/main/assets/univer-kit.js)), notifications ([univer-notices.js](app/src/main/assets/univer-notices.js)), phone study pages ([univer-screens.js](app/src/main/assets/univer-screens.js)) |
-| [res/xml/network_security_config.xml](app/src/main/res/xml/network_security_config.xml) | trusted certificates: the system ones, plus Sectigo R46 for `univer.kaznu.kz` only and ISRG Root X1 only for update files on `*.githubusercontent.com` |
+| [res/xml/network_security_config.xml](app/src/main/res/xml/network_security_config.xml) | trusted certificates: the system ones, plus Sectigo R46 for `univer.kaznu.kz` only and ISRG Root X1 only for update files on `release-assets.githubusercontent.com`, `objects.githubusercontent.com` |
 | [app/src/test](app/src/test), [app/src/androidTest](app/src/androidTest) | unit tests and emulator tests with synthetic pages |
 
 Sign-in uses the site's own form: the script fills the visible `#login_frm` fields and clicks its button, preserving password encryption and handlers. Limits are three full sign-ins per ten minutes and three AJAX renewals per minute. A first full-form refusal, AJAX refusal or timeout can recover on a newer document after at least one minute; an exhausted budget waits. Two consecutive full-form refusals, an account mismatch, unreadable credentials or explicit sign-out require user action. Recovery loads a safe GET and never replays a submitted POST.

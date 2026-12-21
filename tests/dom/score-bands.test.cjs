@@ -80,7 +80,9 @@ test('each course total shows its band in words, a bar with the marks and how fa
   // The course summary's chips carry the same bands, and the legend says what each colour means.
   assert.deepEqual(p.all('.univer-app-attendance-overview .univer-app-overview-score').map(c => c.dataset.band ?? ''), ['pass', 'low', 'top', '']);
   assert.deepEqual(p.all('.univer-app-band-legend-item').map(i => i.dataset.band), ['low', 'pass', 'good', 'top']);
-  assert.match(p.d.querySelector('.univer-app-band-legend').textContent, /50–69: удовлетворительно, стипендия под риском/);
+  // One line of marks; each colour's word is read aloud.
+  assert.deepEqual(p.all('.univer-app-band-legend-item').map(i => i.textContent), ['ниже 50', '50–69', '70–89', '90–100']);
+  assert.deepEqual(p.all('.univer-app-band-legend-item').map(i => i.getAttribute('aria-label')), ['ниже 50: Недобор', '50–69: Удовлетворительно', '70–89: Хорошо', '90–100: Отлично']);
   p.w.close();
 });
 
@@ -155,7 +157,9 @@ test('the goal chips change every hint at once, are kept for the next visit and 
   const p = await page();
   const chips = () => p.all('.univer-app-goal-list>button');
   assert.equal(p.d.querySelector('.univer-app-goal').hidden, false);
-  assert.deepEqual(chips().map(b => b.textContent), ['Нет', 'Удовлетворительно', 'Хорошо', 'Отлично']);
+  // The marks themselves, as in the colour line; the level's word is the spoken name.
+  assert.deepEqual(chips().map(b => b.textContent), ['Нет', '50+', '70+', '90+']);
+  assert.deepEqual(chips().map(b => b.getAttribute('aria-label')), [null, 'Удовлетворительно, 50+', 'Хорошо, 70+', 'Отлично, 90+']);
   assert.deepEqual(chips().map(b => b.getAttribute('aria-pressed')), ['true', 'false', 'false', 'false']);
   const hints = () => p.all('.univer-app-progress-next').map(n => n.textContent + (n.dataset.univerLeft ? ' *' : ''));
   assert.deepEqual(hints(), ['ещё 7 до 70 *', 'ещё 50 до 50 *', 'Все пороги пройдены']);
@@ -164,14 +168,14 @@ test('the goal chips change every hint at once, are kept for the next visit and 
   assert.deepEqual(hints(), ['ещё 27 до 90 *', 'ещё 90 до 90 *', 'Цель достигнута']);
   assert.match(p.all('.univer-app-progress')[0].getAttribute('aria-label'), /Удовлетворительно\. ещё 27 до 90$/);
   assert.equal(p.w.localStorage.getItem('univer.app.grade-goal.v1'), 'top');
-  // A class-type filter shows no totals, so the goal waits.
-  p.all('.univer-app-attendance-filters button').find(b => b.dataset.kind === 'lecture').click();
+  // The goal is chosen on the summary; an open course keeps its hints and hides the switch.
+  p.all('.univer-app-attendance-overview-list>li')[0].click();
   assert.equal(p.d.querySelector('.univer-app-goal').hidden, true);
   p.w.close();
 
   const again = await page('ru', JOURNAL, {local: {'univer.app.grade-goal.v1': 'good'}});
   assert.equal(again.all('.univer-app-progress-next')[1].textContent, 'ещё 70 до 70');
-  assert.equal(again.d.querySelector('.univer-app-goal-list>button[aria-pressed=true]').textContent, 'Хорошо');
+  assert.equal(again.d.querySelector('.univer-app-goal-list>button[aria-pressed=true]').dataset.goal, 'good');
   again.all('.univer-app-goal-list>button')[0].click();
   assert.equal(again.w.localStorage.getItem('univer.app.grade-goal.v1'), null);
   assert.equal(again.all('.univer-app-progress-next')[1].textContent, 'ещё 50 до 50');
@@ -195,12 +199,18 @@ test('courses and the term separate the two kinds of absence, with no lines or c
   const types = p.all('.univer-app-attendance-filters button');
   assert.deepEqual(lines(), ['Пропуски Без уважительной причины 4 По уважительной причине 3 лекции 2, семинары 1, другие 1']);
   assert.equal(term.textContent, 'Пропуски за семестр Без уважительной причины 4 По уважительной причине 3');
-  assert.ok(term.compareDocumentPosition(p.d.querySelector('.univer-app-attendance-courses')) & p.w.Node.DOCUMENT_POSITION_FOLLOWING);
+  // The term's absences stand right under the course summary.
+  assert.ok(p.d.querySelector('.univer-app-attendance-overview').compareDocumentPosition(term) & p.w.Node.DOCUMENT_POSITION_FOLLOWING);
+  // An open course shows its own absences, by class type when one is chosen; the term's line waits on the summary.
+  p.all('.univer-app-attendance-overview-list>li')[0].click();
+  assert.equal(term.hidden, true);
   types.find(b => b.dataset.kind === 'lecture').click();
   assert.deepEqual(lines(), ['Пропуски Без уважительной причины 2 По уважительной причине 1']);
-  assert.equal(term.querySelector('[data-kind=excused] b').textContent, '3', 'filters do not narrow the term bar');
   types.find(b => b.dataset.kind === 'sro').click();
   assert.deepEqual(lines(), []);
+  assert.equal(p.w.__univerAttendanceV1.close(), true);
+  assert.equal(term.hidden, false);
+  assert.equal(term.querySelector('[data-kind=excused] b').textContent, '3', 'the term line counts every course again');
   p.w.close();
   const en = await page('en', MISSED);
   assert.deepEqual(en.all('.univer-app-attendance-absences').map(n => n.textContent), ['Absences Unexcused 4 Excused 3 lectures 2, seminars 1, other 1']);

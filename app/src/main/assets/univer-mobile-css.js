@@ -279,6 +279,54 @@ html.univer-mobile.univer-app-document .univer-app-table-scroll>table>:is(thead,
  html:root.univer-mobile.univer-scr-page-recbook p.univer-scr-recbook-parts { color:var(--u-text,#2a3d51)!important; font-size:14px!important; line-height:1.4!important; font-variant-numeric:tabular-nums; }
  html:root.univer-mobile.univer-scr-page-recbook p.univer-scr-recbook-person { color:var(--u-text,#2a3d51)!important; font-size:14px!important; line-height:1.4!important; overflow-wrap:anywhere; }
  html:root.univer-mobile.univer-scr-page-recbook .univer-scr-recbook-label { margin-inline-end:6px; color:var(--u-muted,#5b6b7c)!important; font-size:inherit!important; }
+ /* Transcript and individual study plan as cards (univer-screens.js transcript, studyPlan); the site's table prints. */
+ html:root.univer-mobile.univer-scr-page-transcript .univer-scr-source, html:root.univer-mobile.univer-scr-page-iup .univer-scr-source { display:none!important; }
+ html:root.univer-mobile .univer-scr-doc { display:flex; flex-direction:column; gap:24px; margin:16px 0 24px; font-family:var(--u-font,inherit); text-align:start; }
+ html:root.univer-mobile .univer-scr-doc :is(h2,h3,h4,p,ul,li,dl,dt,dd) { margin:0!important; padding:0; border:0; background:none; text-align:start!important; list-style:none; }
+ html:root.univer-mobile .univer-scr-doc-intro { display:flex; flex-direction:column; gap:10px; padding:16px!important; border:1px solid var(--u-line,#dfe5ec); border-radius:12px; background:var(--u-surface,#fff); }
+ html:root.univer-mobile .univer-scr-doc p.univer-scr-doc-kind { color:var(--u-muted,#5b6b7c)!important; font-size:14px!important; font-weight:500; line-height:1.4!important; }
+ html:root.univer-mobile .univer-scr-doc h2.univer-scr-doc-person { color:var(--u-ink,#16283b)!important; font-size:20px!important; font-weight:600!important; line-height:1.3!important; overflow-wrap:anywhere; }
+ html:root.univer-mobile .univer-scr-doc p.univer-scr-doc-meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; color:var(--u-text,#2a3d51)!important; font-size:15px!important; line-height:1.4!important; }
+ html:root.univer-mobile .univer-scr-doc-status { padding:2px 10px; border-radius:8px; background:var(--u-band-good-soft,#edf5f0); color:var(--u-band-good-ink,#2f6b4a); font-size:14px; font-weight:600; }
+ html:root.univer-mobile .univer-scr-doc dl.univer-scr-doc-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(84px,1fr)); gap:8px; }
+ html:root.univer-mobile .univer-scr-doc-stat { display:flex; flex-direction:column; gap:2px; justify-content:space-between; padding:10px!important; border-radius:10px; background:var(--u-surface-2,#f7f9fb); }
+ html:root.univer-mobile .univer-scr-doc-stat>dt { color:var(--u-muted,#5b6b7c); font-size:13px; line-height:1.3; }
+ html:root.univer-mobile .univer-scr-doc-stat>dd { color:var(--u-ink,#16283b); font-size:22px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums; }
+ html:root.univer-mobile .univer-scr-doc p.univer-scr-doc-fact { color:var(--u-text,#2a3d51)!important; font-size:15px!important; line-height:1.45!important; }
+ html:root.univer-mobile .univer-scr-doc dl.univer-scr-doc-pairs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 16px; padding-top:12px!important; border-top:1px solid var(--u-line,#dfe5ec)!important; }
+ html:root.univer-mobile .univer-scr-doc-pair { min-width:0; }
+ html:root.univer-mobile .univer-scr-doc-pair:has(dd:not(:empty)):nth-child(odd):last-child { grid-column:1/-1; }
+ html:root.univer-mobile .univer-scr-doc-pair>dt { color:var(--u-muted,#5b6b7c); font-size:13px; line-height:1.35; }
+ html:root.univer-mobile .univer-scr-doc-pair>dd { color:var(--u-ink,#16283b); font-size:15px; line-height:1.4; overflow-wrap:anywhere; }
+ html:root.univer-mobile .univer-scr-doc-term { display:flex; flex-direction:column; gap:8px; }
+ html:root.univer-mobile .univer-scr-doc-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; }
+ html:root.univer-mobile .univer-scr-doc h3.univer-scr-doc-title { color:var(--u-ink,#16283b)!important; font-size:18px!important; font-weight:600!important; line-height:1.3!important; }
+ html:root.univer-mobile .univer-scr-doc p.univer-scr-doc-sum { color:var(--u-muted,#5b6b7c)!important; font-size:14px!important; line-height:1.4!important; font-variant-numeric:tabular-nums; }
+ html:root.univer-mobile .univer-scr-doc p.univer-scr-doc-module { margin-top:8px!important; color:var(--u-muted,#5b6b7c)!important; font-size:13px!important; font-weight:600; line-height:1.4!important; overflow-wrap:anywhere; }
+ html:root.univer-mobile .univer-scr-doc ul.univer-scr-doc-list { display:flex; flex-direction:column; gap:8px; }
+ html:root.univer-mobile .univer-scr-doc li.univer-scr-doc-course { display:flex; flex-direction:column; gap:4px; padding:12px 16px!important; border:1px solid var(--u-line,#dfe5ec)!important; border-radius:12px; background:var(--u-surface,#fff)!important; }
+ html:root.univer-mobile .univer-scr-doc-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+ html:root.univer-mobile .univer-scr-doc h4.univer-scr-doc-name { min-width:0; color:var(--u-ink,#16283b)!important; font-size:16px!important; font-weight:600!important; line-height:1.35!important; overflow-wrap:anywhere; }
+ html:root.univer-mobile .univer-scr-doc-chip { flex:none; padding:2px 10px; border-radius:8px; background:var(--u-band-soft,var(--u-surface-2,#f7f9fb)); color:var(--u-band-ink,var(--u-text,#2a3d51)); font-size:14px; font-weight:600; line-height:1.5; font-variant-numeric:tabular-nums; white-space:nowrap; }
+ html:root.univer-mobile .univer-scr-doc p.univer-scr-doc-line { color:var(--u-text,#2a3d51)!important; font-size:14px!important; line-height:1.45!important; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+ html:root.univer-mobile .univer-scr-doc-label { margin-inline-end:6px; color:var(--u-muted,#5b6b7c)!important; font-size:inherit!important; }
+ html:root.univer-mobile .univer-scr-doc p.univer-scr-doc-none { padding:12px 16px!important; border:1px dashed var(--u-line-strong,#c8d3df)!important; border-radius:12px; color:var(--u-muted,#5b6b7c)!important; font-size:14px!important; line-height:1.45!important; }
+ html:root.univer-mobile .univer-scr-doc p.univer-scr-doc-note { color:var(--u-muted,#5b6b7c)!important; font-size:13px!important; line-height:1.45!important; }
+ html:root.univer-mobile .univer-scr-doc nav.univer-scr-doc-links { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+ html:root.univer-mobile .univer-scr-doc-links-label { flex:1 0 100%; color:var(--u-muted,#5b6b7c); font-size:13px; font-weight:600; line-height:1.4; }
+ html:root.univer-mobile .univer-scr-doc a.univer-scr-doc-link { display:inline-flex; align-items:center; justify-content:center; min-width:56px; min-height:44px; box-sizing:border-box; padding:0 14px; border:1px solid var(--u-line,#dfe5ec); border-radius:10px; background:var(--u-surface,#fff); color:var(--u-ink,#16283b)!important; font-size:15px!important; font-weight:600; text-decoration:none!important; font-variant-numeric:tabular-nums; }
+ html:root.univer-mobile .univer-scr-doc a.univer-scr-doc-link[aria-current=true] { border-color:var(--u-brand,#1b5fa6); background:var(--u-brand,#1b5fa6); color:#fff!important; }
+ html:root.univer-mobile .univer-scr-doc details.univer-scr-doc-fold { border:1px solid var(--u-line,#dfe5ec); border-radius:12px; background:var(--u-surface,#fff); overflow:hidden; }
+ html:root.univer-mobile .univer-scr-doc details.univer-scr-doc-fold>summary { display:flex; align-items:center; justify-content:space-between; min-height:48px; padding:0 16px; color:var(--u-ink,#16283b); font-size:16px; font-weight:600; cursor:pointer; list-style:none; }
+ html:root.univer-mobile .univer-scr-doc details.univer-scr-doc-fold>summary::-webkit-details-marker { display:none; }
+ html:root.univer-mobile .univer-scr-doc details.univer-scr-doc-fold>summary::after { content:''; width:7px; height:7px; margin:0 3px 4px; border-right:1.5px solid var(--u-muted,#5b6b7c); border-bottom:1.5px solid var(--u-muted,#5b6b7c); transform:rotate(45deg); }
+ html:root.univer-mobile .univer-scr-doc details.univer-scr-doc-fold[open]>summary::after { margin:4px 3px 0; transform:rotate(225deg); }
+ html:root.univer-mobile .univer-scr-doc ul.univer-scr-doc-scale { padding:0 16px 8px!important; }
+ html:root.univer-mobile .univer-scr-doc ul.univer-scr-doc-scale>li { display:grid; grid-template-columns:72px minmax(0,1fr) auto; align-items:baseline; gap:8px; padding:8px 0!important; border-top:1px solid var(--u-line,#dfe5ec)!important; color:var(--u-text,#2a3d51); font-size:14px; line-height:1.4; font-variant-numeric:tabular-nums; }
+ html:root.univer-mobile .univer-scr-doc ul.univer-scr-doc-scale>li>b { color:var(--u-ink,#16283b); font-weight:600; }
+ html:root.univer-mobile .univer-scr-doc-scale-word { color:var(--u-muted,#5b6b7c); text-align:end; overflow-wrap:anywhere; }
+ html:root.univer-mobile .univer-scr-doc ul.univer-scr-doc-scale>li.univer-scr-doc-scale-title { display:block; color:var(--u-muted,#5b6b7c); font-weight:600; }
+ html:root.univer-mobile .univer-scr-doc details.univer-scr-doc-fold>p.univer-scr-doc-note { padding:0 16px 12px!important; }
  html:root.univer-mobile.univer-scr-page-syllabus-print #content table.students td div { float:none!important; }
  html:root.univer-mobile.univer-scr-page-syllabus-print #content .univer-scr-syllabus-person,
  html:root.univer-mobile.univer-scr-page-syllabus-print #content .univer-scr-syllabus-field,
@@ -301,6 +349,8 @@ html.univer-mobile.univer-app-document .univer-app-table-scroll>table>:is(thead,
  html:root.univer-mobile.univer-scr-page-syllabus-print:not(.univer-app-still):not(.univer-app-keyboard) #content button.univer-scr-syllabus-copy { transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease; }
 }
 @media print {
+ /* The card views of the transcript, the study plan and the record book are for the screen: paper gets the site's table. */
+ html.univer-mobile .univer-scr-doc, html.univer-mobile .univer-scr-recbook { display:none!important; }
  html.univer-mobile .univer-scr-syllabus-label, html.univer-mobile .univer-scr-syllabus-copy,
  html.univer-mobile .univer-scr-syllabus-status, html.univer-mobile .univer-scr-syllabus-none { display:none!important; }
  html.univer-mobile #content .univer-scr-syllabus-value { display:contents!important; }

@@ -330,16 +330,31 @@ test('study plan categories without credits fold behind one button', () => {
     values.map((v, i) => `<td data-univer-field="${fields[i]}"${i === 1 ? ' class="univer-app-long-field"' : ''}>${v}</td>`).join('') + '</tr></table>';
   const p = page('/student/educplan/', `<div class="up-facts up-stats" id="facts">${stats}</div>` + course);
   p.apply();
-  // A course card hides the fields the site leaves as "-" or empty and keeps the rest.
+  // A course card hides the fields the site leaves as "-" or empty and weekly hours of zero, and keeps the rest.
   assert.ok(p.q('#course').classList.contains('univer-scr-course'));
   assert.deepEqual(Array.from(p.q('#course').cells).map(c => c.classList.contains('univer-scr-blank')),
-    [true, false, false, false, false, false, false, true, false, true]);
+    [true, false, false, false, false, false, true, true, false, true]);
   const button = p.q('.univer-scr-zeros-toggle');
   assert.equal(button.textContent, 'Показать категории без кредитов (4)');
   assert.ok(p.q('#facts').classList.contains('univer-scr-zeros-hidden'));
   button.click();
   assert.ok(!p.q('#facts').classList.contains('univer-scr-zeros-hidden'));
   assert.equal(button.textContent, 'Скрыть категории без кредитов');
+  p.release();
+  assert.equal(p.all('[class*="univer-scr"]').length, 0);
+  p.close();
+});
+
+test('a study plan figure the card above already states is not shown twice', () => {
+  const fact = (label, value, cls = '') => `<div class="up-fact${cls}"><span class="up-fact-label">${label}</span><span class="up-fact-value">${value}</span></div>`;
+  const zeros = [0, 1, 2, 3, 4].map(i => fact('Категория ' + i, '0', ' up-stat up-zero')).join('');
+  const p = page('/student/educplan/', '<div class="up-facts">' + fact('Форма обучения', 'очная') + fact('Количество семестров', '8') + '</div>' +
+    '<div class="up-facts up-stats" id="facts">' + fact('Количество семестров', '8', ' up-stat') + zeros + '</div>');
+  p.apply();
+  assert.ok(p.q('#facts .up-stat').classList.contains('univer-scr-twice'));
+  // Nothing else is left in the box, so it folds whole, as a box of zeros does.
+  assert.ok(p.q('#facts').classList.contains('univer-scr-zeros-all'));
+  assert.equal(p.q('.univer-scr-zeros-toggle').textContent, 'Показать категории без кредитов (5)');
   p.release();
   assert.equal(p.all('[class*="univer-scr"]').length, 0);
   p.close();
@@ -432,7 +447,7 @@ function localStart(days, hour) {
   return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}T${two(hour)}:00`;
 }
 
-test('the exam page reports only its coming exams to the app, as keyed local times, once per change', () => {
+test('the exam page reports its coming exams and consultations (marked, for the session view) to the app, as keyed local times, once per change', () => {
   const sent = [];
   const rows = slot(stamp(-2, 10), 'Прошедшая дисциплина', 'Экзамен') + slot(stamp(3, 9), 'Первая дисциплина', 'Консультация') +
     slot(stamp(3, 11), 'Первая дисциплина', 'Экзамен <i>(Письменный)</i>') + slot(stamp(10, 13), 'Вторая дисциплина', 'Экзамен');
@@ -442,6 +457,7 @@ test('the exam page reports only its coming exams to the app, as keyed local tim
   const exams = sent.filter(message => message.startsWith('univer-exams:'));
   assert.equal(exams.length, 1, 'the same list is not sent twice');
   assert.deepEqual(JSON.parse(exams[0].slice('univer-exams:'.length)), { v: 1, kind: 'exam', items: [
+    { kind: 'exam', subject: 'Первая дисциплина', start: localStart(3, 9), place: 'ФИТ · Онлайн', consult: true },
     { kind: 'exam', subject: 'Первая дисциплина', start: localStart(3, 11), place: 'ФИТ · Онлайн' },
     { kind: 'exam', subject: 'Вторая дисциплина', start: localStart(10, 13), place: 'ФИТ · Онлайн' }] });
   p.close();

@@ -34,7 +34,13 @@ const days = p => p.all('.univer-app-grade-day').map(day => [day.querySelector('
 test('every course\'s grades stand under the day they were given, newest first, without absences or empty cells', () => {
   const p = page();
   assert.equal(p.box.hidden, false);
-  assert.equal(p.box.querySelector('.univer-app-grade-dates-title').textContent, 'Оценки по датам');
+  assert.equal(p.box.querySelector('.univer-app-grade-dates-name').textContent, 'Оценки по датам');
+  // One folded row until asked for: the summary stays the page's first screen.
+  const fold = () => p.w.document.querySelector('.univer-app-grade-dates-fold');
+  assert.equal(fold().getAttribute('aria-expanded'), 'false');
+  assert.deepEqual(days(p), []);
+  fold().click();
+  assert.equal(fold().getAttribute('aria-expanded'), 'true');
   assert.deepEqual(days(p), [
     ['05.11', ['ИсторияСРО/СРОП 819', 'ФилософияСеминар 415']],
     ['23.10', ['ИсторияСеминар 97']],
@@ -44,12 +50,15 @@ test('every course\'s grades stand under the day they were given, newest first, 
 
 test('five days show first and the rest open on request; a class type or one course hides the block', () => {
   const p = page(MANY);
+  p.box.querySelector('.univer-app-grade-dates-fold').click();
   assert.equal(days(p).length, 5);
-  const more = p.box.querySelector('.univer-app-grade-dates-more');
+  const more = p.w.document.querySelector('.univer-app-grade-dates-more');
   assert.equal(more.textContent, 'Все дни (6)');
   more.click();
   assert.equal(days(p).length, 6);
   assert.equal(p.w.document.querySelector('.univer-app-grade-dates-more').textContent, 'Свернуть');
+  p.all('.univer-app-attendance-overview-list>li')[0].click();
+  assert.equal(p.w.document.querySelector('.univer-app-grade-dates').hidden, true);
   p.all('.univer-app-attendance-filters button').find(b => b.dataset.kind === 'seminar').click();
   assert.equal(p.w.document.querySelector('.univer-app-grade-dates').hidden, true);
 });
@@ -61,4 +70,31 @@ test('the drawer\'s address opens every day and brings the block on screen once'
   assert.equal(p.w.location.hash, '', 'a reload does not open every day again');
   p.w.__univerAttendanceV1.release();
   assert.equal(p.all('.univer-app-grade-dates').length, 0);
+});
+
+// Summary first (22 Dec 2026): with two or more courses the page is the summary; a row opens its course, the course
+// chips and class types show only then, and Android Back returns to the summary.
+test('the journal opens as the summary alone; a row opens its course and Back returns to the summary', () => {
+  const p = page(), doc = p.w.document, api = p.w.__univerAttendanceV1;
+  const shown = s => p.all(s).filter(n => !n.closest('[hidden]'));
+  const tools = () => ({courses: doc.querySelector('.univer-app-attendance-courses').hidden, types: doc.querySelector('.univer-app-attendance-filters').hidden,
+    summary: doc.querySelector('.univer-app-attendance-overview').hidden});
+  assert.deepEqual(tools(), {courses: true, types: true, summary: false});
+  assert.equal(shown('.univer-app-attendance-summary').length, 0, 'no course card under the summary');
+  assert.equal(shown('table.inner').length, 0, 'no class log under the summary');
+  assert.equal(api.close(), false, 'nothing to close on the summary');
+  p.all('.univer-app-attendance-overview-list>li')[1].click();
+  assert.deepEqual(tools(), {courses: false, types: false, summary: true});
+  assert.equal(shown('.univer-app-attendance-summary').length, 1);
+  assert.equal(doc.querySelector('.univer-app-attendance-courses button[aria-pressed=true]').textContent, 'Философия');
+  // A class type chosen inside the course does not outlive it.
+  p.all('.univer-app-attendance-filters button').find(b => b.dataset.kind === 'seminar').click();
+  assert.equal(api.close(), true);
+  assert.deepEqual(tools(), {courses: true, types: true, summary: false});
+  assert.equal(doc.querySelector('.univer-app-attendance-filters button[aria-pressed=true]').dataset.kind, 'all');
+  assert.equal(api.close(), false);
+  // «Все предметы» in the chip row is the same way back.
+  p.all('.univer-app-attendance-overview-list>li')[0].click();
+  doc.querySelector('.univer-app-attendance-courses button[data-course=all]').click();
+  assert.deepEqual(tools(), {courses: true, types: true, summary: false});
 });
