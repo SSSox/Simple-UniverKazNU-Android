@@ -1135,11 +1135,11 @@
             return !box.closest('.univer-app-table-viewer');
         });
         // All boxes are measured before any hint is written. The read runs before the tables' fits are written (one
-        // read for the pass), so a table that fit() zooms to the box width counts as narrow.
+        // read for the pass); a table that fit() zooms only slightly to the box width counts as narrow.
         afterLayout(function () {
             return boxes.map(function (box) { return box.getClientRects().length > 0 && box.scrollWidth > box.clientWidth + 2; });
         }, function (overflow) {
-            boxes.forEach(function (box, i) { if (box.isConnected) scrollHint(box, overflow[i] && !tables?.fitted(box), caption, name, tables); });
+            boxes.forEach(function (box, i) { if (box.isConnected) scrollHint(box, overflow[i] && (!tables?.fitted(box) || tables.shrunk(box)), caption, name, tables); });
             document.querySelectorAll('.univer-app-scroll-hint').forEach(function (hint) {
                 if (!hint.nextElementSibling?.classList.contains('univer-app-table-scroll')) hint.remove();
             });
@@ -1156,7 +1156,7 @@
             if (tables && box.firstElementChild?.tagName === 'TABLE') {
                 var open = document.createElement('button'); open.type = 'button'; open.className = 'univer-app-table-open';
                 open.addEventListener('click', function () { tables.open(box.firstElementChild); });
-                // With the button the swipe caption is for screen readers only.
+                // An icon in the table's top right corner; the swipe caption is for screen readers only.
                 hint.appendChild(open); hint.classList.add('univer-app-scroll-hint-expand');
             }
             box.before(hint); box.__univerHint = hint;
@@ -1164,7 +1164,7 @@
         if (hint) {
             var label = hint.querySelector('.univer-app-scroll-caption'), expand = hint.querySelector('.univer-app-table-open');
             if (label && label.textContent !== caption) label.textContent = caption;
-            if (expand && tables && expand.textContent !== tables.label()) expand.textContent = tables.label();
+            if (expand && tables && expand.getAttribute('aria-label') !== tables.label()) { expand.setAttribute('aria-label', tables.label()); expand.title = tables.label(); }
             if (hint.hidden !== !wide) hint.hidden = !wide;
         }
         // Only a table wider than its box is a keyboard and screen-reader stop of its own; card lists, fitted and

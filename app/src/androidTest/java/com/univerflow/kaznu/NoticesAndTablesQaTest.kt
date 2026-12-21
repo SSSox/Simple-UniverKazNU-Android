@@ -253,17 +253,28 @@ class NoticesAndTablesQaTest {
             eval("var t=document.getElementById('fit');t.style.width=Math.round(t.parentElement.clientWidth*1.1)+'px';")
             Thread.sleep(900)
 
-            // A little too wide: drawn smaller to fit, no sideways scroll and no hint.
+            // Wider than its box: drawn smaller to fit, no sideways scroll; the expand icon only once it is clearly shrunk.
             val probe = eval("document.readyState+'|'+location.href+'|'+document.documentElement.outerHTML.length+'|'+document.body.innerHTML.slice(0,300)") + string("(function(){var t=document.getElementById('fit'),b=t.parentElement;return [typeof window.__univerTablesV1,document.documentElement.className,t.className,b.className,b.clientWidth,b.scrollWidth,t.style.width,t.style.zoom].join(' | ');})()")
             val fitZoom = eval("parseFloat(document.getElementById('fit').style.zoom)")!!.toDoubleOrNull() ?: throw AssertionError("not fitted: $probe")
-            assertTrue("fitted zoom $fitZoom", fitZoom in 0.8..0.999)
-            assertEquals("true", eval("(function(){var b=document.getElementById('fit').parentElement;return b.scrollWidth<=b.clientWidth+1;})()"))
-            assertEquals("false", eval("!!document.getElementById('fit').parentElement.previousElementSibling?.matches('.univer-app-scroll-hint:not([hidden])')"))
-            // Too wide: the swipe hint with "Развернуть".
-            assertEquals("Развернуть", string("document.querySelector('.univer-app-scroll-hint:not([hidden]) .univer-app-table-open').textContent"))
+            assertTrue("fitted zoom $fitZoom: $probe", fitZoom in 0.4..0.999)
+            val fitSizes = string("(function(){var b=document.getElementById('fit').parentElement,t=b.firstElementChild;var o=[b.scrollWidth,b.clientWidth,t.style.zoom,t.getBoundingClientRect().width,t.offsetWidth,innerWidth];for(var n=b,i=0;n&&i<7;n=n.parentElement,i++)o.push(n.tagName+'.'+n.className+':'+Math.round(n.getBoundingClientRect().width)+'/'+getComputedStyle(n).display);return o.join(' ');})()")
+            assertEquals("no sideways scroll: $fitSizes", "true", eval("(function(){var b=document.getElementById('fit').parentElement;return b.scrollWidth<=b.clientWidth+1;})()"))
+            assertEquals((fitZoom < 0.8).toString(), eval("!!document.getElementById('fit').parentElement.previousElementSibling?.matches('.univer-app-scroll-hint:not([hidden])')"))
+            // Far too wide: drawn at the smallest fit, with an icon-only "Развернуть" in the table's top right corner.
+            assertEquals(0.4, number("parseFloat(document.getElementById('wide').style.zoom)"), 0.001)
+            assertEquals("Развернуть", string("document.querySelector('.univer-app-scroll-hint:not([hidden]):has(+.univer-app-table-scroll>#wide) .univer-app-table-open').getAttribute('aria-label')"))
+            assertEquals("", string("document.querySelector('.univer-app-scroll-hint:not([hidden]):has(+.univer-app-table-scroll>#wide) .univer-app-table-open').textContent"))
+            assertEquals("the icon sits inside the table's top right corner", "true", eval("(function(){var b=document.getElementById('wide').parentElement.getBoundingClientRect(),i=document.querySelector('.univer-app-scroll-hint:not([hidden]):has(+.univer-app-table-scroll>#wide) .univer-app-table-open').getBoundingClientRect();" +
+                "return i.top>=b.top&&i.top-b.top<24&&i.right<=b.right&&b.right-i.right<24;})()"))
             capture("tables-inline")
+            // Two fingers on the table in the page zoom that table, not the page.
+            pinch(".univer-app-table-scroll:has(#wide)", 60f, 200f)
+            val inPlace = number("parseFloat(document.getElementById('wide').style.zoom)")
+            assertTrue("pinched in place: $inPlace", inPlace > 0.6)
+            assertEquals("the page itself is not zoomed", "1", eval("visualViewport.scale"))
+            capture("tables-inline-zoomed")
 
-            tap(".univer-app-table-open")
+            tap(".univer-app-scroll-hint:has(+.univer-app-table-scroll>#wide) .univer-app-table-open")
             assertEquals("the same node, its handlers kept", "42", eval("document.querySelector('.univer-app-table-viewer-stage>table').__marker"))
             assertEquals("Профессиональные практики", string("document.querySelector('.univer-app-table-viewer-title').textContent"))
             val opened = number("parseFloat(document.querySelector('.univer-app-table-viewer-stage').style.zoom)")
@@ -291,8 +302,8 @@ class NoticesAndTablesQaTest {
             // Original with the view open: everything returns as the site drew it.
             // The hint shows again on the adapter's next pass after the table is back.
             Thread.sleep(500)
-            val before = string("(function(){var b=document.querySelector('.univer-app-table-open'),r=b.getBoundingClientRect();return [b.closest('[hidden]')?'hidden':'shown',Math.round(r.top),Math.round(r.left),innerHeight,scrollY].join(' ');})()")
-            tap(".univer-app-table-open")
+            val before = string("(function(){var b=document.querySelector('.univer-app-scroll-hint:has(+.univer-app-table-scroll>#wide) .univer-app-table-open'),r=b.getBoundingClientRect();return [b.closest('[hidden]')?'hidden':'shown',Math.round(r.top),Math.round(r.left),innerHeight,scrollY].join(' ');})()")
+            tap(".univer-app-scroll-hint:has(+.univer-app-table-scroll>#wide) .univer-app-table-open")
             assertEquals("opens again ()", "true", eval("!!document.querySelector('.univer-app-table-viewer')"))
             eval("window.__univerMobileV1.setEnabled(false,'ru');window.__univerStyleV1.apply(false);")
             assertEquals("true", eval("!document.querySelector('.univer-app-table-viewer,.univer-app-table-scroll,.univer-app-scroll-hint,.univer-app-table-fitted')"))

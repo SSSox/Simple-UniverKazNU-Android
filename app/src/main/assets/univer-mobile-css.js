@@ -74,6 +74,8 @@ html.univer-mobile #attentionSt #btn { float:none!important; width:100%; margin-
 html.univer-mobile #copyright { width:100%!important; font-size:12px!important; }
 html.univer-mobile #copyright td { font-size:12px!important; overflow-wrap:anywhere; }
 html.univer-mobile .univer-app-table-scroll { width:100%; max-width:100%; overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; margin:8px 0; }
+/* Two fingers on a fitted table zoom the table (univer-tables.js), not the page. */
+html.univer-mobile .univer-app-table-scroll:has(>table.univer-app-table-fitted) { touch-action:pan-x pan-y; }
 html.univer-mobile .univer-app-table-scroll>table { max-width:none!important; }
 html.univer-mobile .univer-app-table-scroll table:not(.inner):not(.mt) { table-layout:auto!important; }
 html.univer-mobile .univer-app-table-scroll table:not(.inner):not(.mt)>:is(thead,tbody,tfoot)>tr>:is(td,th) { min-width:7rem; }
@@ -494,10 +496,11 @@ html.univer-mobile :is(input,select,textarea,button,a,summary):focus-visible { o
 html:root.univer-mobile div.univer-app-scroll-hint { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 html:root.univer-mobile div.univer-app-scroll-hint[hidden] { display:none!important; }
 html.univer-mobile .univer-app-scroll-caption { flex:1 1 12rem; min-width:0; text-align:start; }
-html:root.univer-mobile div.univer-app-scroll-hint-expand { justify-content:flex-end; }
+/* The hint row takes no height: its icon sits in the table's top right corner, over the box below it. */
+html:root.univer-mobile div.univer-app-scroll-hint-expand { position:relative; z-index:3; justify-content:flex-end; height:0; min-height:0; margin:0!important; padding:0!important; overflow:visible; }
 html.univer-mobile .univer-app-scroll-caption, html.univer-mobile div.univer-app-scroll-hint:not(.univer-app-scroll-hint-expand) { position:absolute!important; width:1px; height:1px; margin:0!important; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-html:root.univer-mobile .univer-app-table-open { flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; min-height:40px; margin:0!important; padding:0 14px!important; border:1px solid #c7d9ed!important; border-radius:20px!important; background:#eef4fb!important; color:#1b5fa6!important; font:600 14px/1 Roboto,system-ui,sans-serif!important; cursor:pointer; }
-html:root.univer-mobile .univer-app-table-open::before { content:''; width:16px; height:16px; background:currentColor; -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z'/%3E%3C/svg%3E") center/contain no-repeat; }
+html:root.univer-mobile .univer-app-table-open { position:absolute; top:12px; right:6px; display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; min-height:0; margin:0!important; padding:0!important; border:1px solid #c7d9ed!important; border-radius:50%!important; background:#eef4fb!important; color:#1b5fa6!important; font-size:0!important; box-shadow:0 1px 4px rgba(22,40,59,.18); cursor:pointer; }
+html:root.univer-mobile .univer-app-table-open::before { content:''; width:20px; height:20px; background:currentColor; -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z'/%3E%3C/svg%3E") center/contain no-repeat; }
 html.univer-mobile.univer-app-table-viewing, html.univer-mobile.univer-app-table-viewing body { overflow:hidden!important; }
 html:root.univer-mobile .univer-app-table-viewer { position:fixed; inset:0; z-index:2147483600; display:flex; flex-direction:column; background:#f1f4f7; color:#16283b; }
 html:root.univer-mobile .univer-app-table-viewer-bar { flex:0 0 auto; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 8px; padding:8px 8px 8px 16px; background:#ffffff; border-bottom:1px solid #dfe5ec; }

@@ -1,10 +1,12 @@
-/* Wide tables on a phone: a slightly wider one is drawn smaller; a wider one gets "Expand", which moves the same node
+/* Wide tables on a phone: a wider table is drawn smaller to fit the screen (down to MIN_FIT, past that it scrolls), two
+   fingers zoom it in place, and a clearly shrunk one gets an "Expand" icon in its corner, which moves the same node
    (links, sorting, handlers kept) into a zoomable full-screen view and back. DOM changes go through mutate(). */
 (function () {
     'use strict';
     if (location.origin !== 'https://univer.kaznu.kz' || window.__univerTablesV1) return;
-    var MIN_FIT = 0.8, MIN_ZOOM = 0.25, MAX_ZOOM = 4;
-    var clean = window.__univerDomV1.clean, language = 'ru', viewer = null, fitted = new Map();
+    // A table fitted below SHRUNK offers the full-screen view; in place, fingers zoom it from its fit up to PAGE_MAX.
+    var MIN_FIT = 0.4, SHRUNK = 0.8, PAGE_MAX = 3, MIN_ZOOM = 0.25, MAX_ZOOM = 4;
+    var clean = window.__univerDomV1.clean, language = 'ru', viewer = null, fitted = new Map(), fits = new Map(), chosen = new Map(), pinchBoxes = new Set(), pinch = null;
     var SKIP = '.univer-app-cards,.univer-app-courses,.univer-app-materials,.univer-app-document-layout,.univer-app-pairs,.univer-app-nav-table';
     function labels() {
         return language === 'en' ? {expand:'Expand', close:'Close', bigger:'Zoom in', smaller:'Zoom out', fit:'Fit width', table:'Table', zoom:'Zoom'} :
@@ -31,18 +33,70 @@
             if (!table.querySelector('input:not([type=hidden]),select,textarea,button')) boxes.push({box:box, table:table});
         });
         fitted.forEach(function (zoom, table) {
-            if (!table.isConnected) fitted.delete(table);
+            if (!table.isConnected) { fitted.delete(table); fits.delete(table); chosen.delete(table); }
+        });
+        pinchBoxes.forEach(function (box) {
+            if (box.isConnected) return;
+            box.removeEventListener('touchstart', pagePinchStart); box.removeEventListener('touchmove', pagePinchMove);
+            box.removeEventListener('touchend', pagePinchEnd); box.removeEventListener('touchcancel', pagePinchEnd);
+            pinchBoxes.delete(box);
         });
         (afterLayout || function (read, write) { write(read()); })(function () {
             return boxes.map(function (item) { return item.box.getClientRects().length ? item.box.clientWidth / item.box.scrollWidth : 1; });
         }, function (ratios) {
             boxes.forEach(function (item, i) {
-                if (!(ratios[i] < 1 && ratios[i] >= MIN_FIT) || !item.table.isConnected) return;
-                fitted.set(item.table, item.table.style.zoom);
-                item.table.style.zoom = String(Math.floor(ratios[i] * 1000) / 1000);
+                if (!(ratios[i] < 1) || !item.table.isConnected) { fits.delete(item.table); chosen.delete(item.table); return; }
+                var ratio = Math.max(MIN_FIT, Math.floor(ratios[i] * 1000) / 1000);
+                fitted.set(item.table, item.table.style.zoom); fits.set(item.table, ratio);
+                // A zoom the student pinched stays through later passes.
+                var zoom = chosen.has(item.table) ? Math.max(ratio, chosen.get(item.table)) : ratio;
+                item.table.style.zoom = String(zoom);
                 item.table.classList.add('univer-app-table-fitted');
+                pinchable(item.box);
             });
         });
+    }
+    // Two fingers on a fitted table zoom it in place, between its fit and PAGE_MAX, around the point between them.
+    function pinchable(box) {
+        if (pinchBoxes.has(box)) return;
+        pinchBoxes.add(box);
+        box.addEventListener('touchstart', pagePinchStart, {passive:false});
+        box.addEventListener('touchmove', pagePinchMove, {passive:false});
+        box.addEventListener('touchend', pagePinchEnd);
+        box.addEventListener('touchcancel', pagePinchEnd);
+    }
+    function pagePinchStart(event) {
+        var box = event.currentTarget, table = boxTable(box);
+        if (event.touches.length !== 2 || !table || !fits.has(table) || viewer) return;
+        event.preventDefault();
+        pinch = {box:box, table:table, distance:Math.max(1, distance(event.touches)), zoom:parseFloat(table.style.zoom) || 1, frame:0};
+    }
+    function pagePinchMove(event) {
+        var p = pinch;
+        if (!p || event.currentTarget !== p.box || event.touches.length !== 2) return;
+        event.preventDefault();
+        var zoom = Math.max(fits.get(p.table) || MIN_FIT, Math.min(PAGE_MAX, p.zoom * distance(event.touches) / p.distance));
+        var x = (event.touches[0].clientX + event.touches[1].clientX) / 2, y = (event.touches[0].clientY + event.touches[1].clientY) / 2;
+        if (p.frame) cancelAnimationFrame(p.frame);
+        p.frame = requestAnimationFrame(function () { p.frame = 0; if (pinch === p) zoomInPlace(p, zoom, x, y); });
+    }
+    function pagePinchEnd(event) {
+        if (pinch && event.touches.length < 2) { if (pinch.frame) cancelAnimationFrame(pinch.frame); pinch = null; }
+    }
+    function zoomInPlace(p, zoom, x, y) {
+        var box = p.box, table = p.table, old = parseFloat(table.style.zoom) || 1;
+        if (!table.isConnected || Math.abs(zoom - old) < 0.002) return;
+        var rect = box.getBoundingClientRect(), top = table.getBoundingClientRect().top;
+        var fx = x - rect.left, cx = (box.scrollLeft + fx) / old, dy = y - top;
+        // Each frame of a pinch is the adapter's own write and starts no pass (quiet).
+        var write = window.__univerMobileV1 && window.__univerMobileV1.quiet || function (action) { action(); };
+        write(function () {
+            table.style.zoom = String(Math.round(zoom * 1000) / 1000);
+            if (zoom <= (fits.get(table) || 0) + 0.002) chosen.delete(table); else chosen.set(table, zoom);
+        });
+        box.scrollLeft = cx * zoom - fx;
+        // The row under the fingers stays under them: the page moves by what the table grew above that point.
+        window.scrollBy(0, dy * (zoom / old - 1));
     }
     // The nearest short text before the table (a section row of a document, a heading), else "Table".
     function title(table) {
@@ -210,7 +264,12 @@
     function release() {
         close();
         fitted.forEach(function (zoom, table) { table.style.zoom = zoom; table.classList.remove('univer-app-table-fitted'); });
-        fitted.clear();
+        fitted.clear(); fits.clear(); chosen.clear(); pinch = null;
+        pinchBoxes.forEach(function (box) {
+            box.removeEventListener('touchstart', pagePinchStart); box.removeEventListener('touchmove', pagePinchMove);
+            box.removeEventListener('touchend', pagePinchEnd); box.removeEventListener('touchcancel', pagePinchEnd);
+        });
+        pinchBoxes.clear();
     }
     window.__univerTablesV1 = {
         fit:fit, open:open, close:close, release:release,
@@ -218,6 +277,8 @@
         label:function () { return labels().expand; },
         isOpen:function () { return !!viewer; },
         /** Whether the table in this scroll box is zoomed to the box's width. */
-        fitted:function (box) { var table = box && boxTable(box); return !!table && fitted.has(table); }
+        fitted:function (box) { var table = box && boxTable(box); return !!table && fitted.has(table); },
+        /** Whether that table had to be drawn clearly smaller (or still scrolls), so the full-screen view helps. */
+        shrunk:function (box) { var table = box && boxTable(box); return !!table && fits.has(table) && fits.get(table) < SHRUNK; }
     };
 })();
