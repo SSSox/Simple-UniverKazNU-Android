@@ -301,8 +301,11 @@ class NoticesAndTablesQaTest {
             tap(".univer-app-scroll-hint:has(+.univer-app-table-scroll>#wide) .univer-app-table-open")
             assertEquals("the same node, its handlers kept", "42", eval("document.querySelector('.univer-app-table-viewer-stage>table').__marker"))
             assertEquals("Профессиональные практики", string("document.querySelector('.univer-app-table-viewer-title').textContent"))
+            // It opens as large as it was on the page (pinched there), so nothing changes size on the way; "По ширине" fits it.
+            assertEquals(inPlace, number("parseFloat(document.querySelector('.univer-app-table-viewer-stage').style.zoom)"), 0.01)
+            tap(".univer-app-table-viewer-fit")
             val opened = number("parseFloat(document.querySelector('.univer-app-table-viewer-stage').style.zoom)")
-            assertTrue("opens fitted to the width: $opened", opened < 0.5)
+            assertTrue("fitted to the width: $opened", opened < 0.5)
             assertEquals("true", eval("(function(){var s=document.querySelector('.univer-app-table-viewer-scroll');return s.scrollWidth<=s.clientWidth+1;})()"))
             assertEquals("По ширине", string("document.querySelector('.univer-app-table-viewer-fit').textContent"))
             capture("tables-viewer-fit")
@@ -328,7 +331,7 @@ class NoticesAndTablesQaTest {
             // A double tap on the table opens it too; mid-flight it is between its place and the full screen.
             // Every frame of the flight is recorded: the backdrop's opacity and the table's scale.
             eval("window.frames_=[];(function f(){var b=document.querySelector('.univer-app-table-viewer-backdrop'),c=document.querySelector('.univer-app-table-viewer-scroll');" +
-                "if(b)frames_.push(b.style.opacity+'|'+(c.style.transform.match(/scale\\(([^)]+)\\)/)||[0,''])[1]);if(frames_.length<400)requestAnimationFrame(f);})()")
+                "if(b)frames_.push(b.style.opacity+'|'+(c.style.transform.match(/scale\\(([^)]+)\\)/)||[0,''])[1]+'|'+Math.round(performance.now()));if(frames_.length<400)requestAnimationFrame(f);})()")
             doubleTap(".univer-app-table-scroll:has(#wide)")
             assertEquals("true", eval("window.__univerTablesV1.isOpen()"))
             Thread.sleep(800)
@@ -338,7 +341,7 @@ class NoticesAndTablesQaTest {
             assertEquals(1.0, opening.last(), 0.001)
             // Pulling it down by a finger follows the finger, then lets go of the view.
             eval("window.frames_=[];(function f(){var b=document.querySelector('.univer-app-table-viewer-backdrop'),c=document.querySelector('.univer-app-table-viewer-scroll');" +
-                "if(b)frames_.push(b.style.opacity+'|'+(c.style.transform.match(/scale\\(([^)]+)\\)/)||[0,''])[1]);if(frames_.length<400)requestAnimationFrame(f);})()")
+                "if(b)frames_.push(b.style.opacity+'|'+(c.style.transform.match(/scale\\(([^)]+)\\)/)||[0,''])[1]+'|'+Math.round(performance.now()));if(frames_.length<400)requestAnimationFrame(f);})()")
             drag(".univer-app-table-viewer-scroll", 40f, 520f, hold = "tables-viewer-pulled")
             assertEquals("false", eval("window.__univerTablesV1.isOpen()"))
             Thread.sleep(900)

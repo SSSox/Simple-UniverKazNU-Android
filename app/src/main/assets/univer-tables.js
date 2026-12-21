@@ -220,13 +220,14 @@
         v.scroller.style.transform = 'none';
         var c = v.scroller.getBoundingClientRect(), s = v.stage.getBoundingClientRect(), o = v.origin;
         v.scroller.style.transform = moved;
-        var k = s.width > 0 && o.width > 0 ? o.width / s.width : 1;
+        // Nearly a pure slide: a big change of scale would redraw the whole table on every frame.
+        var k = s.width > 0 && o.width > 0 ? Math.max(0.85, Math.min(1.15, o.width / s.width)) : 1;
         v.flight = {k:k, x:o.left - c.left - k * (s.left - c.left), y:o.top - c.top - k * (s.top - c.top), w:c.width};
     }
     function draw(v) {
         var p = v.p, y = v.y, f = v.flight, mix = function (from, to) { return from + (to - from) * p; };
-        var pull = Math.max(0, y), shrink = 1 - Math.min(pull, 600) / 2400, k = mix(f.k, 1) * shrink;
-        var x = mix(f.x, 0) + f.w * mix(f.k, 1) * (1 - shrink) / 2, top = mix(f.y, 0) + y;
+        // A pull only moves the view: changing its scale too would redraw it on every frame.
+        var pull = Math.max(0, y), k = mix(f.k, 1), x = mix(f.x, 0), top = mix(f.y, 0) + y;
         v.scroller.style.transform = 'translate(' + x.toFixed(2) + 'px,' + top.toFixed(2) + 'px) scale(' + k.toFixed(4) + ')';
         var shown = Math.max(0, Math.min(1, p)) * (1 - Math.min(1, pull / 420));
         v.backdrop.style.opacity = shown.toFixed(3);
@@ -334,10 +335,15 @@
         var stage = document.createElement('div'); stage.className = 'univer-app-table-scroll univer-app-table-viewer-stage';
         var home = document.createComment('univer-table-home');
         var zoom = fitted.has(table) ? fitted.get(table) : table.style.zoom;
-        // The flight starts from the table as it is drawn on the page; its box keeps that height, so nothing below jumps.
-        var origin = table.getBoundingClientRect(), box = table.parentElement, held = box.style.minHeight;
+        // The view opens at the zoom and sideways scroll the table has on the page, so the flight only grows the frame
+        // and the table itself does not change size on the way. Its box keeps its height, so nothing below jumps.
+        var box = table.parentElement, held = box.style.minHeight, drawn = table.getBoundingClientRect();
+        var pageZoom = parseFloat(table.style.zoom) || 1, pageScroll = box.scrollLeft;
+        var origin = {left:drawn.left, top:drawn.top, width:drawn.width};
         var boxHeight = box.getBoundingClientRect().height;
-        mutate(function () {
+        // The move is the adapter's own write: no pass starts in the middle of the flight.
+        var write = window.__univerMobileV1 && window.__univerMobileV1.quiet || mutate;
+        write(function () {
             if (fitted.has(table)) { fitted.delete(table); table.classList.remove('univer-app-table-fitted'); }
             table.style.zoom = zoom;
             // The table keeps the width (and so the line breaks) it has on the page.
@@ -349,7 +355,7 @@
         });
         viewer = {table:table, home:home, box:box, held:held, overlay:overlay, backdrop:backdrop, bar:bar, scroller:scroller,
             stage:stage, level:level, smaller:smaller, bigger:bigger, fit:fitButton, zoom:1, fitted:true, pinch:null, lastTap:0,
-            frame:0, focus:document.activeElement, origin:origin, p:0, vp:0, y:0, vy:0, raf:0, drag:null};
+            frame:0, focus:document.activeElement, origin:origin, original:zoom, landing:null, p:0, vp:0, y:0, vy:0, raf:0, drag:null};
         var v = viewer;
         closeButton.addEventListener('click', function () { close(); });
         smaller.addEventListener('click', function () { if (viewer) setZoom(viewer.zoom / 1.25, false); });
@@ -365,8 +371,11 @@
         overlay.addEventListener('touchcancel', dragEnd);
         document.addEventListener('keydown', keydown, true);
         window.addEventListener('resize', resize);
-        setZoom(fitZoom(), true, 0, 0);
-        scroller.scrollLeft = 0; scroller.scrollTop = 0;
+        var fit = fitZoom();
+        var start = pageZoom / (parseFloat(zoom) || 1);
+        // A table that already fits the width counts as fitted (the button is on, a rotation refits it).
+        setZoom(start, start <= fit + 0.01, 0, 0);
+        scroller.scrollLeft = pageScroll; scroller.scrollTop = 0;
         measureFlight(v);
         if (still()) { v.p = 1; draw(v); } else { draw(v); animate(v, {p:{to:1, spring:SETTLE}}); }
         closeButton.focus({preventScroll:true});
@@ -386,12 +395,22 @@
         v.drag = null;
         leaving = v;
         if (now || still() || !v.box.isConnected) { stop(v); finishLeaving(); return true; }
-        // The table may be zoomed or scrolled by now: the flight back is measured from where it is.
+        // The table lands at the zoom chosen in the view (within what the page allows) and the same sideways scroll, and
+        // the flight back is measured from where the view is now to that place.
+        land(v);
         measureFlight(v);
         animate(v, {p:{to:0, spring:SETTLE}, y:{to:0, spring:SETTLE}}, finishLeaving);
         // A page whose frames stall (hidden, busy) still gets its table back.
         v.timer = setTimeout(finishLeaving, 1000);
         return true;
+    }
+    function land(v) {
+        var table = v.table, own = parseFloat(v.original) || 1, width = parseFloat(v.stage.style.width) || 0;
+        var zoom = fits.has(table) ? Math.max(fits.get(table), Math.min(PAGE_MAX, v.zoom * own)) : own;
+        var card = v.box.getBoundingClientRect(), inner = v.box.clientWidth || card.width;
+        var scroll = Math.max(0, Math.min(v.scroller.scrollLeft * zoom / (v.zoom * own), width * zoom - inner));
+        v.landing = {zoom:zoom, scroll:scroll};
+        v.origin = {left:card.left + (v.box.clientLeft || 0) - scroll, top:v.origin.top, width:width * zoom};
     }
     function finishLeaving() {
         var v = leaving;
@@ -403,12 +422,21 @@
             var box = v.home.parentNode;
             if (box) {
                 box.replaceChild(v.table, v.home);
+                var landing = v.landing;
+                if (landing && fits.has(v.table)) {
+                    // Back on the page at the zoom it landed with; the adapter's next pass keeps it (chosen).
+                    fitted.set(v.table, v.original);
+                    v.table.style.zoom = String(Math.round(landing.zoom * 1000) / 1000);
+                    v.table.classList.add('univer-app-table-fitted');
+                    if (landing.zoom > fits.get(v.table) + 0.002) chosen.set(v.table, landing.zoom); else chosen.delete(v.table);
+                }
                 // The pass that ran while the box was empty hid its "Expand" hint, and a hidden button takes no focus.
                 // The table is back, so the hint shows again now; the adapter's next pass measures it as usual.
                 hint = box.__univerHint || null;
                 if (hint) hint.hidden = false;
             }
             v.box.style.minHeight = v.held;
+            if (v.landing) v.box.scrollLeft = v.landing.scroll;
             v.overlay.remove();
             document.documentElement.classList.remove('univer-app-table-viewing');
         });

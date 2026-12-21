@@ -504,7 +504,7 @@ html:root.univer-mobile .univer-app-table-open::before { content:''; width:20px;
 html.univer-mobile.univer-app-table-viewing, html.univer-mobile.univer-app-table-viewing body { overflow:hidden!important; }
 html:root.univer-mobile .univer-app-table-viewer { position:fixed; inset:0; z-index:2147483600; display:flex; flex-direction:column; background:transparent; color:#16283b; }
 /* The backdrop, bar and table are moved by univer-tables.js frame by frame (open, close, pull down): no CSS transitions here. */
-html:root.univer-mobile .univer-app-table-viewer-backdrop { position:absolute; inset:0; z-index:-1; background:#f1f4f7; opacity:0; }
+html:root.univer-mobile .univer-app-table-viewer-backdrop { position:absolute; inset:0; z-index:-1; background:#f1f4f7; opacity:0; will-change:opacity; }
 html:root.univer-mobile .univer-app-table-viewer-leaving { pointer-events:none; }
 html:root.univer-mobile .univer-app-table-viewer-bar, html:root.univer-mobile .univer-app-table-viewer-scroll { will-change:transform,opacity; }
 html:root.univer-mobile .univer-app-table-viewer-scroll { transform-origin:0 0; }

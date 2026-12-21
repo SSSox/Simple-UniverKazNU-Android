@@ -160,3 +160,20 @@ test('a pull that catches the opening flight, or turns into a pinch, still ends 
   assert.equal(w.__univerTablesV1.isOpen(), true);
   w.close();
 });
+
+test('the view opens at the page zoom and the page takes back the zoom chosen in the view', async () => {
+  const w = page(), doc = w.document, table = doc.getElementById('wide'), box = table.parentElement;
+  assert.equal(table.style.zoom, '0.5');
+  w.__univerTablesV1.open(table);
+  const stage = doc.querySelector('.univer-app-table-viewer-stage');
+  assert.equal(stage.style.zoom, '0.5', 'the same size as on the page: only the frame grows');
+  doc.querySelector('.univer-app-table-viewer-bigger').click();
+  assert.equal(stage.style.zoom, '0.625');
+  w.__univerTablesV1.close();
+  await wait(1500);
+  assert.equal(table.parentElement, box);
+  assert.equal(table.style.zoom, '0.625', 'lands at the zoom chosen in the view');
+  w.__univerTablesV1.fit();
+  assert.equal(table.style.zoom, '0.625', 'and keeps it through the next pass');
+  w.close();
+});
