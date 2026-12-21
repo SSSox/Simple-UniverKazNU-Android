@@ -474,7 +474,10 @@
         if (typeof ResizeObserver === 'function') foldObserver = new ResizeObserver(entries => {
             if (entries.some(entry => !entry.target.hasAttribute('data-univer-resizing'))) scheduleFolds();
         });
-        window.addEventListener('resize', scheduleFolds);
+        // A new width reaches the articles through their own ResizeObserver. The window's resize fires for the height
+        // too (the bottom bar sliding away while the page scrolls), and re-measuring every article then cost 60–80 ms
+        // a time; it is only the fallback for WebViews without ResizeObserver.
+        if (!foldObserver) window.addEventListener('resize', scheduleFolds);
         [c.query, c.from, c.to].forEach(n => n.addEventListener('input', changed));
         c.important.addEventListener('click', () => { c.important.setAttribute('aria-pressed', String(c.important.getAttribute('aria-pressed') !== 'true')); changed(); });
         c.reset.addEventListener('click', () => { c.query.value = c.from.value = c.to.value = ''; c.important.setAttribute('aria-pressed', 'false'); changed(); });

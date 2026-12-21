@@ -26,7 +26,13 @@ function page(height, offsetTop = 0) {
   scripts.forEach(name => w.eval(fs.readFileSync('app/src/main/assets/' + name, 'utf8')));
   w.eval(probe.replace(/\$\{quote\(language\.siteCode\)\}/g, '"ru"').replace(/\$animations/g, 'true').replace(/\$dark/g, 'false')
     .replace(/\$shortcuts/g, 'null').replace(/\$nativeChrome/g, 'true').replace(/\$enabled/g, 'true'));
-  const px = name => parseFloat(w.document.documentElement.style.getPropertyValue(name));
+  // The sizes are in a rule for the dialog alone, never on <html> (inherited there, each change restyled the page).
+  const px = name => {
+    assert.equal(w.document.documentElement.style.getPropertyValue(name), '', name + ' set on <html>');
+    const rule = w.document.getElementById('univer-dialog-viewport')?.textContent || '';
+    assert.ok(rule.startsWith('#simplemodal-container,.univer-app-modal-toolbar{'), rule);
+    return parseFloat((rule.match(new RegExp(name + ':([\\d.]+)px')) || [])[1]);
+  };
   const read = () => ({ top: px('--univer-dialog-top'), dialog: px('--univer-dialog-height'), frame: px('--univer-frame-height') });
   const move = (h, top = 0) => { size.height = h; size.offsetTop = top; view.dispatchEvent(new w.Event('resize')); };
   const close = async () => { w.__univerMobileV1.setEnabled(false, 'ru'); await wait(150); w.close(); };

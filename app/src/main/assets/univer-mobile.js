@@ -901,13 +901,13 @@
     }
     // Reading the viewport lays the page out (innerHeight and visualViewport do on Android), so inside a pass the read
     // waits for the pass's single layout read (afterLayout).
+    var DIALOG_BOXES = '#simplemodal-container,.univer-app-modal-toolbar';
     function dialogViewport() {
         if (!enabled) return;
         afterLayout(function () {
             var view = window.visualViewport;
             return {top: view ? view.offsetTop : 0, height: view ? view.height : window.innerHeight};
         }, function (size) {
-            var root = document.documentElement;
             // The dialog stays inside what is visible: its 12 px margins shrink first when the keyboard or a landscape
             // screen leaves less than 144 px, so its bottom (and the buttons there) never goes below the screen. A frame
             // inside takes the rest of the dialog after its 64 px bar, 12 px padding and border, not a taller box that
@@ -915,10 +915,13 @@
             var visible = Math.max(0, Math.floor(size.height));
             var margin = Math.max(0, Math.min(12, Math.floor((visible - 120) / 2)));
             var dialog = visible - 2 * margin;
-            var values = {'--univer-dialog-top': (size.top + margin) + 'px',
-                '--univer-dialog-height': dialog + 'px',
-                '--univer-frame-height': Math.max(0, dialog - 78) + 'px'};
-            Object.keys(values).forEach(function (key) { if (root.style.getPropertyValue(key) !== values[key]) root.style.setProperty(key, values[key]); });
+            // The sizes live in a rule for the dialog alone: set on <html> they were inherited by every element, and each
+            // change (the bottom bar sliding while the page scrolls) recalculated the style of the whole page.
+            var text = DIALOG_BOXES + '{--univer-dialog-top:' + (size.top + margin) + 'px;--univer-dialog-height:' + dialog +
+                'px;--univer-frame-height:' + Math.max(0, dialog - 78) + 'px}';
+            var sheet = document.getElementById('univer-dialog-viewport');
+            if (!sheet) { sheet = document.createElement('style'); sheet.id = 'univer-dialog-viewport'; (document.head || document.documentElement).appendChild(sheet); }
+            if (sheet.textContent !== text) sheet.textContent = text;
         });
     }
     // The dialog sizes are CSS only: a pinch-zoom pan or the keyboard moving the visible viewport starts no adapter pass.
@@ -1913,7 +1916,7 @@
         window.removeEventListener('univer-frame-ready', schedule);
         window.visualViewport?.removeEventListener('resize', viewportChanged);
         window.visualViewport?.removeEventListener('scroll', viewportChanged);
-        ['--univer-dialog-top','--univer-dialog-height','--univer-frame-height'].forEach(function (key) { document.documentElement.style.removeProperty(key); });
+        document.getElementById('univer-dialog-viewport')?.remove();
         document.documentElement.classList.remove('univer-mobile','univer-app-document','univer-native-chrome','univer-app-schedule-page','univer-app-unified');
         // One module failing to let go must not leave the rest of the page half restored: Original is not offered twice.
         releaseSafely(window.__univerMaterialsV1); releaseSafely(window.__univerSyllabusV1);
