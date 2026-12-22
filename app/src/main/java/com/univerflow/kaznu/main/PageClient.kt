@@ -110,7 +110,7 @@ class PageClient(private val host: Host) : WebViewClient() {
         else if (request.hasGesture() && !request.isRedirect) host.automation.resumeAfterLogin(null)
         host.navigationGetUrl = request.url.toString().takeIf { request.method.equals("GET", true) && SitePolicy.trusted(it) }
         if (!host.sessionChanging && host.onWebsiteLanguageNavigation(request)) return false
-        // A tap on Главная or the news pager opens the direct news list; the login redirect still passes
+        // A tap on Главная, the news pager or the menu's dead ministry link opens the direct list; the login redirect still passes
         // through the site's notice route.
         if (!host.sessionChanging && request.hasGesture() && !request.isRedirect) {
             SitePolicy.newsShortcut(request.url.toString())?.takeIf { it != request.url.toString() }?.let {

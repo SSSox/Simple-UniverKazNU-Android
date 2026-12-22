@@ -12,10 +12,10 @@ const pair = (label, value) => '<td><li>' + label + '</li></td><td>' + value + '
 const PERSONAL = '<img src="/p.png"><b>Синтетический Иван Иванович</b><br><ul><li><a href="/doc">Руководство</a></li></ul>';
 const STUDY = '<div class="inner"><table class="inner"><tr>' + pair('Форма обучения:', 'Очная') + pair('Уровень обучения:', 'Бакалавриат') + '</tr>' +
   '<tr>' + pair('Факультет:', 'Синтетический факультет') + pair('Специальность:', '6B00000 - Синтетическая программа') + '</tr></table></div>';
-function page(personal, study, menu, gpa) {
+function page(personal, study, menu, gpa, notice) {
   return '<body>' + (menu || '') + '<table><tr id="l4"><td class="center">' +
     panel('', ['ct message', gpa || '<ul><li>GPA = 3,5</li><li>Годовой GPA = 3,7</li></ul>']) +
-    panel('Информационный бюллетень', ['ct', '<ol><li><b>Уважаемые студенты!</b> Текст.</li></ol>']) +
+    panel('Информационный бюллетень', ['ct', notice || '<ol><li><b>Уважаемые студенты!</b> Текст.</li></ol>']) +
     panel('Личные данные', ['ct', personal]) + panel('Обучение', ['tt', study]) + '</td></tr></table></body>';
 }
 // 2026-11-09 is a Monday; the week list names week 11 for 09.11–15.11 unless [options] says otherwise.
@@ -24,8 +24,8 @@ const row = (time, cells) => '<tr><td>' + time + '</td>' + cells.map(c => '<td>'
 const schedule = options => '<html><body><select id="weekSelect">' + options + '</select><table class="schedule"><tr><th></th><th>Пн</th><th>Вт</th><th>Ср</th><th>Чт</th><th>Пт</th><th>Сб</th></tr>' +
   row('09:00 - 10:00', ['<p>Политология</p>', '', '', '', '', '']) + row('10:00 - 11:00', ['<p>Культурология</p>', '', '', '', '', '']) + '</table></body></html>';
 
-async function bachelor({personal = PERSONAL, study = STUDY, options = WEEK, language = 'ru', menu = '', scripts = [], gpa = ''} = {}) {
-  const dom = new JSDOM(page(personal, study, menu, gpa), {url: 'https://univer.kaznu.kz/student/bachelor/', runScripts: 'outside-only', pretendToBeVisual: true});
+async function bachelor({personal = PERSONAL, study = STUDY, options = WEEK, language = 'ru', menu = '', scripts = [], gpa = '', notice = ''} = {}) {
+  const dom = new JSDOM(page(personal, study, menu, gpa, notice), {url: 'https://univer.kaznu.kz/student/bachelor/', runScripts: 'outside-only', pretendToBeVisual: true});
   const w = dom.window, RealDate = w.Date;
   w.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [2026, 10, 9, 8, 30])); } };
   w.TextDecoder = TextDecoder;
@@ -131,4 +131,14 @@ test('a two-line notice that mentions GPA with a colon is not drawn as GPA tiles
   const menu = '<details class="univer-app-menu"><summary>Все разделы</summary><div id="tools"><ul><li><a href="/student/myschedule/">Расписание</a></li></ul></div></details>';
   const p = await bachelor({menu, scripts: ['univer-shortcuts-css.js', 'univer-shortcuts.js'], gpa: '<ul><li>Пересчёт GPA будет выполнен: завтра</li><li>Просмотр GPA доступен: онлайн</li></ul>'});
   try { assert.equal(p.one('.univer-app-gpa'), null); } finally { p.close(); }
+});
+
+test('a break inside a notice keeps its two lines apart; only the one that ends it goes', async () => {
+  const p = await bachelor({scripts: ['univer-shortcuts-css.js', 'univer-shortcuts.js'], notice: '<ol class="univer-app-list"><li><b>Уважаемые студенты!</b><br>Перед регистрацией</li><li>Второе<br> </li></ol>'});
+  try {
+    p.d.documentElement.classList.add('univer-mobile');
+    const [inside, end] = Array.from(p.d.querySelectorAll('.univer-app-panel-body ol br'));
+    assert.notEqual(p.w.getComputedStyle(inside).display, 'none'); assert.equal(p.w.getComputedStyle(end).display, 'none');
+    p.w.__univerShortcutsV1.release(); assert.equal(end.className, '');
+  } finally { p.close(); }
 });

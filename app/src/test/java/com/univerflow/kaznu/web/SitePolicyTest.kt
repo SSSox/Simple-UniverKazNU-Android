@@ -106,6 +106,12 @@ class SitePolicyTest {
         assertEquals(SitePolicy.ORIGIN + "/news/student", SitePolicy.newsShortcut(SitePolicy.ORIGIN + "/"))
         assertEquals(SitePolicy.ORIGIN + "/news/student/3", SitePolicy.newsShortcut(SitePolicy.ORIGIN + "/my/news/3"))
         assertEquals(SitePolicy.ORIGIN + "/news/student", SitePolicy.newsShortcut(SitePolicy.ORIGIN + "/my/news/1"))
+        // The menu of /my/… pages links to an address the site answers with 404.
+        listOf("/my/monrknews/", "/my/monrknews").forEach {
+            assertEquals(SitePolicy.ORIGIN + "/student/monrknews/", SitePolicy.newsShortcut(SitePolicy.ORIGIN + it))
+        }
+        assertNull(SitePolicy.newsShortcut(SitePolicy.ORIGIN + "/student/monrknews/"))
+        assertNull(SitePolicy.newsShortcut("https://univer.kaznu.kz.evil.test/my/monrknews/"))
         assertNull(SitePolicy.newsShortcut(SitePolicy.ORIGIN + "/?lang=kz"))
         assertNull(SitePolicy.newsShortcut(SitePolicy.ORIGIN + "/student/bachelor/"))
         assertNull(SitePolicy.newsShortcut("https://univer.kaznu.kz.evil.test/"))

@@ -838,6 +838,13 @@
             if (bold.tagName === 'B' && bold.previousSibling?.nodeType === 3 && bold.previousSibling.textContent.trim()) mark(bold, 'univer-app-inline-bold');
         });
     }
+    // A break that ends a notice leaves an empty line; one with words after it separates two lines and stays.
+    function endBreaks(cell) {
+        cell.querySelectorAll('ol>li br:last-child').forEach(function (br) {
+            for (var next = br.nextSibling; next; next = next.nextSibling) if (next.nodeType === 3 && next.data.trim()) return;
+            mark(br, 'univer-app-end-break');
+        });
+    }
     function content(node) { return node && !node.closest('#tools,.univer-app-menu,.univer-app-header,.univer-app-quick,#l5,.univer-app-overview,.univer-app-overview-grid,.univer-app-credentials,.univer-app-ssc-nav'); }
     function tabIcons() {
         document.querySelectorAll('.univer-app-tabs>a[href],#l3 td.center>a[href]').forEach(function (a) {
@@ -877,7 +884,7 @@
             if (!heads.length || heads[0] !== cells[0]) return;
             mark(table, 'univer-app-panel');
             cells.forEach(function (cell) {
-                if (heads.indexOf(cell) < 0) { mark(cell, 'univer-app-panel-body'); inlineBold(cell); return; }
+                if (heads.indexOf(cell) < 0) { mark(cell, 'univer-app-panel-body'); inlineBold(cell); endBreaks(cell); return; }
                 var t = cleanText(cell).toLocaleLowerCase();
                 var pick = /личн|жеке|personal/.test(t) ? ['person', 'violet'] : /бюллет|bulletin|хабарланд/.test(t) ? ['news', 'amber'] : /обуч|оқу|study|learning/.test(t) ? ['cap', 'brand'] :
                     /услуг|қызмет|service/.test(t) ? ['services', 'teal'] : ['book', 'brand'];
@@ -1177,7 +1184,7 @@
     }
     function releaseHubs() {
         marked.forEach(function (node) {
-            ['univer-app-tab-icon','univer-app-tab-hidden','univer-app-tab-news','univer-app-kc-title','univer-app-kc-close','univer-app-kc-head','univer-app-panel','univer-app-panel-head','univer-app-panel-body','univer-app-inline-bold','univer-app-gpa-source','univer-app-gpa-source-table','univer-app-home-body','univer-app-service-card','univer-app-service-hidden','univer-app-status','univer-app-credentials-source','univer-app-credentials-host','univer-app-after-credentials'].forEach(function (name) { node.classList.remove(name); });
+            ['univer-app-tab-icon','univer-app-tab-hidden','univer-app-tab-news','univer-app-kc-title','univer-app-kc-close','univer-app-kc-head','univer-app-panel','univer-app-panel-head','univer-app-panel-body','univer-app-inline-bold','univer-app-end-break','univer-app-gpa-source','univer-app-gpa-source-table','univer-app-home-body','univer-app-service-card','univer-app-service-hidden','univer-app-status','univer-app-credentials-source','univer-app-credentials-host','univer-app-after-credentials'].forEach(function (name) { node.classList.remove(name); });
             ['data-univer-hint','data-univer-tone'].forEach(function (name) { node.removeAttribute(name); });
             if (node.hasAttribute('data-univer-label')) {
                 node.removeAttribute('data-univer-label');

@@ -42,6 +42,7 @@ object SitePolicy {
     private val MATERIAL_FILE = Regex("^/student/umkd/get/\\d+/\\d+/\\d+/\\d+/?$", RegexOption.IGNORE_CASE)
     private val FILE_EXTENSION = Regex("\\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|rtf|zip|rar)$", RegexOption.IGNORE_CASE)
     private val NEWS_ROUTE = Regex("^/(?:|my/news/?|my/news/(\\d{1,4})/?)$")
+    private val MINISTRY_NEWS = Regex("^/my/monrknews/?$")
     private val LOGIN_FORM = Regex("^/user/login/?$", RegexOption.IGNORE_CASE)
     private val JOURNAL = Regex("^/student/attendance/full(/.*)?$")
     private val BACHELOR = Regex("^/student/bachelor/?$")
@@ -110,11 +111,13 @@ object SitePolicy {
     }.getOrDefault(false)
     /**
      * "/" and the site's news pager (/my/news/{n}) pass through /student/attention, which re-posts the read
-     * notice and lands on page 1; /news/student/{n} is the observed direct list. Used for user taps only.
+     * notice and lands on page 1; /news/student/{n} is the observed direct list. The menu of /my/… pages names the ministry news /my/monrknews/, which the
+     * site answers with 404; the page itself is /student/monrknews/, as in its other menus. Used for user taps only.
      */
     fun newsShortcut(url: String?): String? = if (!trusted(url)) null else runCatching {
         val uri = URI(url!!)
         if (uri.rawQuery != null && uri.path == "/") return null
+        if (MINISTRY_NEWS.matches(uri.path)) return "$ORIGIN/student/monrknews/"
         val match = NEWS_ROUTE.matchEntire(uri.path) ?: return null
         val page = match.groupValues[1].toIntOrNull()
         if (page != null && page > 1) "$ORIGIN/news/student/$page" else "$ORIGIN/news/student"

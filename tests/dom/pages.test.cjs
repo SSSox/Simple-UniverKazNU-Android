@@ -475,3 +475,24 @@ test('letters of the inbox are cards, and the sender chosen by the site still hi
   assert.match(p.q('#univer-pages-style').textContent, /tr\.message:is\(\[style\*="display: none"\],\[style\*="display:none"\]\) \{ ?display:none!important/);
   p.release(); assert.equal(p.html(), site); p.close();
 });
+
+test('the message field shows its caption: the site leaves a line break in it, typed text is never touched', () => {
+  const p = page('/my/messages/index/', '<table class="mt"><tbody><tr><td><textarea id="newMessage">\n      </textarea></td></tr></tbody></table>'), area = p.q('#newMessage'), blank = area.value;
+  assert.ok(blank); p.apply(); assert.equal(area.value, ''); assert.equal(area.placeholder, 'Текст сообщения');
+  area.value = '  '; p.apply(); assert.equal(area.value, '  ');
+  area.value = ''; p.release(); assert.equal(area.value, blank); p.apply(); area.value = 'Здравствуйте'; p.apply(); p.release(); assert.equal(area.value, 'Здравствуйте'); p.close();
+});
+
+test('a new request opens on its form: the step without a word of its own goes, bold choices answer a tap on their words', () => {
+  const step = extra => `<div class="stepResult"><div class="stepId">1</div><div class="rowItem"><b>Инициализация</b></div><div class="rowItem">Пользователь: <b>Синтетический С. (Студент)</b></div><div class="rowItem">Дата: <b>Невыполненный шаг</b></div>${extra}</div>`;
+  const form = '<form id="form1"><table class="blocks"><tbody><tr><td class="blockTd1"><b>Данные</b></td><td><div class="field"><b>Вид</b><br><input type="radio" name="k" value="1"> <b>С выездом</b><br><input type="radio" name="k" value="2"> <b>Без выезда</b><br></div></td></tr></tbody></table></form>';
+  const p = page('/ssc/StatementPage?serviceId=20', titled('Заявка - Мобильность', step('') + form)), site = p.html(); p.apply(); p.apply();
+  assert.ok(p.q('.stepResult').classList.contains('univer-pg-source'));
+  const words = p.all('label.univer-pg-choice'); assert.deepEqual(words.map(w => w.textContent.trim()), ['С выездом', 'Без выезда']); assert.equal(p.q('.field>b').textContent, 'Вид');
+  words[1].click(); assert.ok(p.q('[value="2"]').checked); p.q('[value="2"]').checked = false;
+  p.release(); assert.equal(p.html(), site); p.close();
+  for (const note of ['<div class="rowItem">Комментарий: <b>переделайте фото</b></div>', '<div class="rowItem">Приложите оригинал</div>', '<div class="rowItem">Кабинет: <b>5</b></div>']) {
+    const back = page('/ssc/StatementPage?statementId=6', titled('Заявка - Мобильность', step(note) + form)); back.apply();
+    assert.ok(!back.q('.stepResult').classList.contains('univer-pg-source'), note); back.close();
+  }
+});

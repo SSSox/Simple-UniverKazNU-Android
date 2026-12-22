@@ -219,7 +219,7 @@
 :root.univer-mobile #l4 td.ct.univer-app-panel-body>b.univer-app-inline-bold { display:inline; margin:0; font-size:inherit; }
 :root.univer-mobile #l4 td.ct.univer-app-panel-body ol.univer-app-list { padding:0!important; list-style:none!important; }
 :root.univer-mobile #l4 td.ct.univer-app-panel-body ol.univer-app-list>li { margin:0 0 8px!important; padding:10px 14px!important; border-left:3px solid #d97706; border-radius:8px; background:#fff8eb; color:var(--u-ink,#16283b)!important; }
-:root.univer-mobile #l4 td.ct.univer-app-panel-body ol.univer-app-list>li br:last-child { display:none; }
+:root.univer-mobile #l4 td.ct.univer-app-panel-body ol.univer-app-list>li br.univer-app-end-break { display:none; }
 :root.univer-mobile #l4 td.ct.univer-app-panel-body ul.univer-app-list { display:flex; flex-wrap:wrap; gap:8px; padding:0!important; list-style:none!important; }
 :root.univer-mobile #l4 td.ct.univer-app-panel-body ul.univer-app-list>li { margin:0!important; }
 :root.univer-mobile #l4 td.ct.univer-app-panel-body ul.univer-app-list>li>a { display:inline-flex!important; align-items:center; gap:8px; padding:8px 14px!important; border:1px solid var(--u-brand-line,#bfd3ea)!important; border-radius:10px!important; background:var(--u-brand-soft,#e9f1fb)!important; color:var(--u-brand-strong,#154d88)!important; font-weight:600; text-decoration:none!important; }

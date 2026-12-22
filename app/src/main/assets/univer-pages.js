@@ -10,7 +10,7 @@
     // Without layers and :has() the hidden sources would stand beside the views that replace them.
     var capable = !!(window.CSS && CSS.supports && CSS.supports('selector(:has(a))') && window.CSSLayerBlockRule);
     var language = 'ru', style = null, page = '', views = {}, seen = {}, open = {};
-    var classes = new Map(), labels = new Map(), added = [], heard = [], attributes = [], wrapped = [];
+    var classes = new Map(), labels = new Map(), added = [], heard = [], attributes = [], wrapped = [], blanks = [];
 
     function plural(n, one, few, many) {
         var v = Math.abs(Math.round(n)) % 100, d = v % 10;
@@ -132,6 +132,11 @@
         if (!node || node.getAttribute(name) === value) return;
         if (!attributes.some(function (a) { return a[0] === node && a[1] === name; })) attributes.push([node, name, node.getAttribute(name)]);
         node.setAttribute(name, value);
+    }
+    // The site's field holds a line break and spaces, which hide its caption and put the caret in the middle. Once per field.
+    function blank(area) {
+        if (!area || blanks.some(function (b) { return b[0] === area; })) return;
+        blanks.push([area, area.value]); if (area.value && !area.value.trim()) area.value = '';
     }
     function restore(entry) { if (entry[2] === null) entry[0].removeAttribute(entry[1]); else entry[0].setAttribute(entry[1], entry[2]); }
     function create(tag, name, text) { var node = el(tag, name, text); added.push(node); return node; }
@@ -805,18 +810,24 @@
         if (stray.length) wrap(stray, 'div', 'univer-pg-stray');
         var split = function (t) { var i = t.indexOf(':'); return i > 0 ? [clean(t.slice(0, i)), clean(t.slice(i + 1))] : null; };
         var above = strayLines(document.querySelector('body>.univer-pg-stray')).map(split).filter(function (p) { return p && !BLANK.test(p[1]); });
-        // Choices written as a box, bare words and a line break: the words become the box's label.
+        // Choices written as a box, bare or bold words and a line break: the words become the box's label.
         document.querySelectorAll('#l4 table.univer-pg-blocks .field>input[type=checkbox],#l4 table.univer-pg-blocks .field>input[type=radio]').forEach(function (box) {
             var line = [box], next = box.nextSibling;
-            while (next && next.nodeType === 3) { line.push(next); next = next.nextSibling; }
-            if (line.length > 1 && clean(line[1])) wrap(line, 'label', 'univer-pg-choice');
+            while (next && (next.nodeType === 3 || next.nodeName === 'B')) { line.push(next); next = next.nextSibling; }
+            if (line.slice(1).some(clean)) wrap(line, 'label', 'univer-pg-choice');
         });
         var facts = steps.length && !steps[0].querySelector('.stepId') ? steps[0] : null;
         if (!facts) {
             forget('request');
             if (!form) { forget('request-above'); return; }
-            // A step's number and name say nothing beside the form; what somebody wrote in it (why it came back) stays.
-            steps.forEach(function (node) { if (!Array.from(node.querySelectorAll('.rowItem')).slice(1).some(clean)) mark(node, 'univer-pg-source'); else unmark(node, 'univer-pg-source'); });
+            // A step's number, name, who fills it in and its date say nothing beside the form; what somebody wrote in it (why it came back) stays.
+            steps.forEach(function (node) {
+                var facts = 0, wrote = Array.from(node.querySelectorAll('.rowItem')).slice(1).some(function (item) {
+                    var p = split(clean(item)); if (!clean(item)) return false;
+                    return !p || !item.querySelector('b') || NOTE_NAME.test(p[0]) || ++facts > 2;
+                });
+                if (wrote) unmark(node, 'univer-pg-source'); else mark(node, 'univer-pg-source');
+            });
             if (above.length) view('request-above', JSON.stringify(above), [], function (node) { form.before(node); }, function (node) { node.appendChild(factList(above)); });
             else forget('request-above');
             return;
@@ -1015,7 +1026,7 @@
         var who = document.querySelector('#l4 select#who'), users = document.querySelector('#l4 #users'), says = users && users.querySelector('b'), boxes = users ? users.querySelectorAll('input') : [];
         if (says && who && who.value === '-1' && boxes.length === 1) { label(says, w.chooseFirst); mark(says, 'univer-pg-reads'); mark(boxes[0], 'univer-pg-source'); }
         else { unread(says); boxes.forEach(function (box) { unmark(box, 'univer-pg-source'); }); }
-        assign(document.querySelector('#l4 textarea#newMessage'), 'placeholder', w.messageText);
+        var area = document.querySelector('#l4 textarea#newMessage'); assign(area, 'placeholder', w.messageText); blank(area);
     }
     function appeals() {
         records(document.querySelector('#l4 table.appeals-table'), [{as:'meta', name:'№'}, {as:'title'}, {as:'meta', name:''}, {as:'state'}, {as:'act'}]);
@@ -1435,23 +1446,28 @@ ${P}.univer-pg-page-request #l4 .univer-pg-line-row[data-state=past] b { color:v
 ${P} #l4 .univer-pg-blocks-box { overflow:visible; margin:0; padding:0; border:0; border-radius:0; background:none; box-shadow:none; }
 ${P} #l4 .univer-app-scroll-hint:has(+.univer-pg-blocks-box) { display:none; }
 ${P} #l4 table.univer-pg-blocks, ${P} #l4 table.univer-pg-blocks>tbody { display:block; width:100%; min-width:0; margin:0; border:0; background:none; zoom:1; }
-${P} #l4 table.univer-pg-blocks>tbody>tr { display:block; margin:0; padding:16px 0; border:0; background:none; }
-${P} #l4 table.univer-pg-blocks>tbody>tr:not(:first-child) { border-top:1px solid var(--u-line); }
+${P} #l4 table.univer-pg-blocks>tbody>tr { display:block; margin:0 0 12px; padding:16px; border:1px solid var(--u-line); border-radius:14px; background:var(--u-surface); }
 ${P} #l4 table.univer-pg-blocks>tbody>tr>td { display:block; width:auto; min-width:0; padding:0; border:0; background:none; text-align:start; white-space:normal; }
 ${P} #l4 table.univer-pg-blocks>tbody>tr>td.univer-pg-source { display:none; }
 ${P} #l4 table.univer-pg-blocks td.blockTd1 { margin:0 0 10px; }
 ${P} #l4 table.univer-pg-blocks td.blockTd1 b { color:var(--u-ink); font-size:var(--u-fs-strong); font-weight:600; line-height:1.35; }
 ${P} #l4 table.univer-pg-blocks .field { width:auto; margin:0; padding:6px 0; color:var(--u-ink); font-size:var(--u-fs-body); line-height:1.45; overflow-wrap:anywhere; }
 ${P} #l4 table.univer-pg-blocks .field:empty { display:none; }
-${P} #l4 table.univer-pg-blocks .field>b { color:var(--u-muted); font-size:var(--u-fs-meta); font-weight:400; }
+${P} #l4 table.univer-pg-blocks :is(.field,.field>div)>b { color:var(--u-muted); font-size:var(--u-fs-meta); font-weight:400; }
 ${P} #l4 table.univer-pg-blocks .field a { display:inline-block; padding:6px 0; }
 ${P} #l4 table.univer-pg-blocks .field a b { font-weight:500; }
-${P} #l4 table.univer-pg-blocks .field>label:has(>input:is([type=checkbox],[type=radio])) { display:grid; grid-template-columns:22px minmax(0,1fr); gap:12px; align-items:start; min-height:44px; color:var(--u-text); font-size:var(--u-fs-meta); font-weight:400; line-height:1.45; }
-${P} #l4 table.univer-pg-blocks .field>label.univer-pg-choice { min-height:0; padding:10px 0; }
-${P} #l4 table.univer-pg-blocks .field>label.univer-pg-choice+br { display:none; }
-${P} #l4 table.univer-pg-blocks .field>label>input:is([type=checkbox],[type=radio]) { width:22px; height:22px; margin:0; accent-color:var(--u-brand); }
-${P} #l4 table.univer-pg-blocks .field :is(input.longInput,input[type=text],textarea,select) { box-sizing:border-box; width:100%; max-width:100%; min-height:48px; margin:4px 0 0; }
-${P} #l4 form#form1>.title { padding:0; color:var(--u-ink); font-size:var(--u-fs-section); font-weight:600; text-align:start; }
+${P} #l4 table.univer-pg-blocks :is(.field,.field>div)>label:has(>input:is([type=checkbox],[type=radio])) { display:grid; grid-template-columns:22px minmax(0,1fr); gap:12px; align-items:start; min-height:44px; color:var(--u-text); font-size:var(--u-fs-meta); font-weight:400; line-height:1.45; }
+${P} #l4 table.univer-pg-blocks :is(.field,.field>div)>label:is(.univer-pg-choice,:has(>input:is([type=checkbox],[type=radio]))) { box-sizing:border-box; min-height:0; margin:0; padding:11px 0; }
+${P} #l4 table.univer-pg-blocks label:is(.univer-pg-choice,:has(>input:is([type=checkbox],[type=radio])))+br { display:none; }
+${P} #l4 table.univer-pg-blocks :is(.field,.field>div)>label>input:is([type=checkbox],[type=radio]) { width:22px; height:22px; margin:0; accent-color:var(--u-brand); }
+${P} #l4 table.univer-pg-blocks .field :is(input.longInput,input[type=text],textarea,select) { box-sizing:border-box; width:100%; max-width:100%; min-height:48px; margin:4px 0; }
+${P} #l4 table.univer-pg-blocks .field textarea { height:auto; min-height:76px; field-sizing:content; }
+${P} #l4 table.univer-pg-blocks label b { color:inherit; font-size:inherit; font-weight:400; }
+${P} #l4 table.univer-pg-blocks .field input[type=file] { box-sizing:border-box; width:100%; max-width:100%; margin:6px 0 0; }
+${P} #l4 table.univer-pg-blocks .dmsFileActions { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; }
+${P} #l4 table.univer-pg-blocks a.dmsFileButton { display:inline-flex; align-items:center; min-height:44px; box-sizing:border-box; margin:0; padding:0 14px; border:1px solid var(--u-brand-line); border-radius:10px; background:var(--u-surface); color:var(--u-brand); font-size:var(--u-fs-meta); font-weight:500; }
+${P} #l4 table.univer-pg-blocks .dmsFileHint { margin:0 0 4px; color:var(--u-muted); font-size:var(--u-fs-meta); line-height:1.4; }
+${P} #l4 form#form1>.title { margin:0 0 12px; padding:0; color:var(--u-ink); font-size:var(--u-fs-section); font-weight:600; text-align:start; }
 
 @media (prefers-reduced-motion:no-preference) {
 ${M} #l4 .univer-pg-primary { transition:transform var(--u-release) var(--u-ease-out); }
@@ -1509,6 +1525,7 @@ ${M} #l4 :is(a.univer-pg-row-link,button.univer-pg-fold-head,button.univer-pg-se
         heard.forEach(function (l) { l[0].removeEventListener(l[1], l[2]); }); heard = [];
         added.forEach(function (node) { ui()?.stop(node); node.remove(); }); added = [];
         attributes.forEach(restore); attributes = [];
+        blanks.forEach(function (b) { if (!b[0].value && b[1]) b[0].value = b[1]; }); blanks = [];
         labels.forEach(function (_, node) { unlabel(node); }); labels.clear();
         classes.forEach(function (set, node) { set.forEach(function (name) { node.classList.remove(name); }); if (!node.getAttribute('class')) node.removeAttribute('class'); });
         classes.clear(); style?.remove(); style = null; page = '';
