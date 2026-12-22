@@ -151,6 +151,8 @@ class LayoutAdapterQaTest {
         assertEquals("true", eval("window.own.closest('.univer-app-scroll-hint').hidden"))
         // Back (the native callback runs this) closes the view.
         assertEquals("true", eval("window.__univerTablesV1.close()"))
+        // The table flies back to its place first; the button is there once it has landed.
+        Thread.sleep(700)
         assertEquals("focus returns to the button that opened the view", "true", eval("document.activeElement===window.own"))
 
         // Opened with nothing focused: focus goes to this table's own button, not to the first one on the page.
@@ -158,6 +160,7 @@ class LayoutAdapterQaTest {
         eval("document.activeElement.blur();window.__univerTablesV1.open(document.getElementById('second'))")
         Thread.sleep(500)
         assertEquals("true", eval("window.__univerTablesV1.close()"))
+        Thread.sleep(700)
         assertEquals("focus goes to this table's own Expand", "true", eval("document.activeElement===window.own"))
     }
 

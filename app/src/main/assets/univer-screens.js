@@ -23,7 +23,7 @@
         return language === 'en' ? {
             nextExam:'Next exam', nextConsult:'Next consultation', nextMidterm:'Next midterm', exam:'Exam', consult:'Consultation',
             schedule:'Exam days', start:'Start the exam', calendar:'Add to calendar', noExams:'The exam timetable is not published yet', noMidterm:'The midterm timetable is not published yet',
-            scheduleNote:'Dates, times and rooms will appear here once it is out.', today:'Today', tomorrow:'Tomorrow', past:'Past', show:'Show', hide:'Hide', more:'Show in full', less:'Collapse',
+            scheduleNote:'Dates, times and rooms will appear here once it is out.', today:'Today', tomorrow:'Tomorrow', past:'Past', pastDays:'Past', noRoom:'Room not set yet', show:'Show', hide:'Hide', more:'Show in full', less:'Collapse',
             noFail:'No courses to retake', noFx:'No courses for an FX retake', noGpa:'No courses for raising GPA',
             orderNote:'Courses you can apply for will be listed here.', noRequests:'No applications yet',
             noAppeals:'No appeals yet', appealsNote:'Complaints and suggestions you send appear here with their status.',
@@ -40,7 +40,7 @@
         } : language === 'kz' ? {
             nextExam:'Жақын емтихан', nextConsult:'Жақын кеңес', nextMidterm:'Жақын Midterm', exam:'Емтихан', consult:'Кеңес',
             schedule:'Емтихан күндері', start:'Емтиханды бастау', calendar:'Күнтізбеге қосу', noExams:'Емтихан кестесі әлі жарияланбаған', noMidterm:'Midterm кестесі әлі жарияланбаған',
-            scheduleNote:'Жарияланған соң күні, уақыты мен аудиториясы осында шығады.', today:'Бүгін', tomorrow:'Ертең', past:'Өтті', show:'Көрсету', hide:'Жасыру', more:'Толығымен көрсету', less:'Жию',
+            scheduleNote:'Жарияланған соң күні, уақыты мен аудиториясы осында шығады.', today:'Бүгін', tomorrow:'Ертең', past:'Өтті', pastDays:'Өткендер', noRoom:'Аудитория әлі көрсетілмеген', show:'Көрсету', hide:'Жасыру', more:'Толығымен көрсету', less:'Жию',
             noFail:'Қайта оқитын пән жоқ', noFx:'FX қайта тапсыратын пән жоқ', noGpa:'GPA көтеретін пән жоқ',
             orderNote:'Өтінім беруге болатын пәндер осында шығады.', noRequests:'Әзірге өтінім жоқ',
             noAppeals:'Әзірге өтініш жоқ', appealsNote:'Жіберген шағымдарыңыз бен ұсыныстарыңыз мәртебесімен осында шығады.',
@@ -57,7 +57,7 @@
         } : {
             nextExam:'Ближайший экзамен', nextConsult:'Ближайшая консультация', nextMidterm:'Ближайший Midterm', exam:'Экзамен', consult:'Консультация',
             schedule:'Дни экзаменов', start:'Начать экзамен', calendar:'В календарь', noExams:'Расписание экзаменов пока не опубликовано', noMidterm:'Расписание Midterm пока не опубликовано',
-            scheduleNote:'Когда оно появится, здесь будут даты, время и аудитории.', today:'Сегодня', tomorrow:'Завтра', past:'Прошло', show:'Показать', hide:'Скрыть', more:'Показать полностью', less:'Свернуть',
+            scheduleNote:'Когда оно появится, здесь будут даты, время и аудитории.', today:'Сегодня', tomorrow:'Завтра', past:'Прошло', pastDays:'Прошедшие', noRoom:'Аудитория ещё не указана', show:'Показать', hide:'Скрыть', more:'Показать полностью', less:'Свернуть',
             noFail:'Дисциплин для повторного изучения нет', noFx:'Дисциплин для пересдачи FX нет', noGpa:'Дисциплин для повышения GPA нет',
             orderNote:'Здесь появятся дисциплины, по которым можно подать заявку.', noRequests:'Заявок пока нет',
             noAppeals:'Обращений пока нет', appealsNote:'Отправленные жалобы и предложения появятся здесь вместе со статусом.',
@@ -263,7 +263,13 @@
     }
     function place(text) {
         var m = /корп[^:]*:\s*([^|]*?)\s*\|\s*ауд[^:]*:\s*(.*)$/i.exec(text);
-        return m ? [m[1], m[2]].filter(Boolean).join(' · ') : text;
+        // "Неизв." is the site's own "not known yet".
+        return m ? [m[1], m[2]].filter(function (part) { return part && !/^(неизв|белгісіз|unknown)/i.test(part); }).join(' · ') : text;
+    }
+    // "Стандартный [Письменно (офлайн)] , ИС Univer" says how the exam is held in the brackets.
+    function examNote(text) {
+        var held = /\[([^\]]+)\]\s*,?\s*(.*)$/.exec(text);
+        return (held ? [held[1], held[2]].filter(Boolean).join(' · ') : text).split(/\s*,\s*/).filter(Boolean).join(' · ').trim();
     }
     function scheduleItems(list) {
         var columns = scheduleColumns(list), current = null, items = [];
@@ -281,8 +287,8 @@
             // The site's own "take the exam" link: hidden until the exam opens, then it runs the site's handlers.
             var take = row.querySelector('a.take-exam'), open = take && !take.classList.contains('unactiveExam') ? take : null;
             // The key leaves out live text elsewhere in the row, so a ticking label does not rebuild the view every second.
-            items.push({at:at, id:row.id || '', name:at2(columns.name), teacher:at2(columns.teacher), kind:kind, kindText:kindText, note:notes.replace(/^\(|\)$/g, ''),
-                place:place(at2(columns.place)), group:at2(columns.group), links:links, take:open, column:columns.name,
+            items.push({at:at, id:row.id || '', name:at2(columns.name), teacher:at2(columns.teacher), kind:kind, kindText:kindText, note:examNote(notes.replace(/^\(|\)$/g, '')),
+                place:place(at2(columns.place)), group:/^(лек|сем|лаб|дәр|зерт|lec|sem|lab)[а-яәіңғүұқөһa-z]*\.?$/i.test(at2(columns.group)) ? '' : at2(columns.group), links:links, take:open, column:columns.name,
                 key:[row.id, at2(columns.name), at2(columns.teacher), at2(columns.kind), at2(columns.place), at2(columns.group),
                     links.map(function (a) { return a.href; }).join(' '), take ? take.className + (take.getAttribute('onclick') || '') + clean(take) : ''].join('|')});
         });
@@ -373,12 +379,14 @@
     }
     function exams() {
         instructions();
+        // The schedule is what the page is opened for; the instructions stand after it.
+        document.querySelectorAll('#l4 td.center>table.mt.univer-scr-foldable').forEach(function (panel) { mark(panel, 'univer-scr-after'); mark(panel.parentElement, 'univer-scr-column'); });
         var list = document.getElementById('scheduleList'), host = list && list.closest('td');
         var items = list && host ? scheduleItems(list) : [], head = list && host ? scheduleHead(host, list) : null;
         if (!items.length) { forget('exams'); scheduleEmpty(); return; }
         saveExams(items, /midterm/i.test(location.pathname));
         forget('scheduleEmpty');
-        var next = upcoming(items), signature = language + '|' + items.map(function (i) { return i.key; }).join('#') + '|' + (next ? next.key : '');
+        var next = upcoming(items), today = dayKey(new Date()), signature = language + '|' + today + '|' + items.map(function (i) { return i.key; }).join('#') + '|' + (next ? next.key : '');
         var view = views.exams;
         var sources = [head ? sourceOf(head) : null, sourceOf(list)].filter(Boolean);
         if (view && view.signature === signature && view.node.isConnected && view.list === list && sameSources(view, sources)) { refreshExams(view); return; }
@@ -391,12 +399,13 @@
             card.appendChild(el('p', 'univer-scr-eyebrow', eyebrow));
             card.appendChild(el('h3', 'univer-scr-next-name', next.name));
             card.appendChild(el('p', 'univer-scr-next-when', w.weekdays[next.at.getDay()] + ', ' + next.at.getDate() + ' ' + w.months[next.at.getMonth()] + ' · ' + hhmm(next.at)));
+            if (next.place) card.appendChild(el('p', 'univer-scr-next-when univer-scr-next-place', next.place));
             var count = el('div', 'univer-scr-count'), value = el('span', 'univer-scr-count-value'), unit = el('span', 'univer-scr-count-unit');
             count.append(value, unit); card.appendChild(count);
             var toCalendar = calendarButton(next, w); if (toCalendar) card.appendChild(toCalendar);
             node.appendChild(card); parts.push(card);
         }
-        var days = el('ol', 'univer-scr-days'); days.setAttribute('aria-label', w.schedule);
+        var days = el('ol', 'univer-scr-days'), gone = el('ol', 'univer-scr-days'); days.setAttribute('aria-label', w.schedule); gone.setAttribute('aria-label', w.pastDays);
         var groups = [];
         items.forEach(function (item) {
             var key = dayKey(item.at), group = groups[groups.length - 1];
@@ -424,11 +433,11 @@
                 body.appendChild(el('h4', 'univer-scr-slot-name', item.name));
                 var meta = el('p', 'univer-scr-slot-meta');
                 if (item.teacher) meta.appendChild(el('span', 'univer-scr-who', item.teacher));
-                if (item.place) meta.appendChild(el('span', 'univer-scr-where', item.place));
+                if (item.place || item.at.getTime() > Date.now()) meta.appendChild(el('span', 'univer-scr-where', item.place || w.noRoom));
                 if (item.group) meta.appendChild(el('span', 'univer-scr-group', item.group));
                 if (meta.childNodes.length) body.appendChild(meta);
                 var later = canAct() && item.at.getTime() > Date.now();
-                if (item.links.length || item.take || later) {
+                if (item.links.length || item.take) {
                     var links = el('p', 'univer-scr-slot-links');
                     if (item.take) {
                         var start = el('button', 'univer-scr-start', clean(item.take) || w.start); start.type = 'button';
@@ -440,17 +449,23 @@
                         if (source.target) a.target = source.target; a.rel = 'noopener';
                         links.appendChild(a);
                     });
-                    if (later) links.appendChild(calendarButton(item, w));
                     body.appendChild(links);
                 }
-                slot.appendChild(body); slots.appendChild(slot);
+                slot.appendChild(body);
+                // The card of the next exam names the same button in words; here its icon is enough.
+                var add = later ? calendarButton(item, w) : null;
+                if (add) { add.setAttribute('aria-label', w.calendar + ': ' + item.name); add.title = w.calendar; slot.appendChild(add); }
+                slots.appendChild(slot);
             });
-            day.appendChild(slots); days.appendChild(day); parts.push(day);
+            day.appendChild(slots); group.day = day;
+            // Days already over wait folded under the coming ones, the latest first; a term with nothing ahead stays a plain list.
+            if (next && dayDistance(group.at) < 0) gone.insertBefore(day, gone.firstChild); else { days.appendChild(day); parts.push(day); }
         });
         node.appendChild(days);
+        if (gone.children.length) { var over = pastFold(w.pastDays, gone); node.appendChild(over); parts.push(over); }
         sources[0].before(node);
         sources.forEach(function (source) { mark(source, 'univer-scr-source'); });
-        views.exams = {name:'exams', node:node, list:list, signature:signature, next:next, groups:groups,
+        views.exams = {name:'exams', node:node, list:list, signature:signature, next:next, groups:groups, today:today,
             marks:sources.map(function (source) { return [source, 'univer-scr-source']; })};
         refreshExams(views.exams);
         // The countdown and "today" follow the clock between site updates; once the next exam has begun, the card
@@ -458,7 +473,7 @@
         clearInterval(examTimer); examTimer = setInterval(function () {
             quiet(function () {
                 var current = views.exams; if (!current) return;
-                if (current.next && current.next.at.getTime() <= Date.now()) exams(); else refreshExams(current);
+                if (current.today !== dayKey(new Date()) || current.next && current.next.at.getTime() <= Date.now()) exams(); else refreshExams(current);
             });
         }, 60000);
         views.exams.cleanup = function () { clearInterval(examTimer); examTimer = 0; };
@@ -492,10 +507,31 @@
         views.scheduleEmpty = {name:'scheduleEmpty', node:box, signature:language, marks:sources.map(function (source) { return [source, 'univer-scr-source']; })};
         enter('scheduleEmpty', [box]);
     }
+    // The past days' own fold: closed until asked for, and it keeps the choice while the document lives.
+    var pastOpen = false;
+    function pastFold(title, list) {
+        var box = el('section', 'univer-scr-past'), button = el('button', 'univer-scr-past-head'), closing = null;
+        button.type = 'button'; button.append(el('span', 'univer-scr-past-title', title), el('span', 'univer-scr-past-count', String(list.children.length)));
+        list.hidden = !pastOpen; button.setAttribute('aria-expanded', String(pastOpen));
+        button.addEventListener('click', function (event) {
+            var show = list.hidden || !!closing, motion = ui(); pastOpen = show;
+            quiet(function () {
+                button.setAttribute('aria-expanded', String(show));
+                if (show) {
+                    var before = list.hidden ? 0 : list.getBoundingClientRect().height;
+                    closing = null; motion?.stop(list); list.hidden = false;
+                    if (moving(event)) motion?.resize(list, before);
+                } else if (moving(event) && motion?.collapse) {
+                    var run = closing = {};
+                    motion.collapse(list, function () { if (closing !== run) return; closing = null; quiet(function () { list.hidden = true; }); });
+                } else { closing = null; list.hidden = true; }
+            });
+        });
+        box.append(button, list); return box;
+    }
     function refreshExams(view) {
-        var nodes = view.node.querySelectorAll('.univer-scr-day');
-        view.groups.forEach(function (group, i) {
-            var day = nodes[i]; if (!day) return;
+        view.groups.forEach(function (group) {
+            var day = group.day; if (!day) return;
             var n = dayDistance(group.at), state = n < 0 ? 'past' : n === 0 ? 'today' : 'future';
             if (day.dataset.state !== state) day.dataset.state = state;
             setText(day.querySelector('.univer-scr-day-rel'), relative(group.at));
@@ -1030,33 +1066,79 @@
        numbers them 1–11, and a row of one wide cell opens each term («1 Семестр»). Each term becomes a heading with its
        course and credit count, each course a card: the total and letter in the band's colour, the parts, the teacher and,
        once examined, the examiner and date. The table stays in the page, hidden, and comes back on release. */
-    function recordRows(table) {
+    function recordTable(table) {
         var rows = ownRows(table), head = rows[0], numbers = rows[1];
-        if (!head || !numbers || head.cells.length < 10 || numbers.cells.length !== 11 ||
-            !Array.from(numbers.cells).every(function (cell, i) { return clean(cell) === String(i + 1); })) return null;
+        return !!head && !!numbers && head.cells.length >= 10 && numbers.cells.length === 11 &&
+            Array.from(numbers.cells).every(function (cell, i) { return clean(cell) === String(i + 1); });
+    }
+    function recordRows(table, strict) {
+        if (!recordTable(table)) return null;
+        var rows = ownRows(table), head = rows[0];
         var labels = Array.from(head.cells, function (cell) { return clean(cell).replace(/\s*,\s*%$/, ''); });
-        var terms = [], term = null;
+        var terms = [], term = null, odd = false;
         rows.slice(2).forEach(function (row) {
             if (row.cells.length === 1 && row.cells[0].colSpan >= 10) { terms.push(term = {title:clean(row), courses:[]}); return; }
-            if (row.cells.length !== 11 || !term) return;
+            // A row of another shape would be lost here: the document keeps the site's table (strict).
+            if (row.cells.length !== 11 || !term) { odd = odd || !!clean(row); return; }
             var v = Array.from(row.cells, clean);
             if (!v[1]) return;
             term.courses.push({name:v[1], credits:v[2], rk:v[3], mt:v[4], teacher:v[5], pa:v[6], date:v[7], examiner:v[8], total:v[9], letter:v[10]});
         });
         terms = terms.filter(function (t) { return t.courses.length; });
+        if (odd && strict) return {odd:true};
         return terms.length ? {labels:labels, terms:terms} : null;
     }
+    // What the record book prints around the grade table: whose it is, the figures under the grades, then a table each for
+    // course works, practice and state exams, and the forms of the diploma, which stay blank until the last year.
+    function recordDocument(outer, grades) {
+        var rows = ownRows(outer), at = rows.findIndex(function (row) { return row.contains(grades); });
+        var info = nested(outer).find(function (t) { return t !== grades && (t.compareDocumentPosition(grades) & Node.DOCUMENT_POSITION_FOLLOWING) && !t.contains(grades); });
+        var above = info ? rows.findIndex(function (row) { return row.contains(info); }) - 1 : -1;
+        var data = {title:above >= 0 ? sentence(clean(rows[above])) : '', pairs:info ? pairsOf(info).filter(function (p) { return !/^[-–—]$/.test(p[1]); }) : [], stats:[], sections:[]};
+        rows.slice(at + 1).forEach(function (row) {
+            var table = row.querySelector('table'), list = table ? ownRows(table) : [];
+            if (!table) {
+                var m = clean(row).match(/^([A-Za-zА-Яа-яЁёӘ-ӯ ]{1,24}?)\s*:?\s*(\d+(?:[.,]\d+)?)$/); if (m && number(m[2])) data.stats.push([m[1].trim(), m[2]]);
+                return;
+            }
+            var title = list[0] && list[0].cells.length === 1 ? clean(list[0]) : ''; if (!title) return;
+            if (list[1] && list[1].cells.length > 2) { data.sections.push({title:title, records:recordsOf(table, 1)}); return; }
+            // A form counts once somebody has filled it in; "0", "№" and lines left for a pen are the blank form, which prints one
+            // value of its own (the term of study, the dean).
+            var filled = list.slice(1).filter(function (r) { return r.cells.length === 2; }).map(function (r) { return [clean(r.cells[0]), clean(r.cells[1])]; })
+                .filter(function (p) { return p[1] && !/^(0|№|[-–—])$|_{3,}/.test(p[1]); });
+            if (filled.length > 1) data.sections.push({title:title, records:[filled]});
+        });
+        return data;
+    }
     function recordBook() {
-        var table = Array.from(document.querySelectorAll('body table')).find(function (t) { return !t.closest('.univer-scr-view') && recordRows(t); });
-        if (!table) { forget('recbook'); return; }
-        var data = recordRows(table), w = words(), view = views.recbook;
-        sendCopy('recbook', recordCopy(data));
-        var signature = language + '|' + JSON.stringify(data);
-        var holder = holderOf(table);
-        if (view && view.signature === signature && view.node.isConnected && view.node.nextElementSibling === holder) return;
+        var table = Array.from(document.querySelectorAll('body table')).find(function (t) { return !t.closest('.univer-scr-view') && recordTable(t); });
+        var data = table && recordRows(table, true), outer = table && table.parentElement.closest('table'), w = words();
+        if (!data && !outer || data && data.odd) { forget('recbook'); return; }
+        if (data) sendCopy('recbook', recordCopy(data));
+        var paper = outer ? recordDocument(outer, table) : null, languages = paper ? docLinks(document.body, /^\[?(kz|ru|en)\]?$/i) : [];
+        var signature = language + '|' + JSON.stringify([data, paper, languages]);
+        var sources = [holderOf(outer || table)];
+        if (paper) sources = Array.from(document.querySelectorAll('body>.noprint')).filter(function (node) { return node.querySelector('a[href]') && !node.contains(outer) && (node.compareDocumentPosition(outer) & Node.DOCUMENT_POSITION_FOLLOWING); }).concat(sources);
+        if (sameDoc('recbook', signature, sources[0])) return;
         forget('recbook');
-        var box = create('section', 'univer-scr-view univer-scr-recbook');
-        data.terms.forEach(function (term) {
+        var box = create('section', 'univer-scr-view univer-scr-recbook'), sheet = box;
+        if (paper) {
+            sheet = create('section', 'univer-scr-view univer-scr-doc'); box.className = 'univer-scr-recbook';
+            var intro = el('header', 'univer-scr-doc-intro'), person = paper.pairs[0];
+            if (paper.title) intro.appendChild(el('p', 'univer-scr-doc-kind', paper.title));
+            if (person) intro.appendChild(el('h2', 'univer-scr-doc-person', person[1]));
+            // The average of nothing says nothing: it waits for the first grade.
+            if (data && paper.stats.length) {
+                var tiles = el('dl', 'univer-scr-doc-stats');
+                paper.stats.forEach(function (stat) { var tile = el('div', 'univer-scr-doc-stat'); tile.append(el('dt', '', stat[0]), el('dd', '', stat[1])); tiles.appendChild(tile); });
+                intro.appendChild(tiles);
+            }
+            if (paper.pairs.length > 1) intro.appendChild(pairList(paper.pairs.slice(1)));
+            sheet.append(intro);
+            if (data) sheet.appendChild(box); else sheet.appendChild(el('p', 'univer-scr-doc-none', w.noGrades));
+        }
+        (data ? data.terms : []).forEach(function (term) {
             var section = el('section', 'univer-scr-recbook-term'), head = el('div', 'univer-scr-recbook-head');
             var credits = term.courses.reduce(function (sum, c) { var n = number(c.credits); return isFinite(n) ? sum + n : sum; }, 0);
             head.append(el('h3', 'univer-scr-recbook-title', term.title),
@@ -1084,8 +1166,8 @@
             });
             section.append(head, list); box.appendChild(section);
         });
-        holder.before(box); mark(holder, 'univer-scr-source');
-        views.recbook = {name:'recbook', node:box, signature:signature, marks:[[holder, 'univer-scr-source']]};
+        if (paper) { recordSections(sheet, paper.sections); if (languages.length) sheet.appendChild(linkRow(w.docLanguage, languages, true)); }
+        showDoc('recbook', sheet, signature, sources);
     }
 
     /* Transcript and individual study plan (/student/transcript/, /student/iup/…; print documents without #l4, seen live
@@ -1094,7 +1176,7 @@
        course; a section without records is named in one line instead of an empty table. Columns are found by shape
        (cell counts, the numbering row, the site's own classes), never by words, so every document language reads alike.
        The site's table stays in the page, hidden on screen and whole in print and in Original. */
-    var DOC_PATH = /^\/student\/(?:transcript|iup)(?:\/\d+)*\/?$/i;
+    var DOC_PATH = /^\/student\/(?:transcript|iup|recbook)(?:\/\d+)*\/?$/i;
     function docLinks(scope, test) {
         return Array.from(scope.querySelectorAll('a[href]')).filter(function (a) {
             return !a.closest('.univer-scr-view') && DOC_PATH.test(a.getAttribute('href')) && test.test(clean(a));
@@ -1162,6 +1244,21 @@
         return !!view && view.signature === signature && view.node.isConnected && view.node.nextElementSibling === anchor;
     }
 
+    // The other tables of a document: a card per record; those without records are named in one line.
+    function recordSections(box, sections) {
+        var empty = [];
+        sections.forEach(function (part) {
+            if (part.records && !part.records.length) { if (part.title) empty.push(part.title); return; }
+            var section = el('section', 'univer-scr-doc-term'); if (part.title) section.appendChild(el('h3', 'univer-scr-doc-title', part.title));
+            var list = el('ul', 'univer-scr-doc-list');
+            if (part.lines) { var only = el('li', 'univer-scr-doc-course'); part.lines.forEach(function (line) { docLine(only, '', line); }); list.appendChild(only); }
+            else part.records.forEach(function (record) {
+                var card = el('li', 'univer-scr-doc-course'); record.forEach(function (pair) { docLine(card, pair[0], pair[1]); }); list.appendChild(card);
+            });
+            section.appendChild(list); box.appendChild(section);
+        });
+        if (empty.length) box.appendChild(el('p', 'univer-scr-doc-none', words().noRecords + ': ' + empty.map(function (t) { return t.charAt(0).toLocaleLowerCase() + t.slice(1); }).join(', ')));
+    }
     // The transcript's grade table prints two halves side by side, each numbered 1–8: №, code, course, credits, ECTS and
     // the grade in per cent, as a letter and in points. A row of one wide cell opens a term, a row of two closes a year.
     function transcriptTerms(table) {
@@ -1190,8 +1287,8 @@
         return terms;
     }
     // Any other table of the transcript: its heading rows name the columns, each filled row is a record.
-    function recordsOf(table) {
-        var rows = ownRows(table); if (!rows.length) return [];
+    function recordsOf(table, skip) {
+        var rows = ownRows(table).slice(skip || 0); if (!rows.length) return [];
         var depth = Math.min(rows.length, Math.max.apply(null, Array.from(rows[0].cells, function (cell) { return cell.rowSpan || 1; })));
         var labels = [], below = depth > 1 ? Array.from(rows[1].cells, clean) : [];
         Array.from(rows[0].cells).forEach(function (cell) {
@@ -1250,6 +1347,12 @@
         flush();
         return data;
     }
+    // «(первый год обучения) 2-Семестр» → «Семестр 2 · первый год обучения»; any other heading stays the site's.
+    function termTitle(text) {
+        var m = text.match(/^\(([^()]+)\)\s*(\d+)\s*[-–]\s*(\S+)$/); if (!m) return text;
+        var term = /^(семестр|semester)$/i.test(m[3]) ? m[3] + ' ' + m[2] : m[2] + '-' + m[3].toLowerCase();
+        return term + ' · ' + m[1].trim();
+    }
     function transcript() {
         var found = null;
         Array.from(document.querySelectorAll('body table')).some(function (t) {
@@ -1285,7 +1388,7 @@
         box.appendChild(intro);
         data.terms.forEach(function (term) {
             var section = el('section', 'univer-scr-doc-term'), list = el('ul', 'univer-scr-doc-list');
-            if (term.title) section.appendChild(termHead(term.title, term.courses));
+            if (term.title) section.appendChild(termHead(termTitle(term.title), term.courses));
             term.courses.forEach(function (c) {
                 var card = docCard(c.name, [c.percent, c.letter, c.points].filter(Boolean).join(' · '), c.percent);
                 var credits = isFinite(number(c.credits)) ? w.credits(number(c.credits)) : c.credits;
@@ -1296,18 +1399,8 @@
             term.notes.forEach(function (note) { section.appendChild(el('p', 'univer-scr-doc-note', note)); });
             box.appendChild(section);
         });
-        var empty = [];
-        data.sections.forEach(function (part) {
-            if (part.records && !part.records.length) { if (part.title) empty.push(part.title); return; }
-            var section = el('section', 'univer-scr-doc-term'); if (part.title) section.appendChild(el('h3', 'univer-scr-doc-title', part.title));
-            var list = el('ul', 'univer-scr-doc-list');
-            if (part.lines) { var only = el('li', 'univer-scr-doc-course'); part.lines.forEach(function (line) { docLine(only, '', line); }); list.appendChild(only); }
-            else part.records.forEach(function (record) {
-                var card = el('li', 'univer-scr-doc-course'); record.forEach(function (pair) { docLine(card, pair[0], pair[1]); }); list.appendChild(card);
-            });
-            section.appendChild(list); box.appendChild(section);
-        });
-        if (empty.length) box.appendChild(el('p', 'univer-scr-doc-none', w.noRecords + ': ' + empty.map(function (t) { return t.charAt(0).toLocaleLowerCase() + t.slice(1); }).join(', ')));
+        // The count of passed courses by grade says nothing while every number in it is 0.
+        recordSections(box, data.sections.filter(function (part) { return !part.lines || part.lines.some(function (line) { return /[1-9]/.test(line); }); }));
         if (data.scale.length) {
             var fold = el('details', 'univer-scr-doc-fold'), body = el('ul', 'univer-scr-doc-scale');
             fold.appendChild(el('summary', '', w.grades));
@@ -1324,6 +1417,10 @@
         showDoc('transcript', box, signature, sources);
     }
 
+    // The site types a module's name without spaces: «ООД.Обязательный компонентM-1:Модуль…».
+    function moduleName(text) {
+        return text.replace(/([а-яёәғқңөұүһі])(?=[MМ]-?\d)/g, '$1. ').replace(/\.(?=[^\s.\d])/g, '. ').replace(/\s*:\s*(?=\S)/g, ': ');
+    }
     // The study plan's course table: a heading row per term (the site's tr.capt), a wide row per module, and eight cells
     // per course: №, name, credits, weekly lecture, seminar and laboratory credits, the teachers by class type, the control.
     function planTerms(table) {
@@ -1332,7 +1429,7 @@
             var cells = Array.from(row.cells), v = cells.map(clean), capt = row.classList.contains('capt');
             if (cells.length === 1) {
                 if (!v[0]) return;
-                if (capt) terms.push(term = {title:v[0], items:[], courses:[]}); else if (term) term.items.push({module:v[0]});
+                if (capt) terms.push(term = {title:v[0], items:[], courses:[]}); else if (term) term.items.push({module:moduleName(v[0])});
                 return;
             }
             if (capt) { if (cells.length === 3) kinds = v; else labels = v; return; }
@@ -1348,7 +1445,7 @@
                 if (!known) people.push(known = {name:name, kinds:[]});
                 if (kind) known.kinds.push(kind);
             });
-            var course = {name:v[1], credits:v[2], hours:[v[3], v[4], v[5]], people:people, control:v[7].replace(/^\[\s*(.*?)\s*\]\s*(?:\(\s*\d+\s*\))?$/, '$1')};
+            var course = {name:v[1].replace(/^\(?\[[^\]]{1,3}\]\)?\s*(?=\S)/, ''), credits:v[2], hours:[v[3], v[4], v[5]], people:people, control:v[7].replace(/^\[\s*(.*?)\s*\]\s*(?:\(\s*\d+\s*\))?$/, '$1')};
             term.items.push({course:course}); term.courses.push(course);
         });
         terms = terms.filter(function (t) { return t.courses.length; });
@@ -1602,11 +1699,34 @@
         views.plan = {name:'plan', nodes:nodes, marks:marks, signature:signature};
     }
 
-    // IGPA: switching a section shows it with the same short entrance as the rest of the app.
+    var IGPA_HINT = {
+        ru:'Складывается из успеваемости, научной и социальной работы',
+        kz:'Үлгерімнен, ғылыми және әлеуметтік жұмыстан құралады',
+        en:'Combines academic performance, research and social work'
+    };
+    // IGPA: the total says what it is made of and every part shows how far it is from 4; switching a section shows it
+    // with the same short entrance as the rest of the app; filters over an empty list of requests are not shown.
     function igpa() {
         var nav = document.querySelector('#l4 nav.igpa-nav');
-        if (!nav || views.igpa?.node === nav) return;
+        if (!nav || views.igpa?.node === nav && views.igpa.signature === language) return;
         forget('igpa');
+        var nodes = [], marks = [];
+        document.querySelectorAll('#igpa-summary .igpa-metric').forEach(function (card) {
+            var value = card.querySelector('.igpa-metric-value'), of = value && /^(\d+(?:[.,]\d+)?)\s*\/\s*(\d+)$/.exec(clean(value));
+            if (card.classList.contains('igpa-metric-total')) {
+                var hint = document.createElement('p'); hint.className = 'univer-scr-igpa-hint';
+                hint.textContent = IGPA_HINT[language] || IGPA_HINT.ru;
+                card.appendChild(hint); nodes.push(hint);
+            }
+            if (!of || !Number(of[2])) return;
+            var bar = document.createElement('i'); bar.className = 'univer-scr-igpa-bar'; bar.setAttribute('aria-hidden', 'true');
+            bar.style.setProperty('--v', Math.min(100, Math.round(Number(of[1].replace(',', '.')) / Number(of[2]) * 100)) + '%');
+            card.appendChild(bar); nodes.push(bar);
+        });
+        var requests = document.getElementById('igpa-requests');
+        if (requests && requests.querySelector('.igpa-empty') && !/[?&](component|categoryId)=[1-9]/.test(location.search)) {
+            mark(requests, 'univer-scr-igpa-none'); marks.push([requests, 'univer-scr-igpa-none']);
+        }
         var handler = function (event) {
             var link = event.target.closest && event.target.closest('a[href^="#igpa-"]');
             if (!link || !moving(event)) return;
@@ -1616,7 +1736,7 @@
             }, 0);
         };
         nav.addEventListener('click', handler);
-        views.igpa = {name:'igpa', node:nav, nodes:[], cleanup:function () { nav.removeEventListener('click', handler); }};
+        views.igpa = {name:'igpa', node:nav, signature:language, nodes:nodes, marks:marks, cleanup:function () { nav.removeEventListener('click', handler); }};
     }
 
     // The main action of a form on these pages is a filled button; Back, Cancel and Clear keep the quiet look.
@@ -1649,7 +1769,8 @@
         [/^\/my\/calculatorgpa(\/|$)/i, 'gpa', calculator],
         [/^\/student\/educplan(\/|$)/i, 'plan', plan],
         [/^\/my\/(messages|faq|docs)(\/|$)/i, 'site', faq],
-        [/^\/student\/(monrknews|mydata|practik|contract|academcalendar|profile|testlist)(\/|$)/i, 'site', null]
+        [/^\/student\/testlist(\/|$)/i, 'site', instructions],
+        [/^\/student\/(monrknews|mydata|practik|contract|academcalendar|profile)(\/|$)/i, 'site', null]
     ];
     function icon(path) {
         return 'url("data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>" + path + '</svg>') + '")';
@@ -1688,7 +1809,9 @@ ${P} #l4 .univer-scr-next { display:grid; grid-template-columns:minmax(0,1fr) au
 ${P} #l4 .univer-scr-eyebrow { grid-column:1; color:var(--u-brand-strong); font-size:var(--u-fs-meta); font-weight:500; line-height:1.3; }
 ${P} #l4 .univer-scr-next-name { grid-column:1; color:var(--u-ink); font-size:var(--u-fs-section); font-weight:600; line-height:1.3; overflow-wrap:anywhere; }
 ${P} #l4 .univer-scr-next-when { grid-column:1; color:var(--u-text); font-size:var(--u-fs-meta); line-height:1.4; }
-${P} #l4 .univer-scr-count { grid-column:2; grid-row:1 / span 3; display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:76px; min-height:76px; padding:8px; border-radius:12px; background:var(--u-surface); }
+${P} #l4 .univer-scr-next-place { display:flex; align-items:center; gap:6px; }
+${P} #l4 .univer-scr-next-place::before { content:''; flex:none; width:16px; height:16px; background:var(--u-muted); ${mask(pin, '16px')}; }
+${P} #l4 .univer-scr-count { grid-column:2; grid-row:1 / span 4; align-self:start; display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:76px; min-height:76px; padding:8px; border-radius:12px; background:var(--u-surface); }
 ${P} #l4 .univer-scr-count-value { color:var(--u-brand-strong); font-size:32px; font-weight:600; line-height:1; font-variant-numeric:tabular-nums; }
 ${P} #l4 .univer-scr-count-unit { margin-top:4px; color:var(--u-muted); font-size:var(--u-fs-caption); line-height:1.2; }
 ${P} #l4 .univer-scr-days { display:flex; flex-direction:column; gap:20px; }
@@ -1702,9 +1825,20 @@ ${P} #l4 .univer-scr-day-rel { margin-left:auto; color:var(--u-muted); font-size
 ${P} #l4 .univer-scr-day[data-state=today] .univer-scr-day-date { border-color:transparent; background:var(--u-brand-fill,var(--u-brand)); }
 ${P} #l4 .univer-scr-day[data-state=today] :is(.univer-scr-day-number,.univer-scr-day-month) { color:#fff; }
 ${P} #l4 .univer-scr-day[data-state=today] .univer-scr-day-rel { color:var(--u-brand-strong); font-weight:500; }
-${P} #l4 .univer-scr-day[data-state=past] { opacity:.62; }
+${P} #l4 .univer-scr-column { display:flex; flex-direction:column; }
+${P} #l4 .univer-scr-column>* { width:100%; }
+${P} #l4 .univer-scr-column>.univer-scr-after { order:1; }
+${P} #l4 .univer-scr-day[data-state=past] .univer-scr-slot { border-color:var(--u-line); box-shadow:none; }
+${P} #l4 .univer-scr-day[data-state=past] :is(.univer-scr-day-number,h4.univer-scr-slot-name,.univer-scr-slot-time) { color:var(--u-text); }
+${P} #l4 button.univer-scr-past-head { display:flex; align-items:center; gap:8px; width:100%; min-height:52px; margin:0; padding:10px 16px; border:1px solid var(--u-line); border-radius:14px; background:var(--u-surface); color:var(--u-ink); font:600 var(--u-fs-strong)/1.3 var(--u-font); text-align:start; cursor:pointer; }
+${P} #l4 .univer-scr-past-title { flex:1 1 auto; }
+${P} #l4 .univer-scr-past-count { color:var(--u-muted); font-size:var(--u-fs-meta); font-weight:400; font-variant-numeric:tabular-nums; }
+${P} #l4 button.univer-scr-past-head::after { content:''; flex:none; width:18px; height:18px; background:var(--u-muted); ${mask(chevron)}; }
+${P} #l4 button.univer-scr-past-head[aria-expanded=true]::after { transform:rotate(180deg); }
+${P} #l4 .univer-scr-past>.univer-scr-days { padding-top:16px; }
+${P} #l4 .univer-scr-past>.univer-scr-days[hidden] { display:none; }
 ${P} #l4 .univer-scr-slots { display:flex; flex-direction:column; gap:8px; }
-${P} #l4 .univer-scr-slot { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:12px; padding:14px 16px 14px 12px; border:1px solid var(--u-line); border-radius:14px; background:var(--u-surface); }
+${P} #l4 .univer-scr-slot { display:grid; grid-template-columns:max-content minmax(0,1fr) auto; gap:12px; padding:14px 16px 14px 12px; border:1px solid var(--u-line); border-radius:14px; background:var(--u-surface); }
 ${P} #l4 .univer-scr-slot[data-kind=exam] { border-color:var(--u-brand-line); box-shadow:inset 3px 0 0 var(--u-brand); }
 ${P} #l4 .univer-scr-slot-time { padding-top:1px; color:var(--u-ink); font-size:var(--u-fs-strong); font-weight:600; line-height:1.35; font-variant-numeric:tabular-nums; text-align:center; white-space:nowrap; }
 ${P} #l4 .univer-scr-slot-body { display:flex; flex-direction:column; gap:4px; min-width:0; }
@@ -1727,8 +1861,10 @@ ${P} #l4 a.univer-scr-link::before { content:''; width:16px; height:16px; backgr
 ${P} #l4 button.univer-scr-calendar { display:inline-flex; align-items:center; gap:6px; min-height:44px; margin:0; padding:0 14px; border:1px solid var(--u-brand-line); border-radius:10px; background:var(--u-surface); color:var(--u-brand); font:500 var(--u-fs-meta)/1.2 var(--u-font); cursor:pointer; }
 ${P} #l4 button.univer-scr-calendar::before { content:''; flex:none; width:16px; height:16px; background:currentColor; ${mask(calendar, '16px')}; }
 ${P} #l4 .univer-scr-next>button.univer-scr-calendar { justify-self:start; margin-top:12px; }
-${P} #l4 .univer-scr-slot-links>button.univer-scr-calendar { padding:0 8px; border-color:transparent; background:transparent; }
-${P} #l4 .univer-scr-slot-links>button.univer-scr-calendar:first-child { margin-left:-8px; }
+${P} #l4 .univer-scr-slot>button.univer-scr-calendar { justify-content:center; width:44px; height:44px; margin:-8px -10px -8px -8px; padding:0; border-color:transparent; background:transparent; font-size:0; gap:0; }
+${P} #l4 .univer-scr-slot>button.univer-scr-calendar::before { width:20px; height:20px; -webkit-mask-size:20px; mask-size:20px; }
+${P} #l4 .univer-app-attestation-note .up-alert { margin:0; padding:0; border-radius:0; background:none; color:inherit; font-size:var(--u-fs-meta); font-weight:400; }
+${P} #l4 .univer-app-attestation-note .up-alert::before { content:none; display:none; }
 
 /* A folded site panel: its heading row stays, with a quiet Show/Hide button on the right. */
 ${P} #l4 table.mt.univer-scr-folded>tbody>tr:not(:first-child) { display:none; }
@@ -1740,6 +1876,8 @@ ${P} #l4 .univer-scr-fold-count { color:var(--u-muted); font-weight:400; }
 ${P} #l4 .univer-scr-fold-count:empty { display:none; }
 
 /* Folded memo text: a few lines and a fade into the card. */
+${P} #l4 .univer-scr-clamp :is(b,strong) { font-weight:500; }
+${P} #l4 .univer-scr-clamp { color:var(--u-text); }
 ${P} #l4 .univer-scr-clamp:not(.univer-scr-open):not([data-univer-resizing]) { max-height:10.5em; overflow:hidden; -webkit-mask-image:linear-gradient(#000 60%,transparent); mask-image:linear-gradient(#000 60%,transparent); }
 ${P} #l4 button.univer-scr-more { display:inline-flex; align-items:center; gap:6px; min-height:44px; margin:8px 0 0; padding:0 14px; border:1px solid var(--u-brand-line); border-radius:10px; background:var(--u-surface); color:var(--u-brand); font:500 var(--u-fs-meta)/1.2 var(--u-font); cursor:pointer; }
 ${P} #l4 button.univer-scr-more::after { content:''; width:16px; height:16px; background:currentColor; ${mask(chevron, '16px')}; }
@@ -1849,7 +1987,7 @@ ${P} #l4 .univer-scr-gpa-bar { position:sticky; bottom:0; z-index:3; display:fle
 ${P} #l4 .univer-scr-gpa-bar>#resultCell { font-size:22px; }
 /* The site's assistant button (#kc-launch, fixed at the bottom right) keeps its corner: the words end before it. */
 ${P}:has(#kc-launch) #l4 .univer-scr-gpa-bar { min-height:74px; padding-right:72px; }
-${P} #l4 .univer-scr-gpa-meta { margin-left:auto; color:var(--u-muted); font-size:var(--u-fs-meta); font-weight:400; line-height:1.3; font-variant-numeric:tabular-nums; }
+${P} #l4 .univer-scr-gpa-meta { flex:1 0 100%; margin:0; color:var(--u-muted); font-size:var(--u-fs-meta); font-weight:400; line-height:1.3; font-variant-numeric:tabular-nums; }
 ${P} #l4 .univer-scr-gpa-meta:empty { display:none; }
 ${P} #l4 .univer-scr-grades { margin:16px 0 0; border:1px solid var(--u-line); border-radius:14px; background:var(--u-surface); overflow:hidden; }
 ${P} #l4 button.univer-scr-grades-toggle { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:52px; margin:0; padding:0 16px; border:0; border-radius:0; background:none; color:var(--u-ink); font:500 var(--u-fs-strong)/1.3 var(--u-font); text-align:start; cursor:pointer; }
@@ -1906,6 +2044,22 @@ ${P} #l4 .igpa-filter button[type=submit] { min-height:44px; padding:0 18px; bor
 ${P} #l4 .igpa-request-meta { display:flex; flex-wrap:wrap; gap:8px; }
 ${P} #l4 .igpa-empty { display:flex; flex-direction:column; align-items:center; gap:12px; padding:24px 16px; text-align:center; }
 ${P} #l4 .igpa-section-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; }
+${P} #l4 .igpa-ui :is(h1,h2,h3) { color:var(--u-ink); font-family:var(--u-font); font-weight:600; }
+${P} #l4 .igpa-ui h1 { font-size:var(--u-fs-title); }
+${P} #l4 .igpa-ui .igpa-year { border-color:var(--u-line); border-radius:10px; }
+${P} #l4 .igpa-ui .igpa-status { border-radius:8px; }
+${P} #l4 .igpa-ui .igpa-card { border-color:var(--u-line); border-radius:12px; }
+/* The result: the total on its own row, then one row for each part with its bar to 4. */
+${P} #l4 .igpa-ui .igpa-metrics { grid-template-columns:minmax(0,1fr); gap:8px; margin:12px 0 0; }
+${P} #l4 .igpa-ui .igpa-metric { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 12px; padding:12px 16px 14px; }
+${P} #l4 .igpa-ui .igpa-metric .igpa-metric-label { min-height:0; color:var(--u-ink); font-size:var(--u-fs-body); font-weight:500; }
+${P} #l4 .igpa-ui .igpa-metric .igpa-metric-value { margin:0; color:var(--u-ink); font-size:20px; font-weight:600; }
+${P} #l4 .igpa-ui .igpa-metric-value small { color:var(--u-muted); font-size:var(--u-fs-meta); }
+${P} #l4 .igpa-ui .igpa-metric>p { grid-column:1/-1; margin:0; color:var(--u-muted); font-size:var(--u-fs-meta); line-height:1.4; }
+${P} #l4 .igpa-ui .igpa-metric-total { padding:16px; border-color:var(--u-brand-line); background:var(--u-brand-soft); }
+${P} #l4 .igpa-ui .igpa-metric-total .igpa-metric-value { font-size:28px; }
+${P} #l4 .univer-scr-igpa-bar { grid-column:1/-1; display:block; height:4px; margin-top:4px; border-radius:2px; background:linear-gradient(var(--u-brand),var(--u-brand)) 0/var(--v) 100% no-repeat var(--u-line); }
+${P} #l4 .univer-scr-igpa-none :is(.igpa-filter,.igpa-request-meta), ${P} #l4 .univer-scr-igpa-none>.igpa-section-heading .igpa-button { display:none; }
 
 /* Motion only where the app allows it: no still mode, no open keyboard, no reduced-motion request. Layered
    !important outranks the app's own "still" switch, so every transition here sits behind these conditions. */
@@ -1983,5 +2137,7 @@ ${M} #l4 :is(a.univer-scr-action,a.univer-scr-link,button.univer-scr-start,butto
         classes.clear(); fits = new WeakSet();
         style?.remove(); style = null; page = '';
     }
-    window.__univerScreensV1 = {apply:apply, release:release, copy:currentCopy};
+    // The exam page's rows in time order, for Бакалавр's panel once the classes are over (univer-overview.js).
+    function examItems(doc) { var list = doc.getElementById('scheduleList'); return list && list.closest('td') ? scheduleItems(list) : []; }
+    window.__univerScreensV1 = {apply:apply, release:release, copy:currentCopy, examItems:examItems};
 })();

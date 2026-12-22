@@ -19,6 +19,6 @@
     <TextView android:id="@+id/drawer_account" android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:layout_marginTop="12dp" android:background="@drawable/banner_background"
         android:backgroundTint="?attr/colorSurfaceContainerHigh" android:drawablePadding="8dp" android:gravity="center_vertical"
-        android:minHeight="32dp" android:paddingHorizontal="12dp" android:textAppearance="?attr/textAppearanceLabelLarge"
+        android:minHeight="32dp" android:paddingHorizontal="12dp" android:paddingVertical="6dp" android:textAppearance="?attr/textAppearanceLabelLarge"
         android:textColor="?attr/colorOnSurfaceVariant" app:drawableStartCompat="@drawable/status_dot" />
 </LinearLayout>

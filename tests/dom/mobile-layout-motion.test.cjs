@@ -198,7 +198,7 @@ test('a news preview animates both ways while keeping space between articles', t
   tap(w, button);
   const opening = animations.at(-1);
   assert.equal(button.getAttribute('aria-expanded'), 'true');
-  assert.equal(css.find(rule => rule.selectorText?.endsWith('.univer-app-news tr.news')).style.getPropertyValue('margin-bottom'), '24px');
+  assert.equal(css.find(rule => rule.selectorText?.endsWith('.univer-app-news tr.news')).style.getPropertyValue('margin-bottom'), '14px');
   opening.finish();
   tap(w, button);
   const closing = animations.at(-1);
@@ -255,7 +255,7 @@ test('expanded news articles mark separation, defer preview clipping until shut 
   const button = row.querySelector('button'), body = row.querySelector('.univer-app-news-body');
   const style = d.createElement('style'); style.textContent = w.__univerMobileCssV1; d.head.appendChild(style);
   const rules = Array.from(style.sheet.cssRules);
-  assert.equal(rules.find(r => r.selectorText?.endsWith('tr.news[data-univer-expanded=true]')).style.getPropertyValue('margin-bottom'), '28px');
+  assert.equal(rules.find(r => r.selectorText?.endsWith('tr.news[data-univer-expanded=true]')).style.getPropertyValue('margin-bottom'), '20px');
   assert.ok(rules.find(r => r.selectorText?.endsWith('button.univer-app-news-toggle[aria-expanded=true]')).style.getPropertyValue('border-top'));
   tap(w, button);
   assert.equal(row.getAttribute('data-univer-expanded'), 'true');

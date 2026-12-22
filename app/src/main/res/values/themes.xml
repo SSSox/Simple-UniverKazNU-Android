@@ -56,6 +56,13 @@
     <style name="Theme.UniverKazNUSimple.FileViewer">
         <item name="android:windowBackground">@color/app_bar</item>
     </style>
+    <!-- «Ещё» stands off the edge of the screen and the bar it opens from. -->
+    <style name="Univer.MoreMenu" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/popup_surface</item>
+        <item name="android:popupElevation">6dp</item>
+        <item name="android:dropDownHorizontalOffset">-8dp</item>
+        <item name="android:dropDownVerticalOffset">-8dp</item>
+    </style>
     <style name="Univer.TextAppearance.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
         <item name="android:letterSpacing">0</item>
     </style>

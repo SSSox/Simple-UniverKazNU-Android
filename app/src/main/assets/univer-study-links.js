@@ -85,7 +85,8 @@
                 var title=document.createElement('div'); title.className='univer-app-course-title';
                 var name=document.createElement('span'); name.className='univer-app-course-name'; name.textContent=parts[1]; title.appendChild(name);
                 var meta=document.createElement('div'); meta.className='univer-app-course-meta';
-                [parts[3],parts[2]].filter(Boolean).forEach(value=>{var line=document.createElement('span');line.textContent=value;meta.appendChild(line);});title.appendChild(meta);
+                // The formula ("([РК1 + РК2 + Экз] (100))") stays in the hidden source, where the exam plan reads it; the dates are for people.
+                [parts[3]].filter(Boolean).forEach(value=>{var line=document.createElement('span');line.textContent=value;meta.appendChild(line);});title.appendChild(meta);
                 var button=document.createElement('button');button.type='button';button.className='univer-app-course-syllabus';button.setAttribute('aria-expanded','false');
                 header.append(title,button);cell.append(original,header);
                 record={original,header,title,name,button,course:null,link:null};headings.set(cell,record);

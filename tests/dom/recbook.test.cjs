@@ -79,3 +79,29 @@ test('another table shape or another language leaves the page alone or follows t
   assert.match(en.all('.univer-scr-recbook-person')[0].textContent, /^Teacher/);
   en.w.close();
 });
+
+test('a record book without a single grade says so instead of showing an empty table and a zero average', () => {
+  const blank = TABLE.replace(/<tr><td colspan="11"[\s\S]*<\/tbody>/, '</tbody>');
+  const document = '<table class="paper"><tbody><tr><td>ЗАЧЕТНАЯ КНИЖКА</td></tr><tr><td><table><tbody><tr><td>Ф.И.О.</td><td>Тестова Анна</td></tr><tr><td>Факультет</td><td>Тестовый</td></tr></tbody></table></td></tr>' +
+    '<tr><td>' + blank + '</td></tr><tr><td>GPA 3,33</td></tr></tbody></table>';
+  const p = page(document), site = p.d.documentElement.outerHTML; p.apply();
+  assert.equal(p.d.querySelector('.univer-scr-doc-person').textContent, 'Тестова Анна');
+  assert.equal(p.d.querySelector('.univer-scr-doc-none').textContent, 'Оценок пока нет');
+  assert.equal(p.d.querySelector('.univer-scr-doc-stats'), null);
+  assert.ok(p.d.querySelector('table.paper').classList.contains('univer-scr-source'));
+  p.release(); assert.equal(p.d.documentElement.outerHTML, site); p.w.close();
+  // With grades the average stands under the name.
+  const graded = page(document.replace(blank, TABLE)); graded.apply();
+  assert.equal(graded.d.querySelector('.univer-scr-doc-stat').textContent, 'GPA3,33');
+  assert.equal(graded.all('.univer-scr-recbook-term').length, 2); assert.equal(graded.d.querySelector('.univer-scr-doc-none'), null); graded.w.close();
+});
+
+test('a course row of another shape keeps the whole document as the site drew it, never "no grades"', () => {
+  const odd = TABLE.replace('</tbody>', '<tr>' + '<td>Курс</td>'.repeat(12) + '</tr></tbody>');
+  const line = TABLE.replace('</tbody>', '<tr><td colspan="6">Пересдача назначена</td></tr></tbody>');
+  for (const table of [odd, line, odd.replace(/<tr><td colspan="11"[\s\S]*?(?=<tr>(?:<td>Курс<\/td>){12})/, '')]) {
+    const p = page('<table class="paper"><tbody><tr><td>ЗАЧЕТНАЯ КНИЖКА</td></tr><tr><td>' + table + '</td></tr></tbody></table>'); p.apply();
+    assert.equal(p.d.querySelector('.univer-scr-doc-none'), null); assert.equal(p.all('.univer-scr-recbook').length, 0);
+    assert.ok(!p.d.querySelector('table.paper').classList.contains('univer-scr-source')); p.w.close();
+  }
+});

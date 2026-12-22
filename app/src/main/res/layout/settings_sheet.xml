@@ -4,7 +4,7 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingTop="0dp" android:paddingBottom="16dp">
         <com.google.android.material.bottomsheet.BottomSheetDragHandleView android:id="@+id/handle"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="12dp" android:paddingBottom="8dp" />
         <FrameLayout android:id="@+id/brand_badge" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="16dp" android:layout_marginBottom="20dp">
             <include layout="@layout/view_stage" />
@@ -139,92 +139,6 @@
 
         <LinearLayout android:id="@+id/tab_app" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="vertical">
-        <LinearLayout android:id="@+id/update_section" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="vertical">
-            <TextView android:id="@+id/update_label" style="@style/Univer.SectionTitle"
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/update_section" />
-            <com.google.android.material.card.MaterialCardView android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingVertical="12dp">
-                    <TextView android:id="@+id/update_status" android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:textAppearance="?attr/textAppearanceBodyLarge" android:textColor="?attr/colorOnSurface"
-                        android:accessibilityLiveRegion="polite" />
-                    <com.google.android.material.button.MaterialButton android:id="@+id/update_install"
-                        android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
-                        android:minHeight="48dp" android:text="@string/update_install" app:icon="@drawable/ic_download" app:iconGravity="textStart" />
-                    <com.google.android.material.button.MaterialButton android:id="@+id/update_check"
-                        style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent"
-                        android:layout_height="wrap_content" android:layout_marginTop="8dp" android:minHeight="48dp"
-                        android:text="@string/update_check" app:icon="@drawable/ic_refresh" app:iconGravity="textStart" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-        </LinearLayout>
-
-        <!-- Links to other sites: where they open, and the data the app's link window keeps. -->
-        <TextView android:id="@+id/links_label" style="@style/Univer.SectionTitle"
-            android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/links_section" />
-        <com.google.android.material.card.MaterialCardView android:id="@+id/links_card" android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
-                    android:paddingHorizontal="16dp" android:paddingVertical="12dp">
-                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/external_links"
-                        android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="44dp"
-                        android:text="@string/external_links" android:textAppearance="?attr/textAppearanceBodyLarge" />
-                    <TextView android:id="@+id/external_links_hint" style="@style/Univer.RowHint" android:layout_width="match_parent"
-                        android:layout_height="wrap_content" android:text="@string/external_links_hint" />
-                </LinearLayout>
-                <com.google.android.material.divider.MaterialDivider android:id="@+id/link_data_divider" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:layout_marginHorizontal="16dp" app:dividerColor="?attr/colorOutlineVariant" />
-                <LinearLayout android:id="@+id/link_data_row" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:gravity="center_vertical" android:minHeight="64dp" android:orientation="horizontal"
-                    android:paddingHorizontal="16dp" android:paddingVertical="8dp">
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                        android:layout_marginEnd="12dp" android:orientation="vertical">
-                        <TextView android:id="@+id/link_data_title" style="@style/Univer.RowTitle" android:layout_width="match_parent"
-                            android:layout_height="wrap_content" android:text="@string/link_data" />
-                        <TextView android:id="@+id/link_data_hint" style="@style/Univer.RowHint" android:layout_width="match_parent"
-                            android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" android:text="@string/link_data_hint" />
-                    </LinearLayout>
-                    <com.google.android.material.button.MaterialButton android:id="@+id/link_data_clear"
-                        style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" android:minHeight="48dp" android:minWidth="88dp" android:insetBottom="0dp"
-                        android:insetTop="0dp" android:text="@string/link_data_clear" app:cornerRadius="10dp" />
-                </LinearLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Where the app opens: Бакалавр (default), the news or a study section, as in the Windows app. -->
-        <TextView android:id="@+id/start_page_label" style="@style/Univer.SectionTitle"
-            android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/start_page_section" />
-        <com.google.android.material.card.MaterialCardView android:id="@+id/start_page_card" android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
-                android:paddingHorizontal="16dp" android:paddingVertical="12dp">
-                <com.google.android.material.chip.ChipGroup android:id="@+id/start_page"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    app:chipSpacingHorizontal="8dp" app:chipSpacingVertical="0dp" app:selectionRequired="true" app:singleSelection="true">
-                    <com.google.android.material.chip.Chip android:id="@+id/start_bachelor" style="@style/Univer.FilterChip"
-                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/start_page_bachelor" />
-                    <com.google.android.material.chip.Chip android:id="@+id/start_news" style="@style/Univer.FilterChip"
-                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/start_page_news" />
-                    <com.google.android.material.chip.Chip android:id="@+id/start_schedule" style="@style/Univer.FilterChip"
-                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/nav_schedule" />
-                    <com.google.android.material.chip.Chip android:id="@+id/start_journal" style="@style/Univer.FilterChip"
-                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/nav_journal" />
-                    <com.google.android.material.chip.Chip android:id="@+id/start_attestation" style="@style/Univer.FilterChip"
-                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/nav_attestation" />
-                    <com.google.android.material.chip.Chip android:id="@+id/start_materials" style="@style/Univer.FilterChip"
-                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/nav_materials" />
-                    <com.google.android.material.chip.Chip android:id="@+id/start_distance" style="@style/Univer.FilterChip"
-                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/nav_distance" />
-                </com.google.android.material.chip.ChipGroup>
-                <TextView android:id="@+id/start_page_hint" style="@style/Univer.RowHint" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/start_page_hint" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
         <!-- Class reminders from the saved week: off until turned on, then how long before a class. -->
         <TextView android:id="@+id/reminders_label" style="@style/Univer.SectionTitle"
             android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/reminders_section" />
@@ -276,6 +190,92 @@
                     android:textColor="?attr/colorError" android:visibility="gone" android:accessibilityLiveRegion="polite" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
+
+        <!-- Where the app opens: Бакалавр (default), the news or a study section, as in the Windows app. -->
+        <TextView android:id="@+id/start_page_label" style="@style/Univer.SectionTitle"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/start_page_section" />
+        <com.google.android.material.card.MaterialCardView android:id="@+id/start_page_card" android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+                android:paddingHorizontal="16dp" android:paddingVertical="12dp">
+                <com.google.android.material.chip.ChipGroup android:id="@+id/start_page"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    app:chipSpacingHorizontal="8dp" app:chipSpacingVertical="0dp" app:selectionRequired="true" app:singleSelection="true">
+                    <com.google.android.material.chip.Chip android:id="@+id/start_bachelor" style="@style/Univer.FilterChip"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/start_page_bachelor" />
+                    <com.google.android.material.chip.Chip android:id="@+id/start_news" style="@style/Univer.FilterChip"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/start_page_news" />
+                    <com.google.android.material.chip.Chip android:id="@+id/start_schedule" style="@style/Univer.FilterChip"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/nav_schedule" />
+                    <com.google.android.material.chip.Chip android:id="@+id/start_journal" style="@style/Univer.FilterChip"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/nav_journal" />
+                    <com.google.android.material.chip.Chip android:id="@+id/start_attestation" style="@style/Univer.FilterChip"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/nav_attestation" />
+                    <com.google.android.material.chip.Chip android:id="@+id/start_materials" style="@style/Univer.FilterChip"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/nav_materials" />
+                    <com.google.android.material.chip.Chip android:id="@+id/start_distance" style="@style/Univer.FilterChip"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/nav_distance" />
+                </com.google.android.material.chip.ChipGroup>
+                <TextView android:id="@+id/start_page_hint" style="@style/Univer.RowHint" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/start_page_hint" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Links to other sites: where they open, and the data the app's link window keeps. -->
+        <TextView android:id="@+id/links_label" style="@style/Univer.SectionTitle"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/links_section" />
+        <com.google.android.material.card.MaterialCardView android:id="@+id/links_card" android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+                    android:paddingHorizontal="16dp" android:paddingVertical="12dp">
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/external_links"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="44dp"
+                        android:text="@string/external_links" android:textAppearance="?attr/textAppearanceBodyLarge" />
+                    <TextView android:id="@+id/external_links_hint" style="@style/Univer.RowHint" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:text="@string/external_links_hint" />
+                </LinearLayout>
+                <com.google.android.material.divider.MaterialDivider android:id="@+id/link_data_divider" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginHorizontal="16dp" app:dividerColor="?attr/colorOutlineVariant" />
+                <LinearLayout android:id="@+id/link_data_row" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:minHeight="64dp" android:orientation="horizontal"
+                    android:paddingHorizontal="16dp" android:paddingVertical="8dp">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:layout_marginEnd="12dp" android:orientation="vertical">
+                        <TextView android:id="@+id/link_data_title" style="@style/Univer.RowTitle" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:text="@string/link_data" />
+                        <TextView android:id="@+id/link_data_hint" style="@style/Univer.RowHint" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" android:text="@string/link_data_hint" />
+                    </LinearLayout>
+                    <com.google.android.material.button.MaterialButton android:id="@+id/link_data_clear"
+                        style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:minHeight="48dp" android:minWidth="88dp" android:insetBottom="0dp"
+                        android:insetTop="0dp" android:text="@string/link_data_clear" app:cornerRadius="10dp" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <LinearLayout android:id="@+id/update_section" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <TextView android:id="@+id/update_label" style="@style/Univer.SectionTitle"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/update_section" />
+            <com.google.android.material.card.MaterialCardView android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingVertical="12dp">
+                    <TextView android:id="@+id/update_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceBodyLarge" android:textColor="?attr/colorOnSurface"
+                        android:accessibilityLiveRegion="polite" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/update_install"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                        android:minHeight="48dp" android:text="@string/update_install" app:icon="@drawable/ic_download" app:iconGravity="textStart" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/update_check"
+                        style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:layout_marginTop="8dp" android:minHeight="48dp"
+                        android:text="@string/update_check" app:icon="@drawable/ic_refresh" app:iconGravity="textStart" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
 
         <com.google.android.material.button.MaterialButton android:id="@+id/downloads"
             style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent"

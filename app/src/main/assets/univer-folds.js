@@ -151,7 +151,8 @@
             head.setAttribute('role', 'button'); head.tabIndex = 0;
             sections.set(head, record);
         } else record.items = items;
-        var count = String(items.length);
+        // The button that opens the other syllabi (univer-pages.js) folds with the links but is not one of them.
+        var count = String(items.filter(function (node) { return !node.classList.contains('univer-pg-others'); }).length);
         if (head.dataset.univerCount !== count) head.dataset.univerCount = count;
         paint(record, false);
         allButton(record);

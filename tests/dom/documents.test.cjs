@@ -64,8 +64,8 @@ const IUP = '<table><tbody><tr><td class="noprint" colspan="3"><div><a href="/st
   '<tr><td>Ступень обучения:</td><td class="line">бакалавриат</td><td>Семестр:</td><td class="line">1, 2</td></tr></tbody></table></td></tr>' +
   '<tr><td colspan="3"><table><tbody>' + TERM_HEAD(1) + '<tr><td class="c" colspan="8">Модуль социально-политических знаний</td></tr>' +
   course(1, 'Социология', '2', ['1,50', '0,50', '0,00'], ['лек: Тестов А. В.', 'сем: Тестов А. В.', 'СРО/СРОП: Тестов А. В.'], '[РК1 + РК2 + Экз] (100)') +
-  '<tr><td class="c" colspan="8">ООД. Обязательный компонент</td></tr>' +
-  course(2, 'История Казахстана', '5', ['1,70', '3,30', '0,00'], ['лек: Первый А. Қ.', 'сем: Вторая З. С.', 'СРО/СРОП: Первый А. Қ.'], '[РК1+РК2+ ГЭК] (100)') +
+  '<tr><td class="c" colspan="8">ООД.Обязательный компонентM-1:Модуль развития</td></tr>' +
+  course(2, '([Э])История Казахстана', '5', ['1,70', '3,30', '0,00'], ['лек: Первый А. Қ.', 'сем: Вторая З. С.', 'СРО/СРОП: Первый А. Қ.'], '[РК1+РК2+ ГЭК] (100)') +
   TERM_HEAD(2) + course(1, 'Учебная', '2', ['0,00', '2,00', '0,00'], ['семинар: Третья К. Д.'], 'Защита практики') + '</tbody></table></td></tr>' +
   '<tr><td colspan="3"><table><tbody><tr class="signers"><td colspan="3"><div><div> Студент </div><div class="line"> ТестовТест </div><div class="underline"> Согласовано </div></div></td></tr>' +
   '<tr><td colspan="3" class="signers"><div><div> Эдвайзер </div><div class="line"> Пример С. М. &nbsp; </div><div class="underline"> Согласовано </div></div></td></tr></tbody></table></td></tr></tbody></table>';
@@ -93,13 +93,12 @@ test('a transcript without grades yet names the student, the figures and what is
   assert.deepEqual(p.texts('.univer-scr-doc-fact'), ['Набрал за весь период обучения в университете 0 кредитов. Из них 240 обязательных.']);
   assert.deepEqual(p.texts('.univer-scr-doc-pair'), ['ФакультетИнформационных технологий', 'Ступень обучениябакалавриат', 'Личное дело №100001']);
   const terms = p.all('.univer-scr-doc-term');
-  assert.deepEqual(terms.slice(0, 2).map(s => s.querySelector('.univer-scr-doc-title').textContent), ['(первый год обучения) 1-Семестр', '(первый год обучения) 2-Семестр']);
+  assert.deepEqual(terms.slice(0, 2).map(s => s.querySelector('.univer-scr-doc-title').textContent), ['Семестр 1 · первый год обучения', 'Семестр 2 · первый год обучения']);
   assert.deepEqual(terms.slice(0, 2).map(s => s.querySelector('.univer-scr-doc-none').textContent), ['Оценок пока нет', 'Оценок пока нет']);
   assert.equal(terms[1].querySelector('.univer-scr-doc-note').textContent, 'Освоено кредитов за год - 0 · GPA (за первый курc): 1,46');
-  // Tables with a heading and no record are one line; the count of courses and the orders keep their rows.
+  // Tables with a heading and no record are one line, a count of courses that is 0 throughout is left out; the orders keep their rows.
   assert.equal(p.d.querySelector('.univer-scr-doc>p.univer-scr-doc-none').textContent, 'Нет записей: профессиональные практики, нарушения');
   assert.deepEqual(terms.slice(2).map(s => [s.querySelector('.univer-scr-doc-title').textContent].concat(Array.from(s.querySelectorAll('.univer-scr-doc-line'), n => n.textContent))), [
-    ['Сдано за весь период обучения в университете предметов', 'Всего предметов 0 Из них', 'Отлично — 0', 'Хорошо — 0'],
     ['Приказы по движению студентов', '№ и дата приказа№ 1-б/а от "24" августа 2026', 'Содержание приказаПриказ на зачисление']]);
   // The grade scale folds; a traditional grade spanning two letters stands by both.
   assert.equal(p.d.querySelector('details.univer-scr-doc-fold').open, false);
@@ -118,11 +117,14 @@ test('a transcript without grades yet names the student, the figures and what is
 });
 
 test('graded courses of both halves of the transcript become cards under their terms, coloured by the per cent', () => {
-  const p = page(transcript(FILLED_ROWS, '<tr>' + t(['Учебная', '01.06–14.06', '2', '2', '95', 'A', '4,0']) + '</tr>'), '/student/transcript/2/');
+  const body = transcript(FILLED_ROWS, '<tr>' + t(['Учебная', '01.06–14.06', '2', '2', '95', 'A', '4,0']) + '</tr>').replace('Всего предметов 0 Из них</td><td>0</td>', 'Всего предметов 3 Из них</td><td>1</td>');
+  const p = page(body, '/student/transcript/2/');
   p.apply();
   const terms = p.all('.univer-scr-doc-term');
   assert.deepEqual(terms.slice(0, 2).map(s => [s.querySelector('.univer-scr-doc-title').textContent, s.querySelector('.univer-scr-doc-sum').textContent]),
-    [['(первый год обучения) 1-Семестр', '2 дисциплины · 4 кредита'], ['(второй год обучения) 3-Семестр', '1 дисциплина · 5 кредитов']]);
+    [['Семестр 1 · первый год обучения', '2 дисциплины · 4 кредита'], ['Семестр 3 · второй год обучения', '1 дисциплина · 5 кредитов']]);
+  const passed = terms.find(s => /^Сдано за весь период/.test(s.querySelector('.univer-scr-doc-title').textContent));
+  assert.deepEqual(Array.from(passed.querySelectorAll('.univer-scr-doc-line'), n => n.textContent), ['Всего предметов 3 Из них', 'Отлично — 1', 'Хорошо — 0']);
   const cards = p.all('.univer-scr-doc-term .univer-scr-doc-course').slice(0, 3);
   assert.deepEqual(cards.map(c => [c.querySelector('.univer-scr-doc-name').textContent, c.querySelector('.univer-scr-doc-chip').textContent, c.querySelector('.univer-scr-doc-chip').dataset.band,
     c.querySelector('.univer-scr-doc-line').textContent]), [
@@ -152,7 +154,7 @@ test('the individual study plan becomes terms of course cards with credits, week
   const sections = p.all('.univer-scr-doc-term');
   assert.deepEqual(sections.slice(0, 2).map(s => [s.querySelector('.univer-scr-doc-title').textContent, s.querySelector('.univer-scr-doc-sum').textContent]),
     [['Семестр 1', '2 дисциплины · 7 кредитов'], ['Семестр 2', '1 дисциплина · 2 кредита']]);
-  assert.deepEqual(Array.from(sections[0].querySelectorAll('.univer-scr-doc-module'), n => n.textContent), ['Модуль социально-политических знаний', 'ООД. Обязательный компонент']);
+  assert.deepEqual(Array.from(sections[0].querySelectorAll('.univer-scr-doc-module'), n => n.textContent), ['Модуль социально-политических знаний', 'ООД. Обязательный компонент. M-1: Модуль развития']);
   const cards = p.all('.univer-scr-doc-term .univer-scr-doc-course').slice(0, 3).map(c => [c.querySelector('.univer-scr-doc-name').textContent,
     c.querySelector('.univer-scr-doc-chip').textContent].concat(Array.from(c.querySelectorAll('.univer-scr-doc-line'), n => n.textContent)));
   // One teacher for every class type is one line; hours of zero are left out; the control loses its brackets.

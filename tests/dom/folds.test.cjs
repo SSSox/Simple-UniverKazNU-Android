@@ -190,3 +190,11 @@ test('other pages are left alone', () => {
   assert.equal(p.heads()[0].hasAttribute('role'), false);
   p.w.close();
 });
+
+test('the button of the other syllabi folds with them and is not counted as one', () => {
+  const p = page(), head = p.d.querySelector('h4');
+  head.insertAdjacentHTML('afterend', '<a href="/syllabus/2">Силлабус 2025</a>'); p.folds.apply();
+  assert.equal(head.dataset.univerCount, '2');
+  head.parentElement.insertAdjacentHTML('beforeend', '<button class="univer-pg-others">Другие силлабусы · 1</button>'); p.folds.apply();
+  assert.equal(head.dataset.univerCount, '2'); p.w.close();
+});

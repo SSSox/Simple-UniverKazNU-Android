@@ -111,6 +111,9 @@ class StudyPagesTest {
     private fun shell(content: String) = """<table class="wrappertable"><tr id="l4"><td class="center">$content</td></tr></table>"""
     private fun day(offset: Int) = SimpleDateFormat("dd.MM.yyyy", Locale.ROOT).format(Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, offset) }.time)
 
+    /** The autumn exams of 2026-2027 are still being marked: a zero for one reads as "no score", not as a failed course. */
+    private fun examsAhead() { eval("Date.now=function(){return new Date(2026,11,20).getTime();}") }
+
     @Test fun attestationShowsCourseCardsSummaryAndSemesterSwitchAndRestoresOriginal() {
         load(shell("""<table class="mt" id="panel">
             <tr class="top"><td class="lt"></td><td class="ct" id="heading">Аттестация студента.  Осенний Семестр, 2026-2027 уч. год (1 Курс, 1 Семестр)</td><td class="rt"></td></tr>
@@ -125,13 +128,14 @@ class StudyPagesTest {
             <tr class="mid"><td class="lt"></td><td class="ct" style="color:red" id="note"><b>Примечание:</b><br /><br /><b>* - оценка итогового контроля (экзамена) может быть аннулирована</b></td><td class="rt"></td></tr>
             </table>"""), "https://univer.kaznu.kz/student/attestation/")
         val headingBefore = eval("document.getElementById('heading').innerHTML")
+        examsAhead()
         mobile()
         waitFor("Course cards", "document.querySelectorAll('.univer-app-attestation-course').length===2")
         assertEquals("Name, letter grade and the line of facts", "true", eval("""(function(){var c=document.querySelectorAll('.univer-app-attestation-course');
-            return c[0].querySelector('h3').textContent==='Иностранный язык'&&c[0].querySelector('.univer-app-attestation-letter').dataset.grade==='f'&&
-            c[1].querySelector('.univer-app-attestation-letter').dataset.grade==='a'&&c[0].querySelector('.univer-app-attestation-meta').textContent==='5 кредитов · неуд. · GPA 0'&&
+            return c[0].querySelector('h3').textContent==='Иностранный язык'&&c[0].querySelector('.univer-app-attestation-letter')===null&&
+            c[1].querySelector('.univer-app-attestation-letter').dataset.grade==='a'&&c[0].querySelector('.univer-app-attestation-meta').textContent==='5 кредитов · без экзамена: F'&&
             c[1].querySelector('.univer-app-attestation-meta').textContent==='2 кредита · отл. · GPA 4';})()"""))
-        assertEquals("Periods and the weighted total", "\"РК1 99|РК2 0|ПА* 0|Итог 30\"", eval("""Array.from(document.querySelectorAll('.univer-app-attestation-course')[0].querySelectorAll('.univer-app-score'))
+        assertEquals("Periods and the weighted total", "\"РК1 99|РК2 0|Экзамен* —|Набрано 30\"", eval("""Array.from(document.querySelectorAll('.univer-app-attestation-course')[0].querySelectorAll('.univer-app-score'))
             .map(t=>t.querySelector('.univer-app-score-label').textContent+' '+t.querySelector('.univer-app-score-value').textContent).join('|')"""))
         assertEquals("Year facts from the footer and the semester's credits", "\"0 GPA за учебный год|0 Освоено кредитов за учебный год|7 Кредитов в семестре\"",
             eval("Array.from(document.querySelectorAll('.univer-app-attestation-stat')).map(s=>s.querySelector('.univer-app-attestation-stat-value').textContent+' '+s.querySelector('.univer-app-attestation-stat-label').textContent).join('|')"))
@@ -142,7 +146,7 @@ class StudyPagesTest {
             document.getElementById('previous').getClientRects().length===0&&document.querySelector('.univer-app-attestation-course').getBoundingClientRect().width>200&&
             document.documentElement.scrollWidth<=innerWidth+1"""))
         // The class log opens on this course: the attendance module resolves the name.
-        eval("document.addEventListener('click',function(e){e.preventDefault();});document.querySelectorAll('.univer-app-attestation-journal')[1].click()")
+        eval("document.addEventListener('click',function(e){e.preventDefault();});document.querySelectorAll('.univer-app-attestation-course .univer-app-attestation-journal')[1].click()")
         assertEquals("\"name:социология\"", eval("sessionStorage.getItem('univer.mobile.attendance-course.v1:/student/attendance/full/')"))
         mobile(false)
         assertEquals("Original restores the server markup", "true", eval("""document.querySelectorAll('[class*=univer-app-attestation],.univer-app-term-nav,.univer-app-term-source').length===0&&
@@ -160,9 +164,10 @@ class StudyPagesTest {
             </table></td><td class="rt"></td></tr>
             <tr class="mid"><td class="lt"></td><td class="ct" style="color:red"><b>Additional Information:</b><br><br><b>* - the exam grade may be cancelled</b></td><td class="rt"></td></tr></table>"""),
             "https://univer.kaznu.kz/student/attestation/")
+        examsAhead()
         mobile()
         waitFor("Course card", "document.querySelectorAll('.univer-app-attestation-course').length===1")
-        assertEquals("\"RK 99|RK2 0|PA* 0|Итог 30|5 кредитов · unsatisf-y · GPA 0\"", eval("""Array.from(document.querySelectorAll('.univer-app-score')).map(t=>t.querySelector('.univer-app-score-label').textContent+' '+t.querySelector('.univer-app-score-value').textContent).join('|')+'|'+
+        assertEquals("\"RK 99|RK2 0|Экзамен* —|Набрано 30|5 кредитов · без экзамена: F\"", eval("""Array.from(document.querySelectorAll('.univer-app-score')).map(t=>t.querySelector('.univer-app-score-label').textContent+' '+t.querySelector('.univer-app-score-value').textContent).join('|')+'|'+
             document.querySelector('.univer-app-attestation-meta').textContent"""))
         assertEquals("\"Grade Point Average (GPA) за учебный год|Credits completed за учебный год|Кредитов в семестре\"",
             eval("Array.from(document.querySelectorAll('.univer-app-attestation-stat-label')).map(s=>s.textContent).join('|')"))

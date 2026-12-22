@@ -496,7 +496,19 @@
 :root.univer-mobile #l5 td.center>#copyright { width:100%!important; margin:0 auto 12px!important; }
 :root.univer-mobile #copyright td { padding:0!important; text-align:start!important; }
 :root.univer-mobile #copyright td { color:var(--u-muted)!important; font-size:12px!important; }
-:root.univer-mobile .univer-app-info[data-univer-info=links] .links a { color:var(--u-brand)!important; }
+:root.univer-mobile .univer-app-info[data-univer-info=links] .links a { gap:10px; min-height:44px; padding:4px 10px!important; color:var(--u-brand)!important; font-size:15px; line-height:1.3; white-space:normal!important; border-radius:8px; }
+/* The site floats every link inside a floated box, so the frame around them closed to nothing: one grid instead. */
+:root.univer-mobile .univer-app-info[data-univer-info=links] .univer-app-table-scroll { border:0!important; box-shadow:none!important; background:none!important; }
+:root.univer-mobile .univer-app-info[data-univer-info=links] .sociallink-div { display:grid; grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); gap:0 4px; float:none!important; box-sizing:border-box; padding:8px!important; text-align:start; }
+:root.univer-mobile .univer-app-info[data-univer-info=links] .sociallink-div>div { float:none!important; min-width:0; margin:0!important; }
+:root.univer-mobile .univer-app-info[data-univer-info=links] .sociallink img { width:18px!important; height:18px; flex:0 0 auto; object-fit:contain; }
+/* Whom to write to: plain ink, one topic a paragraph, each address on a line of its own to tap. */
+:root.univer-mobile .univer-app-info[data-univer-info=contacts] td.ct { padding:14px 18px 10px!important; color:var(--u-ink)!important; font-size:15px; line-height:1.5; }
+:root.univer-mobile .univer-app-info[data-univer-info=contacts] td.ct :is(b,span) { color:inherit!important; font-weight:400; }
+:root.univer-mobile .univer-app-info[data-univer-info=contacts] td.ct>b:first-child { display:block; margin-bottom:4px; font-weight:600; }
+:root.univer-mobile .univer-app-info[data-univer-info=contacts] td.ct br { display:none; }
+:root.univer-mobile .univer-app-info[data-univer-info=contacts] td.ct a { display:flex; align-items:center; min-height:44px; margin-bottom:6px; color:var(--u-brand)!important; font-weight:600; text-decoration:none; overflow-wrap:anywhere; }
+:root.univer-mobile .univer-app-info[data-univer-info=contacts] td.ct a b { color:inherit!important; font-weight:600; }
 
 /* Site dialogs and the login page. */
 :root.univer-mobile #simplemodal-container { border:1px solid var(--u-line)!important; border-radius:14px!important; box-shadow:var(--u-shadow-pop)!important; }
@@ -509,6 +521,8 @@
 :root.univer-mobile #login_form :is(td,p,strong,b,label,span) { text-align:start!important; }
 :root.univer-mobile #login_frm :is(td,p,strong,li) { font-size:15px!important; line-height:1.6!important; }
 :root.univer-mobile #login_frm :is(input[type=text],input[type=password]) { min-height:42px!important; background:#fff!important; }
+/* The site's own form sheet tints its fields; in the dark theme that came out brown. */
+:root.univer-mobile form.mf :is(input.text,select,textarea) { background-color:#fff!important; }
 :root.univer-mobile #login_frm :is(input[type=submit],button[type=submit]) { width:100%; min-height:44px!important; padding:10px 22px!important; border:0!important; border-radius:8px!important; background:var(--u-brand)!important; color:#fff!important; font-weight:600!important; }
 
 /* Printed documents open in their own viewer as a paper sheet. */
@@ -1020,6 +1034,12 @@ html:root.univer-mobile .univer-app-desk-cards { display:grid!important; grid-te
 html:root.univer-mobile a.univer-app-desk-card { flex-direction:row!important; align-items:center!important; gap:8px!important; min-height:48px!important; padding:6px 10px!important; }
 html:root.univer-mobile a.univer-app-desk-card .univer-app-link-icon { width:28px!important; height:28px!important; flex:0 0 auto; }
 html:root.univer-mobile a.univer-app-overview-request { min-height:52px!important; padding:6px 0!important; }
+/* The status as the same chip the requests page shows (univer-pages.js). */
+html:root.univer-mobile a.univer-app-overview-request>.univer-app-status { flex:none; padding:3px 8px; border-radius:6px; background:var(--u-surface-2); color:var(--u-text)!important; font-size:var(--u-fs-caption)!important; font-weight:500!important; line-height:18px; }
+html:root.univer-mobile a.univer-app-overview-request>.univer-app-status::before { display:none; }
+html:root.univer-mobile a.univer-app-overview-request>.univer-app-status[data-univer-tone=done] { background:var(--u-teal-soft); color:var(--u-teal)!important; }
+html:root.univer-mobile a.univer-app-overview-request>.univer-app-status[data-univer-tone=wait] { background:var(--u-brand-soft); color:var(--u-brand-strong)!important; }
+html:root.univer-mobile a.univer-app-overview-request>.univer-app-status[data-univer-tone=fail] { background:var(--u-danger-soft); color:var(--u-danger)!important; }
 
 /* УМКД: a course is one tappable row with a chevron; the open button covers the row. */
 html:root.univer-mobile #l4 table.univer-app-courses tr.link { position:relative!important; overflow:hidden; min-height:56px; padding:10px 52px 10px 14px!important; }
@@ -1030,7 +1050,12 @@ html:root.univer-mobile #l4 table.univer-app-courses .univer-app-course-open::af
 html:root.univer-mobile #l4 td.ts:has(>a.univer-app-page-link) { display:flex!important; flex-wrap:wrap; gap:6px; padding:4px 0 8px!important; }
 html:root.univer-mobile #l4 td.ts>a.univer-app-page-link { flex:1 1 auto; margin:0!important; padding:6px 10px!important; font-size:14px!important; }
 
+/* Bright red typed into the site's texts takes the app's red; dark has its own (univer-palette.js). */
+html:root.univer-mobile:not(.univer-app-dark) #l4 :is([style*="color:red" i],[style*="color: red" i],[style*="color:#ff0000" i],[style*="color: #ff0000" i],[style*="color: #f00;" i],[style*="color: rgb(255, 0, 0)" i],[color="red" i],[color="#ff0000" i],[color="#f00" i]):not([style*="background" i]) { color:var(--u-danger)!important; }
+
 /* News: a five-line preview, the date on one quiet line, no rule under it. */
+html:root.univer-mobile #l4 .univer-app-news-body [style*="justify" i] { text-align:start!important; }
+html:root.univer-mobile #l4 .univer-app-news-body :is(h1,h2,h3) { margin:8px 0!important; font-size:var(--u-fs-body)!important; line-height:1.5!important; }
 html:root.univer-mobile .univer-app-news .news { padding:12px 14px!important; }
 html:root.univer-mobile .univer-app-news .news>td:first-child { display:flex!important; align-items:center; flex-wrap:wrap; gap:6px; margin:0 0 6px!important; padding:0!important; border:0!important; }
 html:root.univer-mobile .univer-app-news .news>td:first-child .date { display:inline-flex!important; gap:0!important; padding:2px 8px!important; font-size:13px!important; font-weight:600; }
@@ -1087,6 +1112,12 @@ html:root.univer-mobile #l4 table.xp.univer-app-pairs { box-sizing:border-box; p
 @media (max-width:360px) {
   html:root.univer-mobile #l4 table.univer-app-pairs>tbody>tr { grid-template-columns:minmax(120px,38%) minmax(0,1fr)!important; }
   html:root.univer-mobile #l4 tr.univer-app-card-row { grid-template-columns:minmax(0,1fr)!important; }
+}
+/* Small phones: the longest tile name, the week's dates and "Весенний семестр" keep to their lines. */
+@media (max-width:379px) {
+  html:root:root.univer-mobile .univer-app-quick:not(.univer-app-quick-stacked) .univer-app-tile>a { gap:8px!important; padding-inline:8px!important; }
+  html:root:root.univer-mobile #l4 nav.univer-app-term-nav>a.univer-app-term { column-gap:6px; padding-inline:8px!important; font-size:13px!important; }
+  html:root:root.univer-mobile .univer-app-week-nav #weekSelect { padding-inline:10px 30px!important; font-size:14px!important; background-position-x:calc(100% - 8px); }
 }
 html:root.univer-mobile #l4 table.xp.univer-app-pairs>tbody>tr>td { border:0!important; }
 html:root.univer-mobile #l4 .univer-app-table-scroll:has(>table.univer-app-empty-note) { overflow:hidden!important; }
@@ -1245,18 +1276,19 @@ html:root.univer-mobile #l4 .univer-app-attestation-course { padding:12px 14px 4
 html:root.univer-mobile #l4 .univer-app-attestation-head { display:flex; align-items:flex-start; gap:10px; }
 html:root.univer-mobile #l4 h3.univer-app-attestation-name { flex:1 1 auto; min-width:0; margin:0!important; padding:0!important; color:var(--u-ink)!important; font-size:16px!important; font-weight:600!important; line-height:1.3!important; overflow-wrap:anywhere; }
 html:root.univer-mobile #l4 .univer-app-attestation-letter { flex:0 0 auto; display:grid; place-items:center; min-width:36px; height:32px; box-sizing:border-box; padding:0 8px; border-radius:8px; background:var(--u-surface-2); color:var(--u-text); font-size:16px; font-weight:600; line-height:1; }
-html:root.univer-mobile #l4 .univer-app-attestation-letter[data-grade=a] { background:#e3f3ea; color:#1d6b3b; }
-html:root.univer-mobile #l4 .univer-app-attestation-letter[data-grade=b] { background:var(--u-brand-soft); color:var(--u-brand-strong); }
-html:root.univer-mobile #l4 .univer-app-attestation-letter[data-grade=c] { background:#fbf1d9; color:#7a4b00; }
-html:root.univer-mobile #l4 .univer-app-attestation-letter[data-grade=d] { background:#fdebd8; color:#8a3c00; }
-html:root.univer-mobile #l4 .univer-app-attestation-letter[data-grade=f] { background:var(--u-danger-soft); color:var(--u-danger); }
+html:root.univer-mobile #l4 .univer-app-attestation-letter[data-band] { background:var(--u-band-soft); color:var(--u-band-ink); }
+html:root.univer-mobile #l4 .univer-app-attestation-low { margin-top:12px; padding-top:10px; border-top:1px solid var(--u-line); }
+html:root.univer-mobile #l4 p.univer-app-attestation-low-text { margin:0!important; color:var(--u-text)!important; font-size:14px!important; line-height:1.45!important; }
+html:root.univer-mobile #l4 .univer-app-attestation-low>a.univer-app-attestation-journal { margin:0 0 -8px!important; }
 html:root.univer-mobile #l4 .univer-app-attestation-foot { display:flex; align-items:center; flex-wrap:wrap; gap:0 12px; }
+html:root.univer-mobile #l4 .univer-app-attestation-foot-two>p.univer-app-attestation-meta { flex:1 0 100%!important; margin-top:8px!important; }
 html:root.univer-mobile #l4 p.univer-app-attestation-meta { flex:1 1 auto; min-width:0; margin:0!important; color:var(--u-muted)!important; font-size:14px!important; line-height:1.4!important; }
 html:root.univer-mobile #l4 .univer-app-attestation-scores { display:flex!important; flex-wrap:nowrap!important; gap:6px!important; margin:10px 0 0!important; }
 html:root.univer-mobile #l4 .univer-app-attestation-scores>.univer-app-score { flex:1 1 0!important; min-width:0!important; padding:6px 8px 10px!important; }
 html:root.univer-mobile #l4 .univer-app-attestation-scores .univer-app-score-value { font-size:20px!important; }
 html:root.univer-mobile #l4 .univer-app-attestation-scores>.univer-app-attestation-total { background:var(--u-surface)!important; border-color:var(--u-brand)!important; }
 html:root.univer-mobile #l4 a.univer-app-attestation-journal { flex:0 0 auto; display:inline-flex!important; align-items:center; gap:4px; min-height:44px; margin:2px 0 0 auto!important; padding:0!important; border:0!important; background:none!important; color:var(--u-brand)!important; font-size:14px!important; font-weight:600!important; text-decoration:none!important; }
+html:root.univer-mobile #l4 .univer-app-attestation-foot-two>p+a.univer-app-attestation-journal { margin-left:0!important; }
 html:root.univer-mobile #l4 a.univer-app-attestation-journal::after { content:''; width:16px; height:16px; background:currentColor; -webkit-mask:var(--u-icon-chevron) center/contain no-repeat; mask:var(--u-icon-chevron) center/contain no-repeat; }
 html:root.univer-mobile #l4 td.ct.univer-app-attestation-note { display:block!important; margin:8px 0 0!important; padding:10px 12px!important; border-left:3px solid #d97706!important; border-radius:10px!important; background:var(--u-surface-2)!important; color:var(--u-text)!important; font-size:13px!important; font-weight:400!important; line-height:1.45!important; text-align:start!important; }
 html:root.univer-mobile #l4 td.ct.univer-app-attestation-note b { color:inherit!important; font-size:13px!important; font-weight:400!important; }
@@ -1533,6 +1565,8 @@ html:root:root.univer-mobile .univer-app-quick.univer-app-quick-stacked .univer-
 html:root.univer-mobile .univer-app-add-icon { flex:0 0 auto; display:grid; place-items:center; width:32px; height:32px; border-radius:8px; background:var(--u-surface-2); }
 html:root.univer-mobile .univer-app-add-icon::before { content:''; width:18px; height:18px; background:currentColor; -webkit-mask:var(--univer-plus-icon) center/contain no-repeat; }
 /* New section: the desktop's dialog as a sheet from the bottom of the screen. */
+/* The assistant's button floats above every layer of the page and would cover the «+» of a row. */
+html:root.univer-mobile:has(.univer-app-add-layer) #kc-launch { visibility:hidden!important; }
 html:root.univer-mobile .univer-app-add-layer { position:fixed; inset:0; z-index:1100; display:flex; align-items:flex-end; justify-content:center; background:rgba(16,28,44,.32); }
 html:root.univer-mobile .univer-app-add-panel { display:flex; flex-direction:column; width:100%; max-width:560px; max-height:min(80vh,640px); box-sizing:border-box; padding:16px 16px calc(12px + env(safe-area-inset-bottom)); border-radius:16px 16px 0 0; background:var(--u-surface); color:var(--u-ink); box-shadow:var(--u-shadow-pop); outline:none; }
 /* The grip says the sheet can be pulled down; the grip and the title row take the drag, the list keeps scrolling. */
@@ -1588,9 +1622,13 @@ html:root:root:root.univer-mobile .univer-app-overview-lesson ul.univer-app-less
 html:root:root:root.univer-mobile .univer-app-overview-past { margin:4px 0 0!important; padding:8px 12px; border-radius:10px; background:var(--u-surface-2,#f1f4f8); }
 html:root:root:root.univer-mobile .univer-app-overview-past>p { margin:0!important; color:var(--u-muted)!important; font-size:14px!important; }
 html:root:root:root.univer-mobile .univer-app-overview-past>p+p { margin-top:2px!important; font-weight:600; }
+html:root:root:root.univer-mobile .univer-app-overview-exam>time>b { display:block; color:var(--u-ink); font-size:15px; font-weight:600; line-height:1.35; }
+html:root:root:root.univer-mobile .univer-app-overview-exam>time>span { display:block; margin-top:2px; color:var(--u-muted); font-size:14px; }
+html:root:root:root.univer-mobile .univer-app-overview-exam-kind[data-kind=exam] { color:var(--u-brand-strong); font-weight:500; }
+html:root:root:root.univer-mobile .univer-app-overview li.univer-app-overview-exam { grid-template-columns:56px minmax(0,1fr); }
 html:root:root:root.univer-mobile .univer-app-overview-next-day { margin:12px 0 0!important; padding-top:12px; border-top:1px solid var(--u-line,#e3e8ef); color:var(--u-ink)!important; font-size:15px!important; font-weight:600; }
 html:root:root:root.univer-mobile .univer-app-overview-lesson>.univer-app-lesson.univer-app-lesson-done>time>span, html:root:root:root.univer-mobile .univer-app-overview-lesson>.univer-app-lesson.univer-app-lesson-done li.univer-app-fact { color:var(--u-muted)!important; opacity:.8; }
-html:root:root:root.univer-mobile li.univer-app-overview-now:has(>.univer-app-lesson) { box-sizing:border-box; width:calc(100% + 24px); margin:0 -12px!important; padding:0 12px!important; border-radius:10px; background:var(--u-brand-soft); }
+html:root:root:root.univer-mobile li.univer-app-overview-now:has(>.univer-app-lesson) { box-sizing:border-box; width:calc(100% + 24px)!important; max-width:none!important; margin:0 -12px!important; padding:0 12px!important; border-radius:10px; background:var(--u-brand-soft); }
 @media (max-width:359px) { html:root:root:root.univer-mobile .univer-app-lesson { grid-template-columns:46px minmax(0,1fr); column-gap:10px; } }
 /* The class in progress: tinted like the desktop's, one frame around it. */
 html:root:root.univer-mobile .univer-app-now { border:1px solid var(--u-brand-line)!important; }
@@ -1692,6 +1730,9 @@ html:root:root:root.univer-mobile :is(#tools .univer-app-category,.univer-app-me
 html:root:root:root.univer-mobile :is(#tools .univer-app-category,.univer-app-menu>.univer-app-useful) li:has(a[aria-current=page]) { border-color:var(--u-brand)!important; background:var(--u-brand-soft)!important; }
 html:root:root:root.univer-mobile :is(#tools .univer-app-category,.univer-app-menu>.univer-app-useful) li a { padding:8px 12px!important; color:var(--u-ink)!important; font-weight:500!important; }
 /* An item that holds two links (Расписание and Расписание экзаменов) is two cards, each with its own outline, press state and pin. */
+/* The site's count after an entry («(1)», or a blank one) stands before the pin instead of on a line of its own. */
+html:root:root:root:root.univer-mobile #tools .univer-app-category li { position:relative!important; }
+html:root:root:root:root.univer-mobile #tools .univer-app-category li>.univer-app-pin-row+b { position:absolute!important; inset-block:0; inset-inline-end:52px; display:flex!important; align-items:center; color:var(--u-danger)!important; font-size:13px!important; font-weight:600!important; pointer-events:none; }
 html:root:root:root:root.univer-mobile #tools .univer-app-category li:not([hidden]):has(>.univer-app-pin-row~.univer-app-pin-row) { display:flex!important; flex-direction:column!important; gap:6px; min-height:0; padding:0!important; border:0!important; background:none!important; }
 html:root:root:root:root.univer-mobile #tools .univer-app-category li:has(>.univer-app-pin-row~.univer-app-pin-row)>br { display:none!important; }
 html:root:root:root:root.univer-mobile #tools .univer-app-category li:has(>.univer-app-pin-row~.univer-app-pin-row)>.univer-app-pin-row { min-height:48px; box-sizing:border-box; padding:0 2px 0 0; border:1px solid var(--u-line); border-radius:10px; background:var(--u-surface); }
@@ -1703,6 +1744,10 @@ html:root:root:root:root.univer-mobile #tools .univer-app-category li:has(>.univ
 html:root:root:root:root.univer-mobile [data-band=low] { --u-band:var(--u-band-low); --u-band-ink:var(--u-band-low-ink); --u-band-soft:var(--u-band-low-soft); }
 html:root:root:root:root.univer-mobile [data-band=pass] { --u-band:var(--u-band-pass); --u-band-ink:var(--u-band-pass-ink); --u-band-soft:var(--u-band-pass-soft); }
 html:root:root:root:root.univer-mobile [data-band=good] { --u-band:var(--u-band-good); --u-band-ink:var(--u-band-good-ink); --u-band-soft:var(--u-band-good-soft); }
+/* Бакалавр's grades: the whole row opens the course, not only the 19 px of its name. */
+html:root.univer-mobile :is(.univer-app-overview-courses,.univer-app-overview-recent-list)>li { position:relative; }
+html:root.univer-mobile :is(.univer-app-overview-courses,.univer-app-overview-recent-list)>li a.univer-app-overview-course-link::after { content:''; position:absolute; inset:0; border-radius:8px; }
+html:root.univer-mobile :is(.univer-app-overview-courses,.univer-app-overview-recent-list)>li a.univer-app-overview-course-link:active::after { background:var(--u-brand); opacity:.08; }
 html:root:root:root:root.univer-mobile [data-band=top] { --u-band:var(--u-band-top); --u-band-ink:var(--u-band-top-ink); --u-band-soft:var(--u-band-top-soft); }
 html:root:root:root:root.univer-mobile .univer-app-overview-score[data-band] { background:var(--u-band-soft)!important; border-color:transparent!important; }
 html:root:root:root:root.univer-mobile .univer-app-overview-score-bar[data-band] { background:var(--u-band)!important; }
@@ -1721,7 +1766,7 @@ html:root:root:root:root.univer-mobile #l4 .univer-app-score[data-band] .univer-
 html:root:root:root:root.univer-mobile #l4 .univer-app-score-bar[data-band]::after { background:var(--u-band)!important; }
 /* A course's totals: each control period against the marks 50, 70 and 90, with how far the next mark is. */
 html:root:root:root:root.univer-mobile #l4 .univer-app-progress-list { grid-column:1/-1; display:grid; gap:6px; min-width:0; padding:10px 14px; }
-html:root:root:root:root.univer-mobile #l4 .univer-app-score-table+.univer-app-progress-list { border-top:1px solid var(--u-line); }
+html:root:root:root:root.univer-mobile #l4 .univer-app-attendance-summary>:is(.univer-app-progress-list,.univer-app-exam)+.univer-app-score-table { border-top:1px solid var(--u-line); }
 html:root:root:root:root.univer-mobile #l4 p.univer-app-progress-title { margin:0!important; color:var(--u-muted); font-size:var(--u-fs-meta)!important; font-weight:600; line-height:1.4!important; }
 html:root:root:root:root.univer-mobile #l4 .univer-app-progress { display:grid; gap:4px; min-width:0; padding:10px 14px 8px; border:1px solid var(--u-line); border-radius:10px; background:var(--u-surface); }
 html:root:root:root:root.univer-mobile #l4 .univer-app-progress:not([data-band]) { padding:0 14px; border-color:transparent; background:none; }

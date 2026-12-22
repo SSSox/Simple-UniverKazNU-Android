@@ -68,10 +68,17 @@ test('the exam timetable becomes exam days with the next exam first, and release
   assert.equal(p.q('.univer-scr-count-unit').textContent, 'дня');
   const days = p.all('.univer-scr-day');
   assert.equal(days.length, 3);
-  assert.equal(days[0].dataset.state, 'past');
-  assert.equal(days[1].querySelector('.univer-scr-day-rel').textContent, 'через 3 дня');
-  assert.deepEqual(Array.from(days[1].querySelectorAll('.univer-scr-kind')).map(k => k.dataset.kind), ['consult', 'exam']);
-  assert.equal(days[1].querySelectorAll('.univer-scr-slot')[1].querySelector('.univer-scr-slot-note').textContent, 'Тестовый, ИС Univer');
+  assert.equal(days[0].querySelector('.univer-scr-day-rel').textContent, 'через 3 дня');
+  assert.deepEqual(Array.from(days[0].querySelectorAll('.univer-scr-kind')).map(k => k.dataset.kind), ['consult', 'exam']);
+  assert.equal(days[0].querySelectorAll('.univer-scr-slot')[1].querySelector('.univer-scr-slot-note').textContent, 'Тестовый · ИС Univer');
+  // A day that is over waits folded under the coming ones.
+  const past = p.q('.univer-scr-past'), pastHead = past.querySelector('button'), pastDays = past.querySelector('ol');
+  assert.equal(days[2].dataset.state, 'past');
+  assert.ok(pastDays.contains(days[2]) && pastDays.hidden && pastHead.getAttribute('aria-expanded') === 'false');
+  assert.equal(past.querySelector('.univer-scr-past-count').textContent, '1');
+  pastHead.click();
+  assert.ok(!pastDays.hidden && pastHead.getAttribute('aria-expanded') === 'true');
+  assert.equal(p.q('.univer-scr-next-place').textContent, 'ФИТ · Онлайн');
   assert.equal(p.q('.univer-scr-where').textContent, 'ФИТ · Онлайн');
   assert.equal(p.q('a.univer-scr-link').href, 'https://meet.example.org/room');
   // Only an open exam gets a start button, and it runs the site's own link.
@@ -404,6 +411,23 @@ test('a form\'s main action is filled, Back stays quiet, and nothing happens wit
   other.close();
 });
 
+test('an exam says how it is held and that its room is not known yet; a finished term stays a plain list', () => {
+  const odd = when => `<tr><th colspan="7">${when}</th></tr><tr class="link" id="${when}:00"><td>Дисциплина</td><td>Тестов А. А.</td>` +
+    '<td>Экзамен <i>(Стандартный [Письменно (офлайн)] , ИС Univer)</i></td><td>Корп: Неизв. | Ауд.: Неизв.</td><td>лек</td><td></td><td></td></tr>';
+  let p = page('/student/myexam/schedule/', schedule(odd(stamp(3, 11))));
+  p.apply();
+  assert.equal(p.q('.univer-scr-slot-note').textContent, 'Письменно (офлайн) · ИС Univer');
+  assert.equal(p.q('.univer-scr-where').textContent, 'Аудитория ещё не указана');
+  assert.equal(p.q('.univer-scr-group'), null);
+  assert.equal(p.q('.univer-scr-next-place'), null);
+  p.close();
+  p = page('/student/myexam/schedule/', schedule(odd(stamp(-3, 11))));
+  p.apply();
+  assert.equal(p.q('.univer-scr-past'), null);
+  assert.equal(p.all('.univer-scr-days>.univer-scr-day').length, 1);
+  p.close();
+});
+
 // A tap the student made (isTrusted), which a page script cannot dispatch.
 function tap(w, node) {
   const event = new w.MouseEvent('click', { bubbles: true, cancelable: true });
@@ -430,7 +454,7 @@ test("«В календарь» sends a coming exam to the calendar only on the 
   const event = JSON.parse(sent[0].slice('univer-calendar:'.length)), at = new Date(); at.setDate(at.getDate() + 3);
   const day = at.getFullYear() + '-' + String(at.getMonth() + 1).padStart(2, '0') + '-' + String(at.getDate()).padStart(2, '0');
   assert.deepEqual(event, { v: 1, title: 'Экзамен: Первая дисциплина', start: day + 'T11:00', end: day + 'T13:00', place: 'ФИТ · Онлайн',
-    notes: 'Тестов А. А. · сем · Письменный', until: null });
+    notes: 'Тестов А. А. · Письменный', until: null });
   p.close();
 });
 
@@ -572,4 +596,22 @@ test('a re-draw that replaces only the memo wrapper takes its Show in full butto
   assert.equal(active, 0);
   assert.equal(p.all('[class*="univer-scr"]').length, 0);
   p.close();
+});
+
+test('IGPA says what the total is made of, shows each part against its maximum and hides filters over an empty list', () => {
+  const metric = (name, value, total) => `<div class="igpa-metric${total ? ' igpa-metric-total' : ''}"><span class="igpa-metric-label">${name}</span><span class="igpa-metric-value">${value} <small>/ 4</small></span></div>`;
+  const body = requests => '<div class="igpa-ui"><nav class="igpa-nav"><a href="#igpa-summary" class="igpa-tab-active">Итоги</a><a href="#igpa-requests">Заявки</a></nav>' +
+    `<div id="igpa-summary">${metric('IGPA', '2,5', true)}${metric('Успеваемость', '3')}${metric('Наука', '0')}</div><div id="igpa-requests"><form class="igpa-filter"></form>${requests}</div></div>`;
+  const p = page('/student/stud/rating/anket/', body('<div class="igpa-empty">Заявок нет</div>')), site = p.d.documentElement.outerHTML;
+  p.apply();
+  assert.equal(p.q('.univer-scr-igpa-hint').textContent, 'Складывается из успеваемости, научной и социальной работы');
+  assert.deepEqual(p.all('.univer-scr-igpa-bar').map(b => b.style.getPropertyValue('--v')), ['63%', '75%', '0%']);
+  assert.ok(p.q('#igpa-requests').classList.contains('univer-scr-igpa-none'));
+  p.apply(); assert.equal(p.all('.univer-scr-igpa-bar').length, 3);
+  p.release(); assert.equal(p.d.documentElement.outerHTML, site); p.close();
+  // A list with requests, or one a filter has emptied, keeps the filter that explains it.
+  const full = page('/student/stud/rating/anket/', body('<div class="igpa-card">Заявка</div>')); full.apply();
+  assert.ok(!full.q('#igpa-requests').classList.contains('univer-scr-igpa-none')); full.close();
+  const filtered = page('/student/stud/rating/anket/?component=2', body('<div class="igpa-empty">Заявок нет</div>')); filtered.apply();
+  assert.ok(!filtered.q('#igpa-requests').classList.contains('univer-scr-igpa-none')); filtered.close();
 });

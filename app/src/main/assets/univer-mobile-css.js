@@ -267,6 +267,7 @@ html.univer-mobile.univer-app-document .univer-app-table-scroll>table>:is(thead,
  /* Record book: terms as headings, each course a card (univer-screens.js recordBook); the site's table returns for printing. */
  html:root.univer-mobile.univer-scr-page-recbook .univer-scr-source { display:none!important; }
  html:root.univer-mobile.univer-scr-page-recbook .univer-scr-recbook { display:flex; flex-direction:column; gap:24px; margin:16px 0 24px; font-family:var(--u-font,inherit); text-align:start; }
+ html:root.univer-mobile.univer-scr-page-recbook .univer-scr-doc>.univer-scr-recbook { margin:0; }
  html:root.univer-mobile.univer-scr-page-recbook .univer-scr-recbook :is(h3,h4,p,ul,li) { margin:0!important; padding:0; border:0; background:none; text-align:start!important; list-style:none; }
  html:root.univer-mobile.univer-scr-page-recbook .univer-scr-recbook-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; margin-bottom:8px!important; }
  html:root.univer-mobile.univer-scr-page-recbook h3.univer-scr-recbook-title { color:var(--u-ink,#16283b)!important; font-size:18px!important; font-weight:600!important; line-height:1.3!important; }
@@ -315,7 +316,7 @@ html.univer-mobile.univer-app-document .univer-app-table-scroll>table>:is(thead,
  html:root.univer-mobile .univer-scr-doc nav.univer-scr-doc-links { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
  html:root.univer-mobile .univer-scr-doc-links-label { flex:1 0 100%; color:var(--u-muted,#5b6b7c); font-size:13px; font-weight:600; line-height:1.4; }
  html:root.univer-mobile .univer-scr-doc a.univer-scr-doc-link { display:inline-flex; align-items:center; justify-content:center; min-width:56px; min-height:44px; box-sizing:border-box; padding:0 14px; border:1px solid var(--u-line,#dfe5ec); border-radius:10px; background:var(--u-surface,#fff); color:var(--u-ink,#16283b)!important; font-size:15px!important; font-weight:600; text-decoration:none!important; font-variant-numeric:tabular-nums; }
- html:root.univer-mobile .univer-scr-doc a.univer-scr-doc-link[aria-current=true] { border-color:var(--u-brand,#1b5fa6); background:var(--u-brand,#1b5fa6); color:#fff!important; }
+ html:root.univer-mobile .univer-scr-doc a.univer-scr-doc-link[aria-current=true] { border-color:var(--u-brand-fill,var(--u-brand,#1b5fa6)); background:var(--u-brand-fill,var(--u-brand,#1b5fa6)); color:#fff!important; }
  html:root.univer-mobile .univer-scr-doc details.univer-scr-doc-fold { border:1px solid var(--u-line,#dfe5ec); border-radius:12px; background:var(--u-surface,#fff); overflow:hidden; }
  html:root.univer-mobile .univer-scr-doc details.univer-scr-doc-fold>summary { display:flex; align-items:center; justify-content:space-between; min-height:48px; padding:0 16px; color:var(--u-ink,#16283b); font-size:16px; font-weight:600; cursor:pointer; list-style:none; }
  html:root.univer-mobile .univer-scr-doc details.univer-scr-doc-fold>summary::-webkit-details-marker { display:none; }
@@ -434,8 +435,8 @@ html:root.univer-mobile .univer-app-news-body[data-collapsed=true][data-univer-r
 html:root.univer-mobile .univer-app-news-body[data-univer-resizing]::after { display:none!important; }
 html.univer-mobile [data-univer-resizing] { overflow:hidden!important; }
 html:root.univer-mobile details[open][data-univer-shutting]>summary::after { transform:rotate(45deg)!important; }
-html:root.univer-mobile .univer-app-news tr.news { margin-bottom:24px!important; }
-html:root.univer-mobile .univer-app-news tr.news[data-univer-expanded=true] { margin-bottom:28px!important; border-color:var(--u-line-strong,#c8d3df)!important; }
+html:root.univer-mobile .univer-app-news tr.news { margin-bottom:14px!important; }
+html:root.univer-mobile .univer-app-news tr.news[data-univer-expanded=true] { margin-bottom:20px!important; border-color:var(--u-line-strong,#c8d3df)!important; }
 html:root.univer-mobile #l4 .univer-app-news button.univer-app-news-toggle[aria-expanded] { min-height:44px!important; }
 html:root.univer-mobile #l4 .univer-app-news button.univer-app-news-toggle[aria-expanded=true] { width:100%!important; margin:12px 0 0!important; padding-top:8px!important; border-top:1px solid var(--u-line,#dfe5ec)!important; border-radius:0!important; }
 @media (max-width:600px) {

@@ -9,12 +9,12 @@ const path = require('node:path');
 //   if (lang === 'en') return {...}; if (lang === 'kz') return {...}; return {...};
 const root = path.join(__dirname, '..', '..', 'app', 'src', 'main');
 const assets = path.join(root, 'assets');
-const FILES = ['univer-syllabus.js', 'univer-mobile.js', 'univer-overview.js', 'univer-shortcuts.js', 'univer-attendance.js', 'univer-lesson.js', 'univer-screens.js', 'univer-gpa.js'];
+const FILES = ['univer-syllabus.js', 'univer-mobile.js', 'univer-overview.js', 'univer-shortcuts.js', 'univer-attendance.js', 'univer-lesson.js', 'univer-screens.js', 'univer-gpa.js', 'univer-pages.js'];
 const CYRILLIC = /[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/;
 // Russian words a Kazakh line must not borrow: the site's Kazakh names are ОӘК, Moodle ҚОЖ, құпиясөз and Дәрісхана.
 const RUSSIAN_IN_KAZAKH = /УМКД|СДО|[Пп]арол|Ауд\.|[Чч]ерез |[Сс]егодня|құпия сөз/;
 // Words Kazakh writes the same way as Russian («Ср» is Kazakh short for Сәрсенбі too).
-const SAME_IN_KAZAKH = /^(Логин|Кабинет|Аккаунт|Файл|Семинар|Транскрипт|Силлабус|Масштаб|Факультет|мин|семестр|Ср)$/;
+const SAME_IN_KAZAKH = /^(Логин|Кабинет|Аккаунт|Файл|Семинар|Транскрипт|Силлабус|Масштаб|Факультет|мин|семестр|Ср|Сессия|Курс \(сем\.\))$/;
 
 function skipString(s, i) {
     const q = s[i++];
@@ -279,7 +279,7 @@ const names = set => [...new Set(Object.keys(set).map(k => k.replace(/#.*$/, '')
 // %% too: a lone % left by a translation breaks Android's formatter.
 const holes = text => (text.match(/%(\d+\$)?[sd]|%%|%/g) || []).sort().join(',');
 // Words Kazakh writes the same way as Russian.
-const SAME_IN_KAZAKH_XML = new Set(['Логин', 'Кабинет', 'Аккаунт', 'Силлабус.pdf', 'Файл', 'Транскрипт', 'Силлабус', 'Масштаб %1$d%%', '6 цифр', '%d мин', '%d кредит', 'Бакалавр']);
+const SAME_IN_KAZAKH_XML = new Set(['Логин', 'Кабинет', 'Аккаунт', 'Силлабус.pdf', 'Файл', 'Транскрипт', 'Силлабус', 'Масштаб %1$d%%', '6 цифр', '%d мин', '%d кредит', 'Бакалавр', 'Практика']);
 
 test('strings.xml has every text in Russian, Kazakh and English with the same placeholders', () => {
     assert.ok(Object.keys(ru).length > 200, 'texts found: ' + Object.keys(ru).length);

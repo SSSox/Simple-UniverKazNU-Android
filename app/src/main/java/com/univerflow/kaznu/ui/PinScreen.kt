@@ -15,6 +15,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Space
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -81,6 +82,8 @@ internal class PinScreen(context: Context, private val describe: (Int) -> String
                 imageTintList = ColorStateList.valueOf(MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimaryContainer, Color.BLACK))
             }, LayoutParams(dp(28), dp(28), Gravity.CENTER))
         }
+        // What a tall screen has left goes above the words and, twice as much, above the keys: they end near the thumb.
+        column.addView(Space(context), LinearLayout.LayoutParams(1, 0, 1f))
         column.addView(badge, LinearLayout.LayoutParams(dp(64), dp(64)))
         TextViewCompat.setTextAppearance(title, com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall)
         title.setTextColor(onSurface); title.gravity = Gravity.CENTER
@@ -117,6 +120,7 @@ internal class PinScreen(context: Context, private val describe: (Int) -> String
             orientation = LinearLayout.HORIZONTAL
             addView(biometricKey, cell()); addView(key("0", "0") { add('0') }, cell()); addView(backspaceKey, cell())
         })
+        column.addView(Space(context), LinearLayout.LayoutParams(1, 0, 2f))
         column.addView(pad, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         forgot.setTextColor(primary); forgot.minHeight = dp(48)

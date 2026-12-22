@@ -194,7 +194,7 @@ test('the exam calendar event is made with the document-start clock and kept fro
   tap(p.w, button); await settle();
   const [event] = sent(p, 'univer-calendar:');
   assert.deepEqual({ ...event }, { v: 1, title: 'Экзамен: Первая дисциплина', start: iso(examAt) + 'T11:00', end: iso(examAt) + 'T13:00',
-    place: 'ФИТ · Онлайн', notes: 'Тестов А. А. · сем', until: null });
+    place: 'ФИТ · Онлайн', notes: 'Тестов А. А.', until: null });
 });
 
 test('the week pair is not on window and a Date.now the page swaps does not make the tap read the neighbour again', async () => {

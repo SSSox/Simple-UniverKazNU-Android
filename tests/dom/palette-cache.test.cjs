@@ -51,3 +51,13 @@ test('in the dark the printed syllabus control rows and headings take dark count
   assert.match(css, /\[style\*="background-color: #d5d5d5" i\][^{]*\{background-color:#2a3441!important/);
   w.close();
 });
+
+test('in the dark a notice the news editor wrote in #ff0000, #008000 or rgb() is as light as one written by name', () => {
+  const w = page();
+  w.document.body.innerHTML = ['color:red', 'color:#ff0000', 'color: #FF0000;', 'color: rgb(255, 0, 0)', 'color:#008000', 'color: #0000ff', 'color:#ff0000;background:#ffff00'].map(s => `<p style="${s}">Внимание</p>`).join('');
+  w.__univerPaletteV1.sync(w.document, true);
+  const sheet = w.document.getElementById('univer-app-site-dark');
+  const shade = node => Array.from(sheet.textContent.matchAll(/:root\.univer-app-dark body (:is\([^{}]*?\)(?::not\([^{}]*?\))?)\{color:(#[0-9a-f]{6})!important\}/g)).filter(m => node.matches(m[1])).map(m => m[2])[0];
+  assert.deepEqual(Array.from(w.document.querySelectorAll('p'), shade), ['#ff8c82', '#ff8c82', '#ff8c82', '#ff8c82', '#7fd6a2', '#8ebbf0', undefined]);
+  w.close();
+});

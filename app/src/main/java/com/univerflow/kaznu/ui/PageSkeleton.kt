@@ -103,12 +103,12 @@ class PageSkeleton @JvmOverloads constructor(context: Context, attrs: AttributeS
                 PageShape.MIDTERM -> { title(.45f); empty(187f, 122f); footer(387f) }
                 PageShape.PLAN -> plan()
                 PageShape.ATTESTATION -> attestation()
-                PageShape.PROFILE -> { title(.7f); heading(175f, .25f); facts(EDGE, 221f, full, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1) }
+                PageShape.PROFILE -> profile()
                 PageShape.IGPA -> igpa()
                 PageShape.TESTS -> tests()
-                PageShape.DEBTS -> debts()
-                PageShape.RETAKES -> { title(.75f); empty(199f, 100f); empty(335f, 80f); footer(493f) }
-                PageShape.RAISE -> raise()
+                PageShape.DEBTS -> { val end = orders(.8f, 1, total = true); empty(end + 90f, 80f); footer(1054f) }
+                PageShape.RETAKES -> { orders(.8f, 1); empty(554f, 80f); footer(712f) }
+                PageShape.RAISE -> orders(.4f, 3, total = true)
                 PageShape.SCHEDULE -> schedule()
                 PageShape.JOURNAL -> journal()
                 PageShape.MATERIALS -> materials()
@@ -221,112 +221,96 @@ class PageSkeleton @JvmOverloads constructor(context: Context, attrs: AttributeS
         }
     }
 
-    /** Новости МОН РК: a date tile beside each article. */
+    /** Новости МОН РК: the date and the source, the headline and the start of each article. */
     private fun Canvas.newsList() {
-        var y = 146f
+        var y = 144f
         while (y < bottom) {
-            card(EDGE, y, full, 306f)
-            block(EDGE + 17f, y + 15f, 72f, 72f, 12f, tint)
-            block(EDGE + 17f, y + 99f, 56f, 10f, 5f, bar)
-            text(117f, y + 17f, full - 122f, .96f, .9f, .94f, .6f, height = 14f, pitch = 24f)
-            text(117f, y + 130f, full - 122f, .9f, .94f, .86f, .7f, height = 11f, pitch = 22f)
-            button(117f, y + 247f, 189f)
-            y += 322f
+            card(EDGE, y, full, 312f, 14f)
+            block(29f, y + 22f, full * .45f, 11f, 5.5f, bar)
+            text(29f, y + 58f, full - 34f, .96f, .9f, .5f, height = 14f, pitch = 24f)
+            text(29f, y + 152f, full - 34f, .9f, .94f, .86f, .7f, height = 11f, pitch = 24f)
+            button(29f, y + 251f, 189f)
+            y += 324f
         }
     }
 
     private fun Canvas.faq() {
-        var y = 138f
+        var y = 134f
         var index = 0
         while (y < bottom) {
             val tall = if (index == 0) 55f else 80f
             fold(y, tall, if (index == 0) 1 else 2)
-            y += tall + 22f
+            y += tall + 8f
             index++
         }
     }
 
-    /** Документы: «Назад / Документы», the search and the folded catalogue. */
+    /** Документы: the search and the folded catalogue. */
     private fun Canvas.catalog() {
-        block(EDGE, 140f, 185f, 16f, 8f, bar)
-        card(EDGE, 165f, full, 44f, 10f)
-        block(EDGE + 14f, 180f, 14f, 14f, 7f, bar)
-        var y = 221f
+        block(EDGE, 143f, 115f, 16f, 8f, bar)
+        card(EDGE, 170f, full, 44f, 10f)
+        block(EDGE + 14f, 185f, 14f, 14f, 7f, bar)
+        var y = 230f
         while (y < bottom) {
             fold(y, 55f)
             block(EDGE + 14f + full * .56f + 10f, y + 18f, 28f, 18f, 9f, tint)
-            y += 77f
+            y += 63f
         }
     }
 
+    /** Сообщения: the two boxes, an empty inbox, whom to write to and the message itself. */
     private fun Canvas.messages() {
         primary(EDGE, 144f, 102f, 44f, 22f)
         card(EDGE + 110f, 144f, 110f, 44f, 22f)
         block(EDGE + 130f, 160f, 70f, 12f, 6f, bar)
-        formCard(210f, 135f)
-        card(EDGE, 363f, full, 102f)
-        block(EDGE + 13f, 408f, 130f, 12f, 6f, bar)
-        heading(489f, .75f)
-        formCard(535f, 135f)
-        heading(678f, .45f)
-        formCard(724f, 328f)
+        card(EDGE, 210f, full, 74f, 14f)
+        block(EDGE + 17f, 227f, 40f, 40f, 12f, tint)
+        block(EDGE + 71f, 241f, full * .48f, 13f, 6.5f, bar)
+        heading(289f, .3f)
+        formCard(334f, 135f)
+        heading(476f, .42f)
+        formCard(523f, 280f)
     }
 
     /** A form card: a label over its field. */
     private fun Canvas.formCard(y: Float, tall: Float) {
         card(EDGE, y, full, tall)
-        block(EDGE + 23f, y + 28f, 160f, 12f, 6f, bar)
-        card(EDGE + 23f, y + 60f, full * .58f, 44f, 10f)
+        block(EDGE + 33f, y + 36f, 80f, 13f, 6.5f, bar)
+        card(EDGE + 33f, y + 62f, full - 66f, 44f, 10f)
     }
 
-    /** Калькулятор GPA: one card per subject and the running total over the page. */
+    /** Калькулятор GPA: where the grades came from, one card per subject and the running total at the bottom edge. */
     private fun Canvas.calculator() {
         val width = full - 16f
-        var y = 150f
+        text(20f, 151f, width, .94f, .5f, height = 11f, pitch = 20f)
+        button(20f, 195f, 195f)
+        var y = 251f
         while (y < bottom) {
-            card(EDGE + 8f, y, width, 171f)
-            block(33f, y + 17f, 80f, 10f, 5f, bar)
-            card(33f, y + 39f, width - 26f, 44f, 10f)
-            block(33f, y + 96f, 110f, 10f, 5f, bar)
-            block(197f, y + 96f, 50f, 10f, 5f, bar)
-            card(33f, y + 114f, 152f, 48f, 8f)
-            card(197f, y + 118f, width - 190f, 44f, 10f)
-            y += 181f
+            card(20f, y, width, 155f)
+            block(33f, y + 25f, width * .4f, 13f, 6.5f, bar)
+            card(33f, y + 74f, 84f, 44f, 10f)
+            card(125f, y + 74f, width * .405f, 44f, 10f)
+            card(133f + width * .405f, y + 74f, width - 126f - width * .405f, 44f, 10f)
+            block(33f, y + 128f, 123f, 10f, 5f, bar)
+            y += 163f
         }
         if (bottom > 400f) {
-            card(EDGE + 8f, bottom - 72f, full * .68f, 52f)
-            block(EDGE + 24f, bottom - 52f, 64f, 12f, 6f, bar)
-            block(EDGE + 96f, bottom - 58f, 52f, 22f, 8f, tint)
+            card(20f, bottom - 80f, width, 80f, 0f)
+            block(34f, bottom - 48f, 85f, 14f, 7f, bar)
         }
     }
 
-    /** Анкетирование: the answer scale and notice, then the surveys. */
+    /** Анкеты: usually nothing to answer, then the folded memo. */
     private fun Canvas.surveys() {
-        text(EDGE, 148f, full, .9f, .45f, height = 16f, pitch = 28f)
-        val inner = w - 60f - 28f
-        note(202f, 379f)
-        block(EDGE + 15f, 218f, 14f, 14f, 7f, bar)
-        card(60f, 219f, inner, 121f)
-        block(74f, 233f, 90f, 11f, 5.5f, bar)
-        repeat(5) { block(74f + it * 44f, 262f, 36f, 36f, 8f, tint) }
-        block(74f, 316f, 90f, 9f, 4.5f, bar)
-        block(60f + inner - 14f - 50f, 316f, 50f, 9f, 4.5f, bar)
-        block(60f, 365f, inner * .45f, 14f, 7f, bar)
-        text(60f, 395f, inner, .92f, .88f, .94f, .9f, .6f, height = 12f, pitch = 22f)
-        button(60f, 524f, 189f)
-        var y = 597f
-        while (y < bottom) {
-            card(EDGE, y, full, 290f)
-            block(EDGE + 13f, y + 16f, 60f, 10f, 5f, bar)
-            text(EDGE + 13f, y + 36f, full - 26f, .8f, .5f, height = 14f, pitch = 22f)
-            block(EDGE + 13f, y + 90f, 40f, 10f, 5f, bar)
-            block(EDGE + full / 2, y + 90f, 110f, 10f, 5f, bar)
-            text(EDGE + 13f, y + 110f, full / 2 - 26f, .9f, .7f, height = 12f, pitch = 22f)
-            block(EDGE + full / 2, y + 110f, 80f, 12f, 6f, bar)
-            block(EDGE + 13f, y + 176f, 96f, 23f, 11.5f, tint)
-            button(112f, y + 227f, 88f)
-            y += 306f
-        }
+        title(.24f)
+        empty(178f, 99f)
+        val inner = full - 74f
+        note(301f, 240f)
+        block(EDGE + 17f, 319f, 16f, 16f, 8f, bar)
+        block(59f, 321f, inner * .5f, 13f, 6.5f, bar)
+        text(59f, 349f, inner, .94f, .88f, .92f, .9f, .6f, height = 12f, pitch = 24f)
+        button(59f, 481f, 191f)
+        footer(610f)
     }
 
     /** A survey: its progress and one card for each subject to rate. */
@@ -388,123 +372,173 @@ class PageSkeleton @JvmOverloads constructor(context: Context, attrs: AttributeS
         }
     }
 
-    /** Практика: the instruction link, then the practice card with its semesters. */
+    /** Практика: the semesters, what is planned and the instruction. */
     private fun Canvas.practice() {
         title(.22f)
-        card(EDGE + 8f, 195f, full - 16f, 66f)
-        block(34f, 212f, 32f, 32f, 8f, tint)
-        block(78f, 222f, full * .38f, 13f, 6.5f, bar)
-        button(w - EDGE - 22f - 81f, 207f, 81f, 42f)
-        card(EDGE, 293f, full, 363f)
-        block(w / 2 - full * .15f, 324f, full * .3f, 16f, 8f, bar)
-        val half = (full - 34f) / 2
-        repeat(2) { card(EDGE + 13f + it * (half + 8f), 361f, half, 52f, 10f); block(EDGE + 30f + it * (half + 8f), 375f, half * .5f, 11f, 5.5f, bar) }
-        block(25f, 468f, full * .55f, 16f, 8f, bar)
-        block(25f, 514f, full - 26f, 100f, 6f, bar)
-        footer(734f)
+        terms(169f)
+        empty(233f, 79f)
+        heading(337f, .26f)
+        card(EDGE, 388f, full, 66f)
+        block(EDGE + 14f, 405f, 32f, 32f, 8f, tint)
+        block(EDGE + 59f, 415f, full * .42f, 13f, 6.5f, bar)
+        button(w - EDGE - 13f - 94f, 399f, 94f)
+        footer(540f)
     }
 
-    /** Мой эдвайзер: the long notice and the advisor's card. */
+    /** Мой эдвайзер: the advisor's card, then the notice. */
     private fun Canvas.advisor() {
-        title(.6f)
-        note(175f, 198f)
-        block(29f, 191f, 14f, 14f, 7f, bar)
-        text(52f, 191f, full - 56f, .92f, .9f, .88f, .92f, .9f, .84f, .4f, height = 12f, pitch = 24f)
-        heading(389f, .3f)
-        card(EDGE, 435f, full, 127f, 16f)
-        block(29f, 452f, 56f, 56f, 28f, tint)
-        block(99f, 462f, 90f, 10f, 5f, bar)
-        block(99f, 481f, full * .55f, 14f, 7f, bar)
-        drawLine(EDGE + 17f, 522f, w - EDGE - 17f, 522f, line)
-        block(29f, 534f, 14f, 14f, 4f, bar)
-        block(52f, 535f, 120f, 11f, 5.5f, bar)
-        footer(640f)
+        title(.28f)
+        card(EDGE, 188f, full, 127f, 16f)
+        block(29f, 205f, 56f, 56f, 28f, tint)
+        block(99f, 215f, 90f, 10f, 5f, bar)
+        block(99f, 238f, full * .66f, 14f, 7f, bar)
+        drawLine(EDGE + 17f, 272f, w - EDGE - 17f, 272f, line)
+        block(29f, 280f, 14f, 14f, 4f, bar)
+        block(57f, 281f, 150f, 11f, 5.5f, bar)
+        note(340f, 198f)
+        block(29f, 358f, 16f, 16f, 8f, bar)
+        text(59f, 360f, full - 74f, .8f, .92f, .88f, .94f, .9f, .84f, .4f, height = 12f, pitch = 24f)
+        footer(608f)
     }
 
     private fun Canvas.contracts() {
         title(.25f)
-        button(EDGE, 179f, 154f, 48f)
-        button(w - EDGE - 154f, 179f, 154f, 48f)
-        card(EDGE, 249f, full, 102f)
-        block(EDGE + 13f, 294f, 120f, 12f, 6f, bar)
-        footer(429f)
+        terms(175f)
+        empty(239f, 101f)
+        footer(394f)
     }
 
-    /** Академический календарь: the semester chips and the study facts. */
+    /** Академический календарь: what is going on now, then the semester as a line of dates. */
     private fun Canvas.calendar() {
-        title(.6f)
-        repeat(8) { index ->
-            val x = EDGE + 8f + (index % 3) * 111.5f
-            val y = 207f + (index / 3) * 52f
-            if (index == 0) card(x, y, 103f, 44f, 10f, tint) else card(x, y, 103f, 44f, 10f)
-            block(x + 18f, y + 16f, 67f, 12f, 6f, bar)
+        title(.62f)
+        card(EDGE, 203f, full, 192f, 16f, tint)
+        block(29f, 223f, 47f, 11f, 5.5f, bar)
+        text(29f, 253f, full - 34f, .66f, .4f, height = 15f, pitch = 23f)
+        block(29f, 303f, full * .44f, 11f, 5.5f, bar)
+        block(29f, 328f, full - 34f, 6f, 3f, onAccent)
+        block(29f, 328f, (full - 34f) * .5f, 6f, 3f, accent)
+        block(29f, 362f, full * .72f, 11f, 5.5f, bar)
+        card(EDGE, 407f, full, 494f, 14f)
+        block(29f, 428f, 76f, 14f, 7f, bar)
+        block(w - 56f - 93f, 429f, 93f, 11f, 5.5f, bar)
+        chevron(w - EDGE - 16f, 434f)
+        var y = 473f
+        var index = 0
+        while (y < 880f && y < bottom) {
+            block(30f, y + 5f, 10f, 10f, 5f, if (index == 3) accent else bar)
+            block(53f, y + 3f, full * (if (index % 2 == 0) .43f else .36f), 13f, 6.5f, bar)
+            block(53f, y + 24f, 50f, 9f, 4.5f, bar)
+            block(w - 28f - 72f, y + 5f, 72f, 11f, 5.5f, bar)
+            y += 53f
+            index++
         }
-        facts(EDGE + 8f, 367f, full - 16f, 1, 1, 2, 1, 1)
-        heading(816f, .7f)
+        fold(914f, 54f)
     }
 
-    /** Расписание экзаменов: the instruction files, the semesters, the next exam, then the days. */
+    /** Расписание экзаменов: the semesters, the next exam with the days left, then the days. */
     private fun Canvas.exams() {
-        block(EDGE, 150f, full * .3f, 16f, 8f, bar)
-        card(w - EDGE - 182f, 142f, 182f, 38f, 10f)
-        block(w - EDGE - 166f, 155f, 120f, 12f, 6f, bar)
-        block(EDGE, 212f, full * .55f, 16f, 8f, bar)
-        terms(253f)
-        card(EDGE, 325f, full, 110f, 16f, tint)
-        block(29f, 339f, 120f, 11f, 5.5f, bar)
-        block(29f, 366f, full * .45f, 16f, 8f, bar)
-        block(29f, 397f, full * .45f, 11f, 5.5f, bar)
-        card(w - EDGE - 14f - 66f, 339f, 66f, 82f)
-        var y = 455f
+        title(.54f)
+        terms(191f)
+        card(EDGE, 263f, full, 185f, 16f, tint)
+        block(29f, 283f, 139f, 11f, 5.5f, bar)
+        block(29f, 306f, full * .45f, 15f, 7.5f, bar)
+        block(29f, 333f, full * .42f, 11f, 5.5f, bar)
+        block(29f, 356f, 96f, 11f, 5.5f, bar)
+        card(w - EDGE - 16f - 76f, 280f, 76f, 76f)
+        button(29f, 387f, 135f)
+        var y = 468f
         while (y < bottom) {
             card(EDGE, y, 48f, 48f)
-            block(72f, y + 17f, 80f, 14f, 7f, bar)
-            block(w - EDGE - 90f, y + 19f, 90f, 11f, 5.5f, bar)
+            block(72f, y + 17f, 63f, 14f, 7f, bar)
+            block(w - EDGE - 60f, y + 19f, 60f, 11f, 5.5f, bar)
             slot(y + 56f)
-            slot(y + 167f)
-            y += 290f
+            y += 180f
         }
     }
 
     private fun Canvas.slot(y: Float) {
         card(EDGE, y, full, 103f, 14f)
         block(EDGE + 17f, y + 18f, 44f, 13f, 6.5f, bar)
-        block(85f, y + 16f, 84f, 20f, 10f, tint)
-        block(85f, y + 46f, full * .5f, 15f, 7.5f, bar)
-        block(85f, y + 76f, full * .62f, 11f, 5.5f, bar)
+        block(78f, y + 15f, 84f, 24f, 6f, tint)
+        block(78f, y + 46f, full * .5f, 15f, 7.5f, bar)
+        block(78f, y + 73f, full * .62f, 11f, 5.5f, bar)
     }
 
-    /** Учебный план: the facts, the semester count, the toggle and the first semester. */
+    /** Учебный план: the programme, its folded facts and the current semester course by course. */
     private fun Canvas.plan() {
-        title(.3f)
-        facts(EDGE + 8f, 183f, full - 16f, 1, 1, 1, 2, 1, 1)
-        card(EDGE + 8f, 647f, full - 16f, 45f)
-        block(34f, 663f, 160f, 12f, 6f, bar)
-        block(w - EDGE - 36f, 663f, 14f, 12f, 6f, bar)
-        button(EDGE + 8f, 708f, 284f)
-        block(EDGE, 800f, full * .25f, 16f, 8f, bar)
-        var y = 849f
-        while (y < bottom) { card(EDGE, y, full, 120f); y += 132f }
+        title(.33f)
+        block(16f, 194f, full * .8f, 15f, 7.5f, bar)
+        block(16f, 220f, 181f, 11f, 5.5f, bar)
+        fold(248f, 54f)
+        var y = 310f
+        // The first semester's fold is open: a module heading, then its courses.
+        card(EDGE, y, full, 774f, 14f)
+        block(29f, y + 20f, 76f, 14f, 7f, bar)
+        block(w - 56f - 160f, y + 21f, 160f, 11f, 5.5f, bar)
+        chevron(w - EDGE - 16f, y + 26f)
+        y += 53f
+        for (courses in intArrayOf(4, 1, 2, 2)) {
+            if (y > bottom) return
+            drawLine(EDGE, y, w - EDGE, y, line)
+            block(29f, y + 14f, full * .4f, 11f, 5.5f, bar)
+            repeat(courses) { index ->
+                block(29f, y + 50f + index * 58f, full * (if (index % 2 == 0) .52f else .38f), 13f, 6.5f, bar)
+                block(29f, y + 73f + index * 58f, full * .6f, 10f, 5f, bar)
+            }
+            y += 39f + courses * 58.5f
+        }
     }
 
+    /** Личные данные: the student with the photo, then the study record. */
+    private fun Canvas.profile() {
+        card(EDGE, 150f, full, 308f, 14f)
+        block(29f, 167f, 72f, 96f, 12f, tint)
+        block(117f, 173f, full * .62f, 15f, 7.5f, bar)
+        text(117f, 200f, full * .6f, 1f, .7f, .2f, height = 11f, pitch = 20f)
+        repeat(3) { rowOf(286f + it * 37f, .12f + it * .03f, .13f) }
+        button(29f, 397f, full - 34f)
+        card(EDGE, 470f, full, 968f, 14f)
+        block(29f, 490f, 72f, 14f, 7f, bar)
+        chevron(w - EDGE - 16f, 497f)
+        var y = 538f
+        var index = 0
+        while (y < bottom) {
+            rowOf(y, if (index % 2 == 0) .28f else .2f, if (index % 3 == 1) .48f else .16f)
+            y += 37f
+            index++
+        }
+    }
+
+    /** A caption and its value on one line, with the hairline above it. */
+    private fun Canvas.rowOf(y: Float, caption: Float, value: Float) {
+        drawLine(29f, y - 11f, w - 28f, y - 11f, line)
+        block(29f, y + 2f, full * caption, 11f, 5.5f, bar)
+        block(29f + (full - 34f) * .42f, y + 2f, full * value, 11f, 5.5f, bar)
+    }
+
+    /** Текущая аттестация: the semester's figures with the line about ungraded exams, then a card for each course. */
     private fun Canvas.attestation() {
-        card(EDGE, 142f, full, 174f)
-        text(EDGE + 17f, 159f, full - 34f, .7f, .32f, height = 14f, pitch = 24f)
+        card(EDGE, 142f, full, 274f)
+        text(EDGE + 17f, 161f, full - 34f, .78f, .32f, height = 14f, pitch = 23f)
         val stat = (full - 34f - 16f) / 3
-        repeat(3) { block(EDGE + 17f + it * (stat + 8f), 213f, stat, 87f, 10f, tint) }
-        terms(328f)
-        var y = 396f
+        repeat(3) { block(EDGE + 17f + it * (stat + 8f), 213f, stat, 89f, 10f, tint) }
+        drawLine(EDGE + 17f, 313f, w - EDGE - 17f, 313f, line)
+        text(EDGE + 17f, 329f, full - 34f, .96f, .8f, height = 11f, pitch = 20f)
+        block(EDGE + 17f, 381f, 100f, 12f, 6f, tint)
+        terms(428f)
+        var y = 496f
         while (y < bottom) {
             card(EDGE, y, full, 167f)
             block(EDGE + 14f, y + 16f, full * .46f, 14f, 7f, bar)
-            block(w - EDGE - 50f, y + 12f, 36f, 32f, 8f, tint)
             val column = (full - 28f - 12f) / 4
             repeat(4) { index ->
                 val x = EDGE + 14f + index * (column + 4f)
-                if (index == 3) block(x, y + 56f, column, 56f, 8f, tint)
-                block(x + 8f, y + 64f, 24f, 10f, 5f, bar)
-                block(x + 8f, y + 82f, 32f, 16f, 8f, bar)
+                block(x, y + 55f, column, 61f, 8f, tint)
+                block(x + 8f, y + 65f, 24f, 10f, 5f, bar)
+                block(x + 8f, y + 83f, 32f, 16f, 8f, bar)
             }
+            block(EDGE + 14f, y + 135f, full * .4f, 11f, 5.5f, bar)
+            block(w - EDGE - 14f - 110f, y + 135f, 110f, 11f, 5.5f, tint)
             y += 175f
         }
     }
@@ -527,107 +561,117 @@ class PageSkeleton @JvmOverloads constructor(context: Context, attrs: AttributeS
         block(EDGE + full / 2, 400f, full / 2 - 4f, 40f, 10f, tint)
         block(EDGE + full / 4 - 50f, 414f, 100f, 12f, 6f, bar)
         block(EDGE + full * .75f - 50f, 414f, 100f, 12f, 6f, bar)
-        val half = (full - 14f) / 2
-        repeat(4) { index ->
-            val x = EDGE + (index % 2) * (half + 14f)
-            val y = 462f + (index / 2) * 123f
-            if (index == 0) card(x, y, half, 111f, 8f, tint) else card(x, y, half, 111f, 8f)
-            block(x + 13f, y + 16f, half * .55f, 11f, 5.5f, bar)
-            block(x + 13f, y + 67f, half * .6f, 18f, 9f, bar)
+        // The total with what it is made of, then each part with its bar.
+        listOf(462f to 126f, 596f to 66f, 670f to 90f, 767f to 90f).forEachIndexed { index, (y, tall) ->
+            if (index == 0) card(EDGE, y, full, tall, 12f, tint) else card(EDGE, y, full, tall)
+            block(29f, y + 20f, full * (if (index % 2 == 0) .27f else .4f), 13f, 6.5f, bar)
+            block(w - 28f - 61f, y + 17f, 61f, if (index == 0) 24f else 18f, 8f, bar)
+            if (index == 0) text(29f, y + 61f, full - 34f, .76f, .3f, height = 11f, pitch = 20f)
+            block(29f, y + tall - 21f, full - 34f, 4f, 2f, onAccent)
+            block(29f, y + tall - 21f, (full - 34f) * .5f, 4f, 2f, accent)
         }
     }
 
-    /** Тестирование: instruction files, the video, the help tip and the semesters. */
+    /** Тестирование: the semesters, the tests ahead and the folded finished ones; the instructions come last. */
     private fun Canvas.tests() {
-        title(.3f)
-        repeat(3) {
-            val y = 195f + it * 71f
-            card(EDGE + 8f, y, full - 16f, 63f)
-            block(34f, y + 15f, 32f, 32f, 8f, tint)
-            text(78f, y + 14f, full - 90f, .8f, .5f, height = 12f, pitch = 20f)
+        title(.9f)
+        terms(187f)
+        var y = 257f
+        repeat(2) {
+            card(EDGE, y, full, 206f, 14f)
+            block(25f, y + 15f, 48f, 48f, 12f, tint)
+            block(85f, y + 15f, 90f, 24f, 6f, tint)
+            block(85f, y + 46f, full * .28f, 14f, 7f, bar)
+            text(85f, y + 72f, full * .64f, .66f, 1f, .42f, height = 11f, pitch = 24f)
+            button(85f, y + 148f, 128f)
+            y += 215f
         }
-        block(EDGE + 8f, 407f, full - 16f, 150f, 4f, bar)
-        block(w / 2 - 24f, 458f, 48f, 48f, 24f, surface)
-        button(EDGE + 8f, 577f, 301f, 46f)
-        card(EDGE + 8f, 642f, full - 16f, 94f, 12f, tint)
-        text(52f, 658f, full - 64f, .9f, .86f, .4f, height = 12f, pitch = 22f)
-        block(EDGE, 754f, full * .7f, 16f, 8f, bar)
-        button(EDGE, 785f, 288f, 48f)
-        button(w - EDGE - 288f, 841f, 288f, 48f)
+        fold(690f, 54f)
+        heading(766f, .1f)
+        button(w - EDGE - 182f, 776f, 182f, 40f)
+        footer(876f)
     }
 
-    /** Задолженности: the memo, then the two lists. */
-    private fun Canvas.debts() {
-        title(.3f)
-        block(EDGE + 8f, 187f, 100f, 16f, 8f, bar)
-        text(EDGE + 8f, 213f, full - 16f, .9f, .92f, .85f, .9f, .6f, height = 16f, pitch = 26f)
-        button(EDGE + 8f, 380f, 191f)
-        block(EDGE, 456f, full * .75f, 16f, 8f, bar)
-        empty(505f, 100f)
-        empty(641f, 80f)
-        footer(799f)
+    /** Задолженности, FX and повышение GPA: how to choose, a card for each course and the button that sends the choice. */
+    private fun Canvas.orders(name: Float, courses: Int, total: Boolean = false): Float {
+        title(name)
+        text(16f, 195f, full - 34f, .98f, .5f, height = 11f, pitch = 20f)
+        var y = 244f
+        repeat(courses) {
+            card(EDGE, y, full, 189f, 14f)
+            block(29f, y + 16f, 20f, 20f, 10f, bar)
+            block(65f, y + 19f, full * .4f, 14f, 7f, bar)
+            val column = (full - 34f) / 5
+            repeat(5) { index -> block(29f + index * column, y + 48f, 28f, 9f, 4.5f, bar); block(29f + index * column, y + 69f, 18f, 13f, 6.5f, bar) }
+            drawLine(29f, y + 99f, w - 28f, y + 99f, line)
+            card(29f, y + 130f, 72f, 44f, 10f)
+            block(172f, y + 144f, 44f, 13f, 6.5f, bar)
+            block(247f, y + 144f, full * .24f, 13f, 6.5f, bar)
+            y += 197f
+        }
+        if (total) { block(EDGE + 5f, y + 4f, full * .62f, 12f, 6f, bar); y += 28f }
+        primary(EDGE, y + 3f, full, 48f, 12f)
+        return y + 24f
     }
 
-    /** Повышение GPA: the semester switch, then the two lists. */
-    private fun Canvas.raise() {
-        title(.4f)
-        card(EDGE + 8f, 201f, full - 16f, 70f)
-        button(w / 2 - 50f, 214f, 101f)
-        empty(307f, 100f)
-        empty(443f, 80f)
-        footer(601f)
-    }
-
+    /** Расписание: the semester, the week, the class under way or the next one, then the days. */
     private fun Canvas.schedule() {
-        text(EDGE, 150f, full - 56f, .94f, .86f, .5f, height = 16f, pitch = 27f)
+        block(EDGE, 156f, full * .82f, 16f, 8f, bar)
         card(w - EDGE - 44f, 142f, 44f, 44f, 10f)
-        terms(233f)
-        card(EDGE, 297f, 48f, 48f, 10f)
-        card(EDGE + 56f, 299f, full - 112f, 44f, 10f)
-        card(w - EDGE - 48f, 297f, 48f, 48f, 10f)
-        card(EDGE, 357f, full, 209f)
-        block(EDGE + 15f, 375f, full * .3f, 12f, 6f, bar)
-        block(EDGE + 15f, 410f, 173f, 26f, 10f, bar)
-        block(EDGE + 15f, 449f, full * .8f, 16f, 8f, bar)
-        block(EDGE + 15f, 478f, full * .6f, 11f, 5.5f, bar)
-        card(EDGE + 15f, 508f, 128f, 44f, 10f)
-        card(EDGE, 578f, 191f, 44f, 10f)
-        primary(EDGE + 4f, 582f, 90f, 36f, 8f)
-        card(EDGE, 634f, full, 181f)
-        block(EDGE + 13f, 651f, 178f, 14f, 7f, bar)
-        text(EDGE + 13f, 683f, full - 26f, .9f, .7f, .8f, height = 12f, pitch = 24f)
+        card(EDGE, 198f, 48f, 48f, 10f)
+        card(EDGE + 56f, 200f, full - 112f, 44f, 10f)
+        card(w - EDGE - 48f, 198f, 48f, 48f, 10f)
+        card(EDGE, 258f, full, 209f)
+        block(EDGE + 15f, 276f, full * .3f, 12f, 6f, bar)
+        block(EDGE + 15f, 311f, 173f, 26f, 10f, bar)
+        block(EDGE + 15f, 350f, full * .8f, 16f, 8f, bar)
+        block(EDGE + 15f, 379f, full * .6f, 11f, 5.5f, bar)
+        card(EDGE + 15f, 409f, 128f, 44f, 10f)
+        card(EDGE, 479f, full, 44f, 10f, tint)
+        val half = full / 2
+        card(EDGE + 2f, 481f, half - 20f, 40f, 8f)
+        block(EDGE + half / 2 - 38f, 495f, 56f, 12f, 6f, bar)
+        block(EDGE + half * 1.5f - 50f, 495f, 90f, 12f, 6f, bar)
         val cell = (full - 24f) / 7.4f
         var x = EDGE
         repeat(7) { index ->
             val cellWidth = if (index == 0) cell * 1.4f else cell
-            card(x, 826f, cellWidth, 56f, 8f)
-            block(x + cellWidth / 2 - 11f, 840f, 22f, 12f, 6f, bar)
+            card(x, 547f, cellWidth, 56f, 8f)
+            block(x + cellWidth / 2 - 11f, 561f, 22f, 12f, 6f, bar)
             x += cellWidth + 4f
         }
-        var y = 894f
-        while (y < bottom) { card(EDGE, y, full, 120f); y += 132f }
+        // A day: its name, then a row for each class.
+        var y = 615f
+        while (y < bottom) {
+            card(EDGE, y, full, 306f)
+            block(EDGE + 1f, y + 1f, full - 2f, 42f, 11f, tint)
+            block(EDGE + 15f, y + 16f, 96f, 13f, 6.5f, bar)
+            repeat(3) { index ->
+                val row = y + 43f + index * 88f
+                if (index > 0) drawLine(EDGE, row, w - EDGE, row, line)
+                block(27f, row + 14f, 44f, 14f, 7f, bar)
+                block(27f, row + 38f, 35f, 11f, 5.5f, bar)
+                text(91f, row + 14f, full - 100f, .6f, .7f, .4f, height = 12f, pitch = 24f)
+            }
+            y += 318f
+        }
     }
 
-    /** Журнал: the semesters, the course chips, the lesson filter and the summary by subject. */
+    /** Журнал: the semesters and the summary, a row for each course. */
     private fun Canvas.journal() {
-        title(.74f)
+        title(.84f)
         terms(179f)
-        var x = EDGE
-        listOf(54f, 109f, 107f, 128f, 116f, 164f).forEachIndexed { index, chip ->
-            if (x >= w) return@forEachIndexed
-            if (index == 0) primary(x, 271f, chip, 44f, 10f) else button(x, 271f, chip)
-            x += chip + 6f
-        }
-        card(EDGE, 356f, full, 44f, 10f)
-        block(EDGE + 4f, 360f, full / 4, 36f, 8f, tint)
-        card(EDGE, 412f, full, 529f)
-        block(EDGE + 15f, 430f, full * .45f, 14f, 7f, bar)
-        var y = 467f
-        while (y + 51f < 941f && y < bottom) {
-            block(EDGE + 15f, y + 19f, 150f, 12f, 6f, bar)
-            block(w - EDGE - 157f, y + 8f, 68f, 34f, 8f, tint)
-            block(w - EDGE - 83f, y + 8f, 68f, 34f, 8f, tint)
-            y += 51f
+        card(EDGE, 243f, full, 751f)
+        block(EDGE + 1f, 244f, full - 2f, 50f, 11f, tint)
+        block(EDGE + 15f, 263f, full * .45f, 14f, 7f, bar)
+        var y = 312f
+        while (y < bottom) {
+            block(EDGE + 15f, y + 23f, full * .28f, 12f, 6f, bar)
+            block(w - EDGE - 35f - 142f, y + 14f, 68f, 34f, 8f, tint)
+            block(w - EDGE - 35f - 68f, y + 14f, 68f, 34f, 8f, tint)
+            chevron(w - EDGE - 14f, y + 31f)
+            y += 61f
+            drawLine(EDGE, y, w - EDGE, y, line)
         }
     }
 
@@ -635,20 +679,14 @@ class PageSkeleton @JvmOverloads constructor(context: Context, attrs: AttributeS
     private fun Canvas.materials() {
         block(EDGE, 148f, 58f, 16f, 8f, bar)
         terms(179f)
-        heading(239f, .4f)
-        var y = 292f
-        var first = true
+        heading(239f, .35f)
+        var y = 291f
         while (y < bottom) {
-            val tall = if (first) 80f else 60f
-            card(EDGE, y, full, tall)
-            block(EDGE + 13f, y + tall / 2 - 18f, 36f, 36f, 8f, tint)
-            block(EDGE + 61f, y + 13f, full * .5f, 14f, 7f, bar)
-            if (first) block(EDGE + 61f, y + 33f, full * .25f, 14f, 7f, bar)
-            block(EDGE + 61f, y + tall - 24f, 8f, 8f, 4f, tint)
-            block(EDGE + 75f, y + tall - 26f, 100f, 11f, 5.5f, bar)
-            chevron(w - EDGE - 18f, y + tall / 2)
-            y += tall + 10f
-            first = false
+            card(EDGE, y, full, 60f, 14f)
+            block(EDGE + 13f, y + 12f, 36f, 36f, 8f, tint)
+            block(EDGE + 61f, y + 23f, full * .4f, 14f, 7f, bar)
+            chevron(w - EDGE - 18f, y + 30f)
+            y += 68f
         }
     }
 
