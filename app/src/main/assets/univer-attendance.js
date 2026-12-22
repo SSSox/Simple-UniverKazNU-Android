@@ -727,12 +727,17 @@
         var shown = datesOpen.has(group.token) ? datesOpen.get(group.token) : !group.heading, fold = el('button', 'univer-app-attendance-dates-toggle', shown ? text().hideDates : text().showDates);
         fold.type = 'button'; fold.setAttribute('aria-expanded', String(shown));
         dates.id = log.id + '-dates'; dates.hidden = !shown; fold.setAttribute('aria-controls', dates.id);
-        fold.addEventListener('click', () => {
+        fold.addEventListener('click', event => {
+            var motion = event.detail > 0 ? window.__univerMotionUI : null, before = dates.hidden ? 0 : dates.getBoundingClientRect().height;
             shown = !shown; datesOpen.set(group.token, shown);
-            var update = () => { stopLog(log); dates.hidden = !shown; fold.setAttribute('aria-expanded', String(shown)); setText(fold, shown ? text().hideDates : text().showDates); };
+            var name = () => { stopLog(log); fold.setAttribute('aria-expanded', String(shown)); setText(fold, shown ? text().hideDates : text().showDates); };
+            var update = () => { name(); dates.hidden = !shown; };
+            if (!shown && motion?.collapse) { quiet(name); motion.collapse(dates, () => { if (!shown) quiet(() => { dates.hidden = true; }); }); return; }
+            motion?.stop(dates);
             // The shared table adapter needs one pass to fit and label matrices that have just become visible.
             var adapter = window.__univerMobileV1;
             if (shown && adapter?.mutate) adapter.mutate(update); else quiet(update);
+            if (shown) motion?.resize(dates, before);
         });
         body.append(slot, fold, dates);
         lessons.forEach(({lesson, nodes}) => {
@@ -983,7 +988,7 @@
         var head = el('div', 'univer-app-grade-dates-head'), title = el('h3', 'univer-app-grade-dates-title');
         var fold = el('button', 'univer-app-grade-dates-fold'); fold.type = 'button'; fold.setAttribute('aria-expanded', String(datesShown));
         fold.append(el('span', 'univer-app-grade-dates-name', t.dates), el('span', 'univer-app-grade-dates-note', t.datesNote));
-        fold.addEventListener('click', () => { datesShown = !datesShown; redraw(); });
+        fold.addEventListener('click', event => turnDates(event, fold));
         title.appendChild(fold); head.appendChild(title); box.appendChild(head);
         box.dataset.open = String(datesShown);
         if (!datesShown) return;
@@ -1002,9 +1007,27 @@
         if (days.length > DAYS_SHOWN) {
             var more = el('button', 'univer-app-grade-dates-more', daysOpen ? t.fewerDays : words(t.allDays, {n:days.length}));
             more.type = 'button'; more.setAttribute('aria-expanded', String(daysOpen));
-            more.addEventListener('click', () => { daysOpen = !daysOpen; redraw(); });
+            more.addEventListener('click', event => {
+                var before = box.getBoundingClientRect().height; daysOpen = !daysOpen; redraw();
+                if (event.detail > 0) window.__univerMotionUI?.resize(box, before, {follow:box});
+            });
             box.appendChild(more);
         }
+    }
+    // The block slides open and shut under its heading. While it shuts, the rows stay until the edge has passed them.
+    var datesClosing = null;
+    function turnDates(event, fold) {
+        var box = state.dates, motion = event.detail > 0 ? window.__univerMotionUI : null, area = box.getBoundingClientRect();
+        if (datesShown) {
+            var run = datesClosing = {}, shutTo = fold.getBoundingClientRect().bottom - area.top + (parseFloat(getComputedStyle(box).borderBottomWidth) || 0);
+            var done = () => { if (datesClosing !== run) return; datesClosing = null; redraw(); };
+            datesShown = false;
+            if (!motion?.shut) { done(); return; }
+            quiet(() => fold.setAttribute('aria-expanded', 'false'));
+            motion.shut(box, shutTo, done, {follow:box});
+            return;
+        }
+        datesClosing = null; datesShown = true; motion?.stop(box); redraw(); motion?.resize(box, area.height);
     }
     // The drawer's «Оценки по датам»: all courses and types in view, every day open, the block on screen.
     function showDates() {

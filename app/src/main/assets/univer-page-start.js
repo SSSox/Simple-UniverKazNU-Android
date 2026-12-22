@@ -19,6 +19,9 @@
         // would start a whole adapter pass on a page that has not changed.
         root.setAttribute('data-univer-app-enter', '');
         setTimeout(function () { root.removeAttribute('data-univer-app-enter'); }, 260);
+        // Score bars grow to their mark once, as the page arrives; a later redraw shows them at their mark at once.
+        root.setAttribute('data-univer-app-grow', '');
+        setTimeout(function () { root.removeAttribute('data-univer-app-grow'); }, 900);
     }
     function release() {
         var first = !released;

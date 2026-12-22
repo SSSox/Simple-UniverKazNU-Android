@@ -1459,6 +1459,9 @@ html:root.univer-mobile #l4 select:not([multiple]):not([size]) { -webkit-appeara
 /* A new page: only its body arrives; the tabs and the app bar above it stay where they are. */
 @keyframes univer-page-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
 html:root.univer-mobile[data-univer-app-enter] #l4>td { animation:univer-page-in 200ms var(--u-ease-out); }
+/* Scores: each bar grows to its mark once while the page arrives. */
+@keyframes univer-bar-in { from { transform:scaleX(0); } to { transform:none; } }
+html:root.univer-mobile[data-univer-app-grow] .univer-app-overview-score-bar, html:root.univer-mobile[data-univer-app-grow] #l4 .univer-app-progress-fill, html:root.univer-mobile[data-univer-app-grow] #l4 .univer-pg-bar::after, html:root.univer-mobile[data-univer-app-grow] #l4 .univer-app-score-bar::after { transform-origin:0 50%; animation:univer-bar-in 600ms 120ms var(--u-ease-out) backwards; }
 
 /* A blank paragraph marked by the news adapter takes no room; paragraph margins already separate the lines. */
 html:root.univer-mobile .univer-app-news-body>[data-univer-blank] { display:none!important; }

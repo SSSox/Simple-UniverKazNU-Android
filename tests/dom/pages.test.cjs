@@ -287,6 +287,16 @@ test('one other syllabus gets its button as well', () => {
   p.release(); assert.equal(p.html(), site); p.close();
 });
 
+test('the other syllabi slide open and shut', () => {
+  const p = page('/student/umkd/11/22/33', titled('Предмет', '<h4 data-univer-fold="files">Силлабус</h4><a data-univer-syllabus-link="own" href="/a">Силлабус</a><a data-univer-syllabus-link="" href="/b">Силлабус</a>'));
+  p.apply(); const button = p.q('button.univer-pg-others'), moved = [];
+  p.w.__univerMotionUI = { stop() {}, reveal() {}, resize: node => moved.push(node === button.parentElement) };
+  for (const open of [true, false]) {
+    button.dispatchEvent(new p.w.MouseEvent('click', { bubbles: true, detail: 1 })); assert.equal(button.getAttribute('aria-expanded'), String(open));
+  }
+  assert.deepEqual(moved, [true, true]); p.close();
+});
+
 test('a test the site calls finished is not offered as running, and its other words are shown', () => {
   const p = page('/student/testlist/', testList(testRow('Сданный', 'Итоговый', at(-1, '09:00'), at(1, '10:30'), 1, 'Завершен') +
     testRow('Идущий', 'Итоговый', at(-1, '09:00'), at(1, '10:30'), 2, 'Активный') + testRow('Особый', 'Итоговый', at(2, '09:00'), at(2, '10:30'), 3, 'Аннулирован')));

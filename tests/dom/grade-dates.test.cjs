@@ -98,3 +98,39 @@ test('the journal opens as the summary alone; a row opens its course and Back re
   doc.querySelector('.univer-app-attendance-courses button[data-course=all]').click();
   assert.deepEqual(tools(), {courses: true, types: true, summary: false});
 });
+
+// The shared motion module as a list of its calls; a run ends when the test says so.
+function motion(w) {
+  const calls = [];
+  w.__univerMotionUI = {stop() {}, reveal() {}, resize: node => calls.push(['resize', node]),
+    shut: (node, target, done) => { calls.push(['shut', node, done]); return true; }, collapse: (node, done) => { calls.push(['collapse', node, done]); return true; }};
+  return {calls, names: () => calls.map(c => c[0]), last: () => calls[calls.length - 1]};
+}
+const tap = (w, node) => node.dispatchEvent(new w.MouseEvent('click', {bubbles: true, detail: 1}));
+
+test('a tap slides the grades by date open and shut, and the rows stay until the edge has passed them', () => {
+  const p = page(MANY), m = motion(p.w), fold = () => p.w.document.querySelector('.univer-app-grade-dates-fold');
+  tap(p.w, fold());
+  assert.deepEqual(m.names(), ['resize']); assert.equal(m.last()[1], p.box); assert.equal(days(p).length, 5);
+  tap(p.w, p.w.document.querySelector('.univer-app-grade-dates-more'));
+  assert.deepEqual(m.names(), ['resize', 'resize']); assert.equal(days(p).length, 6);
+  tap(p.w, fold());
+  assert.equal(m.last()[0], 'shut'); assert.equal(fold().getAttribute('aria-expanded'), 'false'); assert.equal(days(p).length, 6, 'still there while it closes');
+  // A second tap on the way turns it back; the end of the first run changes nothing.
+  const first = m.last()[2]; tap(p.w, fold());
+  assert.equal(m.last()[0], 'resize'); assert.equal(fold().getAttribute('aria-expanded'), 'true'); first(); assert.equal(days(p).length, 6);
+  tap(p.w, fold()); m.last()[2]();
+  assert.equal(days(p).length, 0); assert.equal(fold().getAttribute('aria-expanded'), 'false');
+  // A key press changes it at once.
+  const count = m.calls.length; fold().click(); assert.equal(days(p).length, 6); assert.equal(m.calls.length, count);
+});
+
+test('the date tables of a course slide open and shut', () => {
+  const p = page(), m = motion(p.w);
+  p.all('.univer-app-attendance-overview-list>li')[0].click();
+  const fold = p.w.document.querySelector('.univer-app-attendance-dates-toggle'), tables = p.w.document.querySelector('.univer-app-attendance-dates');
+  assert.equal(tables.hidden, true);
+  tap(p.w, fold); assert.equal(tables.hidden, false); assert.deepEqual([m.last()[0], m.last()[1] === tables], ['resize', true]);
+  tap(p.w, fold); assert.equal(m.last()[0], 'collapse'); assert.equal(tables.hidden, false); assert.equal(fold.getAttribute('aria-expanded'), 'false');
+  m.last()[2](); assert.equal(tables.hidden, true);
+});

@@ -587,10 +587,12 @@
                 button = create('button', 'univer-pg-others'); button.type = 'button';
                 listen(button, 'click', function (event) {
                     var show = button.getAttribute('aria-expanded') !== 'true', others = Array.from(box.querySelectorAll(':scope>a[data-univer-syllabus-link]:not([data-univer-syllabus-link=own])'));
+                    var before = box.getBoundingClientRect().height;
                     open.syllabi = show;
                     quiet(function () {
                         button.setAttribute('aria-expanded', String(show)); setText(button, show ? words().hideSyllabi : words().otherSyllabi(others.length));
                         if (show) mark(box, 'univer-pg-all'); else unmark(box, 'univer-pg-all');
+                        if (moving(event)) ui()?.resize(box, before);
                         if (show && moving(event)) others.slice(0, 8).forEach(function (link, i) { ui()?.reveal(link, 'content', i * 25); });
                     });
                 });
@@ -1064,6 +1066,7 @@ ${P} #l4 .univer-pg-empty-note { color:var(--u-muted); font-size:var(--u-fs-meta
 
 /* Tests. The two semester links share one row. */
 ${P}:is(.univer-pg-page-tests,.univer-pg-page-contracts) #l4 td.ts:has(>#prevSemButton) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:0 0 12px; }
+${P}:is(.univer-pg-page-tests,.univer-pg-page-contracts) #l4 td.ts>#prevSemButton { justify-content:flex-start; }
 ${P} #l4 td.ts>:is(#prevSemButton,#nextSemButton) { display:flex; align-items:center; width:100%; max-width:none; min-height:52px; margin:0; padding:8px 12px; border:1px solid var(--u-line); border-radius:12px; background:var(--u-surface); color:var(--u-text); font:500 var(--u-fs-meta)/1.3 var(--u-font); white-space:normal; }
 ${P} #l4 td.ts>#nextSemButton { grid-column:2; justify-content:flex-end; text-align:end; }
 ${P} #l4 .univer-pg-test { display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; }
@@ -1228,6 +1231,7 @@ ${P} #l4 table.univer-pg-letters>tbody>tr.message { display:block; margin:0 0 8p
 ${P} #l4 table.univer-pg-letters>tbody>tr.message[data-univer-pg-from=student] { border-color:var(--u-brand-line); background:var(--u-brand-soft); }
 ${P} #l4 table.univer-pg-letters>tbody>tr.message>td { display:block; width:auto; min-width:0; max-width:none; padding:0; border:0; background:none; color:var(--u-text); font-size:var(--u-fs-body); line-height:1.5; text-align:start; white-space:normal; }
 ${P} #l4 table.univer-pg-letters>tbody>tr.message>td:empty { display:none; }
+${P} #l4 table.univer-pg-letters>tbody>tr.message br:has(+.date) { display:none; }
 ${P} #l4 table.univer-pg-letters>tbody>tr.message>td+td:not(:empty) { margin-top:8px; }
 ${P} #l4 table.univer-pg-letters .inf { width:auto; margin:0; padding:0; border:0; background:none; box-shadow:none; color:var(--u-text); font-size:var(--u-fs-meta); line-height:1.5; }
 ${P} #l4 table.univer-pg-letters .inf>:is(div,span):empty { display:none; }
