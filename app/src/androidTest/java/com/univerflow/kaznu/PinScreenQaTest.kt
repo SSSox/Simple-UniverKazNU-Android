@@ -3,6 +3,7 @@ package com.univerflow.kaznu
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.ColorDrawable
 import android.os.SystemClock
 import android.view.ContextThemeWrapper
 import android.view.MotionEvent
@@ -11,6 +12,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -66,7 +68,7 @@ class PinScreenQaTest {
         lateinit var pin: PinScreen
         scenario.onActivity { activity ->
             val density = activity.resources.displayMetrics.density
-            val context = ContextThemeWrapper(activity, R.style.Theme_UniverKazNUSimple).apply { applyOverrideConfiguration(Configuration().apply { fontScale = text }) }
+            val context = ContextThemeWrapper(activity, R.style.Theme_UniverKazNUSimple).apply { applyOverrideConfiguration(Configuration(activity.resources.configuration).apply { fontScale = text }) }
             pin = PinScreen(context) { activity.getString(it) }
             val size = { dp: Int -> if (dp > 0) (dp * density).toInt() else dp }
             activity.setContentView(FrameLayout(activity).apply { addView(pin, FrameLayout.LayoutParams(size(width), size(height))) })
@@ -86,6 +88,8 @@ class PinScreenQaTest {
                     pin.onComplete = { entered += String(it) }
                     pin.configure(text(R.string.lock_create_title), text(R.string.lock_create_hint), closeable = true, biometric = false, forgotText = null)
                 }
+                val ground = main { (pin.background as ColorDrawable).color }
+                assertEquals("the screen follows the theme", dark, ColorUtils.calculateLuminance(ground) < 0.5)
                 capture("pin-create-$theme", pin)
 
                 "2580".forEach { tap(key(pin, it.toString())) }
