@@ -16,14 +16,14 @@ Security fixes are released only for the latest version on the Releases page (cu
 ## How the protection works
 
 **Data storage.**
-- The login and password are encrypted with AES-256-GCM under an Android Keystore key; the key never leaves the protected storage.
-- With a PIN code (6 digits) the data is additionally locked with a PIN-derived key (PBKDF2-HMAC-SHA256, 210,000 iterations; 60,000 on Android 7, where the system lacks this algorithm) and an outer Keystore key. Guessing it off the phone is therefore impossible; on the phone delays grow after 4 free attempts, and the 10th wrong attempt erases the saved sign-in.
+- The login and password are encrypted with AES-256-GCM under an Android Keystore key; the key is never exported from Keystore (on most phones it sits in secure hardware, but that depends on the model).
+- With a PIN code (6 digits) the data is additionally locked with a PIN-derived key (PBKDF2-HMAC-SHA256, 210,000 iterations; 60,000 on Android 7, where the system lacks this algorithm) and an outer Keystore key. So files copied off the phone without access to its Keystore do not let anyone guess the PIN; on the phone delays grow after 4 free attempts, and the 10th wrong attempt erases the saved sign-in.
 - Backup and data transfer are disabled (`allowBackup="false"`, the `data_extraction_rules` and `backup_rules` rules).
-- The password and PIN screens, and the whole app when the PIN is on, are hidden from screenshots and the recent apps list (`FLAG_SECURE`).
+- The password and PIN screens, the lock screen and saved data on screen (the offline screen, section copies) are hidden from screenshots (`FLAG_SECURE`); with a PIN the app is also hidden in the recent apps list. Site pages in the unlocked app can be captured.
 
 **Network.**
-- The app connects only to `https://univer.kaznu.kz` and to Moodle (`dl.kaznu.kz`, `dl.kaznu.edu.kz`). For updates: `github.com` and `*.githubusercontent.com`, without a login or cookies. HTTP is disabled (`usesCleartextTraffic="false"`). The link window opens only the sites whose links the student tapped.
-- Certificates are checked by the system. In addition, only the public Sectigo R46 root certificate is trusted, and only for `univer.kaznu.kz` (old Android 7–14 do not know it), and the public ISRG Root X1 root only for update files on `*.githubusercontent.com` (Android 7.0 does not know it). Certificate Transparency checking is on for Android 17. Certificate and hostname checks are never turned off.
+- The app connects only to `https://univer.kaznu.kz` and to Moodle (`dl.kaznu.kz`, `dl.kaznu.edu.kz`). For updates: `github.com` and `release-assets.githubusercontent.com`, `objects.githubusercontent.com`, without a login or cookies. HTTP is disabled (`usesCleartextTraffic="false"`). The link window opens only the sites whose links the student tapped.
+- Certificates are checked by the system. In addition, only the public Sectigo R46 root certificate is trusted, and only for `univer.kaznu.kz` (old Android 7–14 do not know it), and the public ISRG Root X1 root only for update files on `release-assets.githubusercontent.com`, `objects.githubusercontent.com` (Android 7.0 does not know it). Certificate Transparency checking is on for Android 17. Certificate and hostname checks are never turned off.
 - External links open only after an explicit user action; automatic external navigation is blocked. An HTTPS link to a study site opens in the app's link window: it has a separate WebView profile with its own cookies, and the Univer and Moodle session never reaches it. That profile's data is deleted on sign-out and with the "Site data" button in Settings. HTTP, mailto and tel links, and every link when "Open links in an external browser" is on or the WebView has no separate profiles, open in other apps.
 - Exception: «Онлайн тест» (Online test). After the student taps it, the app waits 30 seconds for one server redirect to exactly `https://online-test.kaznu.kz` and opens it in the link window.
 
@@ -38,7 +38,7 @@ Security fixes are released only for the latest version on the Releases page (cu
 - A file is saved only if the response came from Univer or Moodle; a sign-in page instead of a file, a 213 response and a redirect to another site are rejected.
 - Documents are opened by the app's own readers in a WebView with a separate internal address where JavaScript, file access and network are off. File sizes and structure are checked; a damaged file is not opened.
 
-**Updates.** At every launch, and then at most once every 30 minutes, the app asks GitHub for the number of the latest release (`domain/Updates.kt`, `update/`). The check cannot be turned off, but nothing is installed until you tap "Install". The file comes only from `github.com` and `*.githubusercontent.com` over HTTPS, and every redirect is checked. Before installing, the app compares the SHA-256 from the release file, the package name, a newer version and the signature: the APK must be signed with the same certificate as the installed app, otherwise it is deleted. The Android system installer installs the file.
+**Updates.** At every launch, and then at most once every 30 minutes, the app asks GitHub for the number of the latest release (`domain/Updates.kt`, `update/`). The check cannot be turned off, but nothing is installed until you tap "Install". The file comes only from `github.com` and `release-assets.githubusercontent.com`, `objects.githubusercontent.com` over HTTPS, and every redirect is checked. Before installing, the app compares the SHA-256 from the release file, the package name, a newer version and the signature: the APK must be signed with the same certificate as the installed app, otherwise it is deleted. The Android system installer then asks the student to confirm the installation (no silent updates, including on Android 12+).
 
 ## Permissions
 
@@ -50,7 +50,6 @@ Security fixes are released only for the latest version on the Releases page (cu
 | `POST_NOTIFICATIONS` | download progress notification |
 | `WRITE_EXTERNAL_STORAGE` (Android 9 and older only) | saving to the Downloads folder on old versions |
 | `REQUEST_INSTALL_PACKAGES` | installing an update of the app itself after you tap "Install" |
-| `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | on Android 12+ an update can install without a second confirmation once the app has updated itself |
 
 Camera, contacts, location, microphone and SMS are not requested. Photos for assignments are taken by the system camera app.
 
@@ -63,7 +62,8 @@ Camera, contacts, location, microphone and SMS are not requested. Photos for ass
 
 ## Known limitations
 
-- On a rooted phone or with malware that has administrator rights, the storage protection can be bypassed.
+- On a rooted phone or with malware that has administrator rights, the storage protection can be bypassed, including guessing the 6-digit PIN by brute force outside the app.
+- On a WebView without document-start scripts (old versions) the page's messages to the app are not signed with the key: a script on a Univer page can forge a notice or a section copy of its own account.
 - The debug build (`app-debug.apk`) allows WebView debugging; for everyday use install the release.
 - On Android 7 the PIN key is derived with fewer iterations (60,000).
 
