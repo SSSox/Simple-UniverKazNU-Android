@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.format.DateFormat
 import android.text.style.BackgroundColorSpan
 import android.text.style.StyleSpan
 import android.view.LayoutInflater
@@ -28,6 +29,7 @@ import com.univerflow.kaznu.domain.TextSearch
 import com.univerflow.kaznu.download.DownloadService
 import com.google.android.material.shape.ShapeAppearanceModel
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -67,7 +69,9 @@ class DownloadsAdapter(
             .setBottomLeftCornerSize(bottom).setBottomRightCornerSize(bottom).build()
     }
     /** `SimpleDateFormat` is not cheap to build, and a list of a thousand cards formats on every scroll. */
-    private val dateFormat = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.forLanguageTag(language.localeCode))
+    private val thisYearFormat = dateFormat("dMMMMHHmm")
+    private val otherYearFormat = dateFormat("dMMMMyHHmm")
+    private val calendar = Calendar.getInstance()
 
     private class HeadingHolder(val item: ItemDownloadHeadingBinding) : RecyclerView.ViewHolder(item.root) {
         init { ViewCompat.setAccessibilityHeading(item.root, true) }
@@ -113,8 +117,9 @@ class DownloadsAdapter(
         view.downloadName.text = FileKinds.title(record.fileName).ifBlank { "…" }
         val meta = status(record)
         view.downloadMeta.text = meta
-        view.downloadSource.text = record.source
-        view.downloadSource.isVisible = record.source.isNotBlank()
+        val course = FileKinds.course(record)
+        view.downloadSource.text = course
+        view.downloadSource.isVisible = course.isNotBlank()
         val snippet = row.snippet
         view.downloadSnippet.isVisible = snippet != null
         if (snippet != null) view.downloadSnippet.text = SpannableString(snippet.text).apply {
@@ -128,7 +133,7 @@ class DownloadsAdapter(
             if (progress != null) view.downloadProgress.setProgressCompat(progress, holder.shown == record.id)
         }
         holder.shown = record.id
-        view.downloadCard.contentDescription = listOfNotNull(view.downloadName.text.toString(), record.source.ifBlank { null }, meta, snippet?.text)
+        view.downloadCard.contentDescription = listOfNotNull(view.downloadName.text.toString(), course.ifBlank { null }, meta, snippet?.text)
             .joinToString(". ")
         view.downloadCard.setOnClickListener { host.open(record) }
         if (record.state == DownloadState.RUNNING) {
@@ -155,8 +160,20 @@ class DownloadsAdapter(
             DownloadState.FAILED -> labels.getString(R.string.state_failed) + ". " + labels.getString(DownloadService.failureMessage(record.failure))
             DownloadState.CANCELED -> labels.getString(R.string.state_canceled)
         }
-        return listOf(state, dateFormat.format(Date(record.displayTime))).filter { it.isNotBlank() }.joinToString(" · ")
+        return listOf(state, moment(record.displayTime)).filter { it.isNotBlank() }.joinToString(" · ")
     }
+
+    private fun dateFormat(skeleton: String) = Locale.forLanguageTag(language.localeCode).let { locale ->
+        SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+    }
+
+    /** "18 ноября в 08:37", as the other screens write a day; the year only when it is not this one. */
+    private fun moment(at: Long): String {
+        val current = year(System.currentTimeMillis())
+        return (if (year(at) == current) thisYearFormat else otherYearFormat).format(Date(at))
+    }
+
+    private fun year(at: Long): Int { calendar.timeInMillis = at; return calendar[Calendar.YEAR] }
 
     private companion object {
         const val HEADING = 0

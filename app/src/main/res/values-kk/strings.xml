@@ -110,7 +110,7 @@
     <string name="open_external">Басқа қолданбада ашу</string>
     <string name="share">Бөлісу</string>
     <string name="open_folder">«Жүктеулер» қалтасы</string>
-    <string name="downloads_search">Файл немесе пән атауы бойынша іздеу</string>
+    <string name="downloads_search">Іздеу: файл немесе пән</string>
     <string name="clear_search">Іздеуді тазалау</string>
     <string name="filter_all">Барлығы</string>
     <string name="filter_images">Суреттер</string>
@@ -288,11 +288,12 @@
     </plurals>
     <string name="notices">Хабарландырулар</string>
     <string name="notices_refresh">Сайтты қазір тексеру</string>
-    <string name="notices_read_all">Барлығын оқу</string>
+    <string name="notices_read_all">Барлығын оқылған деп белгілеу</string>
     <string name="notices_empty">Хабарландыру жоқ</string>
     <string name="notices_empty_hint">Сайттың сіздің жауабыңызды күтетін сауалнамалары мен хабарламалары осында шығады.</string>
     <string name="notices_checking">Сайт бөлімдері тексерілуде…</string>
     <string name="notice_mark_read">Оқылды деп белгілеу: %1$s</string>
+    <string name="notice_open_hint">Бөлімді ашу үшін басыңыз</string>
     <string name="notices_new_one">Жаңа хабарландыру: %1$s</string>
     <string name="notices_new_many">Жаңа хабарландырулар: %1$d</string>
     <string name="notices_show">Көрсету</string>

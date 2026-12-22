@@ -79,6 +79,11 @@ class DownloadSearchTest {
         assertEquals("Социология", FileKinds.subject(record("b", source = "Социология (Системы -6618): СРС 1. | СДО КазНУ")))
         assertEquals("История Казахстана", FileKinds.subject(record("c", source = "История   Казахстана: лекция")))
         assertEquals("", FileKinds.subject(record("d")))
+        // The row of a file: a Moodle page's title is cut to the course, a Univer heading keeps its brackets.
+        assertEquals("Социология", FileKinds.course(record("b", source = "Социология (Системы -6618): СРС 1. | СДО КазНУ")))
+        assertEquals("Физическая культура (баскетбол)", FileKinds.course(record("e", source = "Физическая культура (баскетбол)")))
+        assertEquals("Never an empty line", ": СРС 1. | СДО КазНУ", FileKinds.course(record("f", source = ": СРС 1. | СДО КазНУ")))
+        assertEquals("", FileKinds.course(record("d")))
         val records = listOf(record("1", source = "социология"), record("2", source = "Психология"), record("3", source = "Психология (x)"), record("4"))
         assertEquals(listOf("Психология", "социология"), FileKinds.subjects(records))
         assertEquals(listOf("2", "3"), records.filter { FileKinds.matchesSubject(it, "Психология") }.map { it.id })

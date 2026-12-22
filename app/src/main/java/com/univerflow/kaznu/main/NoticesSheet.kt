@@ -108,7 +108,7 @@ class NoticesSheet(
         val changing = drawn != null
         drawn = notices to state.language
         if (changing) Motion.layout(form.root.getChildAt(0) as ViewGroup)
-        form.noticesReadAll.isVisible = notices.isNotEmpty()
+        form.noticesReadAll.isVisible = notices.size > 1 // One notice has its own check mark.
         form.noticesEmpty.isVisible = notices.isEmpty()
         val listed = notices.mapTo(HashSet()) { it.key }
         rows.keys.filter { it !in listed }.forEach { key -> rows.remove(key)?.let { form.noticesList.removeView(it.root) } }
@@ -132,13 +132,14 @@ class NoticesSheet(
         val details = notice.details.joinToString("\n") { detail ->
             if (detail.until.isEmpty()) "• ${detail.title}" else "• " + labels.getString(R.string.notice_detail_until, detail.title, detail.until)
         }
-        // A count shows what it counts (the questionnaires and their dates); a page message is its own text.
-        row.noticeText.text = if (blocked) notice.text else details
-        row.noticeText.isVisible = row.noticeText.text.isNotEmpty()
+        // A count shows what it counts (the questionnaires and their dates); a page message is its own text. A bare
+        // count says what a tap does: beside the check mark it reads as something already done.
+        val text = if (blocked) notice.text else details
+        row.noticeText.text = text.ifEmpty { labels.getString(R.string.notice_open_hint) }
         row.noticeText.maxLines = 8
         row.noticeRead.contentDescription = labels.getString(R.string.notice_mark_read, notice.title)
         row.noticeRead.setOnClickListener { onRead(notice.key) }
-        row.root.contentDescription = listOf(row.noticeTitle.text, row.noticeText.text).filter { it.isNotEmpty() }.joinToString(". ")
+        row.root.contentDescription = listOf(row.noticeTitle.text, text).filter { it.isNotEmpty() }.joinToString(". ")
         row.root.setOnClickListener { dismiss(); onOpen(notice) }
     }
 }

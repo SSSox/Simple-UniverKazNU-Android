@@ -3,10 +3,13 @@ package com.univerflow.kaznu.main
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.res.ColorStateList
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
+import androidx.appcompat.view.menu.MenuBuilder
 import androidx.appcompat.widget.PopupMenu
 import android.widget.TextView
 import androidx.annotation.OptIn
@@ -72,6 +75,7 @@ class MainChrome(private val activity: AppCompatActivity, private val binding: A
         binding.navigation.getChildAt(0).isVerticalScrollBarEnabled = false
         binding.toolbar.setNavigationOnClickListener { if (canOpenDrawer()) binding.drawer.openDrawer(GravityCompat.START) }
         binding.toolbar.setOnMenuItemClickListener { item -> onToolbar(item.itemId) }
+        showOverflowIcons()
         // The window already pads the content column for the gesture area; the bar must not add it again.
         ViewCompat.setOnApplyWindowInsetsListener(binding.bottomNav) { view, insets ->
             view.updatePadding(bottom = 0)
@@ -89,7 +93,13 @@ class MainChrome(private val activity: AppCompatActivity, private val binding: A
         }
     }
 
-    private fun showMore(onMore: (Int) -> Unit) {
+    /** «⋮» reads like «Ещё» and the drawer: a picture before each word. AppCompat hides them unless asked. */
+    @SuppressLint("RestrictedApi") // The only switch there is; Material's own guide uses it.
+    private fun showOverflowIcons() { (binding.toolbar.menu as? MenuBuilder)?.setOptionalIconsVisible(true) }
+
+    private fun showMore(onMore: (Int) -> Unit) = moreMenu(onMore).show()
+
+    internal fun moreMenu(onMore: (Int) -> Unit): PopupMenu {
         val labels = languages.of(lastLanguage)
         val menu = PopupMenu(activity, binding.bottomNav.findViewById(R.id.tab_more), GravityCompat.END, 0, R.style.Univer_MoreMenu)
         menu.setForceShowIcon(true)
@@ -98,10 +108,11 @@ class MainChrome(private val activity: AppCompatActivity, private val binding: A
             findItem(R.id.more_settings).title = labels.getString(R.string.settings)
             findItem(R.id.more_all_sections).title = labels.getString(R.string.nav_all_sections)
             findItem(R.id.more_downloads).title = labels.getString(R.string.downloads)
-            findItem(R.id.more_notices).title = labels.getString(R.string.notices)
+            // The bell's count is out of reach up in the bar: the row says there is something to read.
+            findItem(R.id.more_notices).title = noticesTitle(labels, shownNotices?.first ?: 0)
         }
         menu.setOnMenuItemClickListener { onMore(it.itemId); true }
-        menu.show()
+        return menu
     }
 
     /** The bar follows the page: out of the way while reading down, with the keyboard, and in the original layout. */
@@ -287,10 +298,13 @@ class MainChrome(private val activity: AppCompatActivity, private val binding: A
         val label = if (unread > 0) labels.getString(R.string.notices_badge, unread) else labels.getString(R.string.notices)
         binding.toolbar.menu.findItem(R.id.action_notifications)?.let { MenuItemCompat.setContentDescription(it, label) }
         binding.navigation.menu.findItem(R.id.nav_notices)?.let { item ->
-            item.title = if (unread > 0) "${labels.getString(R.string.notices)} ($unread)" else labels.getString(R.string.notices)
+            item.title = noticesTitle(labels, unread)
             MenuItemCompat.setContentDescription(item, label)
         }
     }
+
+    private fun noticesTitle(labels: Context, unread: Int) =
+        labels.getString(R.string.notices).let { if (unread > 0) "$it ($unread)" else it }
 
     companion object {
         /** The drawer's account line: a pause first, then a sign-in the app keeps no password for, then a saved one. */

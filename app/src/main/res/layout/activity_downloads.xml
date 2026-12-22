@@ -27,8 +27,8 @@
         android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginHorizontal="12dp" android:layout_marginTop="8dp"
         android:gravity="start|center_vertical" android:insetBottom="0dp" android:insetTop="0dp" android:singleLine="false"
         android:paddingHorizontal="12dp" android:textColor="?attr/colorOnSurface"
-        android:visibility="gone" app:backgroundTint="@color/card_surface" app:cornerRadius="10dp" app:icon="@drawable/ic_book"
-        app:iconGravity="start" app:iconSize="18dp" app:iconTint="?attr/colorOnSurfaceVariant" app:strokeColor="?attr/colorOutlineVariant" />
+        android:visibility="gone" app:backgroundTint="@color/card_surface" app:cornerRadius="10dp" app:icon="@drawable/ic_arrow_down"
+        app:iconGravity="end" app:iconSize="20dp" app:iconTint="?attr/colorOnSurfaceVariant" app:strokeColor="?attr/colorOutlineVariant" />
     <HorizontalScrollView android:id="@+id/downloads_filters_scroll" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:clipToPadding="false" android:paddingHorizontal="12dp" android:scrollbars="none">
         <com.google.android.material.chip.ChipGroup android:id="@+id/downloads_filters"

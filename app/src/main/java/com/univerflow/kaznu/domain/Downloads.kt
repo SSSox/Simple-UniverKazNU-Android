@@ -126,6 +126,13 @@ object FileKinds {
     fun subject(record: DownloadRecord): String = record.source.substringBefore(" | ").substringBefore(" (").substringBefore(":")
         .replace(SPACES, " ").trim().take(80)
 
+    /**
+     * The course line of a file's row. A Moodle page's title carries the group's number and the site's name after the
+     * course: only the course stays. A Univer heading is shown whole, with what it has in brackets.
+     */
+    fun course(record: DownloadRecord): String =
+        if (" | " in record.source) subject(record).ifEmpty { record.source } else record.source
+
     /** A file name as a line of the list or a title: the server's runs of spaces ("СРО  1.docx") read as one. */
     fun title(name: String): String = name.replace(SPACES, " ").trim()
 

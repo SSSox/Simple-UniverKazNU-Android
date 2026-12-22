@@ -111,7 +111,7 @@
     <string name="open_external">Открыть в другом приложении</string>
     <string name="share">Поделиться</string>
     <string name="open_folder">Папка «Загрузки»</string>
-    <string name="downloads_search">Поиск по названию файла или предмету</string>
+    <string name="downloads_search">Поиск: файл или предмет</string>
     <string name="clear_search">Очистить поиск</string>
     <string name="filter_all">Все</string>
     <string name="filter_images">Изображения</string>
@@ -293,11 +293,12 @@
     </plurals>
     <string name="notices">Уведомления</string>
     <string name="notices_refresh">Проверить сайт сейчас</string>
-    <string name="notices_read_all">Прочитать все</string>
+    <string name="notices_read_all">Отметить все прочитанными</string>
     <string name="notices_empty">Уведомлений нет</string>
     <string name="notices_empty_hint">Здесь появятся анкеты и сообщения сайта, которые ждут вашего ответа.</string>
     <string name="notices_checking">Проверяю разделы сайта…</string>
     <string name="notice_mark_read">Отметить прочитанным: %1$s</string>
+    <string name="notice_open_hint">Нажмите, чтобы открыть раздел</string>
     <string name="notices_new_one">Новое уведомление: %1$s</string>
     <string name="notices_new_many">Новых уведомлений: %1$d</string>
     <string name="notices_show">Показать</string>

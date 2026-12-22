@@ -93,6 +93,7 @@
         window.__univerMotionUI?.stop(record.body);
         foldObserver?.unobserve(record.body); record.button.remove();
         record.body.querySelectorAll(':scope > [data-univer-blank]').forEach(node => node.removeAttribute('data-univer-blank'));
+        record.pale.forEach(([node, style]) => node.setAttribute('style', style));
         if (record.body.parentNode) record.body.replaceWith(...record.body.childNodes);
     }
     // Blank paragraphs between an article's lines would fill its short preview with nothing.
@@ -100,6 +101,21 @@
         Array.from(body.children).forEach(node => {
             if (/^(?:P|DIV)$/.test(node.tagName) && !clean(node) && !node.querySelector(MEDIA)) node.setAttribute('data-univer-blank', '');
         });
+    }
+    // Authors pick their own colours, some too pale to read on the white card (a light red, a yellow). Such words take the
+    // app's colour of the same meaning, in the style itself: the editor writes them "!important". Returns what was there,
+    // for the original layout. A coloured background keeps the pair its author chose.
+    function readPale(body) {
+        var changed = [];
+        body.querySelectorAll('[style*="color" i]').forEach(node => {
+            var rgb = /^rgb\((\d+), ?(\d+), ?(\d+)\)$/.exec(node.style.color);
+            if (!rgb || node.closest('a,[style*="background" i],[bgcolor]')) return;
+            var part = rgb.slice(1).map(v => { v = v / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
+            if (1.05 / (.2126 * part[0] + .7152 * part[1] + .0722 * part[2] + .05) >= 4.5) return;
+            var style = node.getAttribute('style'); changed.push([node, style]);
+            node.setAttribute('style', style.replace(/[;\s]*$/, ';') + 'color:var(--u-' + (+rgb[1] > 150 && +rgb[2] < 130 && +rgb[3] < 130 ? 'danger' : 'text') + ')!important');
+        });
+        return changed;
     }
     // The disclosure button: opens or closes the article, animated only for a pointer click.
     function toggleFold(record, event) {
@@ -135,7 +151,7 @@
         markBlank(body);
         button.type = 'button'; button.hidden = true; button.setAttribute('aria-controls', body.id);
         cell.append(body, button);
-        var record = {body, button, row, source:foldSources.get(row) || row};
+        var record = {body, button, row, source:foldSources.get(row) || row, pale:readPale(body)};
         button.addEventListener('click', event => toggleFold(record, event));
         // A keyboard user reaching a link below the preview gets the full article before continuing.
         body.addEventListener('focusin', () => { record.closing = null; window.__univerMotionUI?.stop(body); expanded.set(record.source, true); updateFold(record); });

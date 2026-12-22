@@ -110,7 +110,7 @@
     <string name="open_external">Open in another app</string>
     <string name="share">Share</string>
     <string name="open_folder">Downloads folder</string>
-    <string name="downloads_search">Search by file name or course</string>
+    <string name="downloads_search">Search files or courses</string>
     <string name="clear_search">Clear search</string>
     <string name="filter_all">All</string>
     <string name="filter_images">Images</string>
@@ -293,6 +293,7 @@
     <string name="notices_empty_hint">Questionnaires and site messages that need your answer appear here.</string>
     <string name="notices_checking">Checking the site sections…</string>
     <string name="notice_mark_read">Mark as read: %1$s</string>
+    <string name="notice_open_hint">Tap to open the section</string>
     <string name="notices_new_one">New notification: %1$s</string>
     <string name="notices_new_many">New notifications: %1$d</string>
     <string name="notices_show">Show</string>

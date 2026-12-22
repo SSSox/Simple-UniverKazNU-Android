@@ -11,9 +11,6 @@
             <TextView android:id="@+id/notices_title" android:layout_width="0dp" android:layout_height="wrap_content"
                 android:layout_weight="1" android:text="@string/notices"
                 android:textAppearance="@style/Univer.TextAppearance.SheetTitle" android:textColor="?attr/colorOnSurface" />
-            <com.google.android.material.button.MaterialButton android:id="@+id/notices_read_all"
-                style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/notices_read_all" />
             <com.google.android.material.button.MaterialButton android:id="@+id/notices_refresh"
                 style="@style/Widget.Material3.Button.IconButton" android:layout_width="48dp" android:layout_height="48dp"
                 android:contentDescription="@string/notices_refresh" app:icon="@drawable/ic_refresh"
@@ -24,6 +21,11 @@
             android:textAppearance="?attr/textAppearanceBodyMedium" android:textColor="?attr/colorOnSurfaceVariant" />
         <LinearLayout android:id="@+id/notices_list" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="12dp" android:orientation="vertical" />
+        <!-- Under the list: beside the title it left no room for the word on a narrow phone. -->
+        <com.google.android.material.button.MaterialButton android:id="@+id/notices_read_all"
+            style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_gravity="end" android:minHeight="48dp"
+            android:text="@string/notices_read_all" android:visibility="gone" />
         <LinearLayout android:id="@+id/notices_empty" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center_horizontal" android:orientation="vertical" android:paddingVertical="24dp" android:visibility="gone"
             tools:ignore="UseCompoundDrawables">

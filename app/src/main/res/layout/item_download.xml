@@ -16,7 +16,7 @@
                     android:textColor="?attr/colorOnSurface" />
                 <!-- The course the file came from. -->
                 <TextView android:id="@+id/download_source" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp" android:maxLines="1" android:ellipsize="end"
+                    android:layout_marginTop="2dp" android:maxLines="2" android:ellipsize="end"
                     android:textAppearance="?attr/textAppearanceBodySmall" android:textColor="?attr/colorOnSurfaceVariant" />
                 <TextView android:id="@+id/download_meta" android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:layout_marginTop="1dp" android:maxLines="2" android:ellipsize="end"
