@@ -33,6 +33,14 @@ function at(days, time = '') {
 const titled = (title, body) => `<table class="mt"><tbody><tr class="top"><td class="ct">${title}</td></tr><tr class="mid"><td class="tt">${body}</td></tr></tbody></table>`;
 const none = '<table class="inner"><tbody><tr><th>Название</th></tr><tr class="empty"><td>Нет данных</td></tr></tbody></table>';
 
+const headed = (...names) => `<tbody><tr>${names.map(n => `<th>${n}</th>`).join('')}</tr>`, line = (...cells) => `<tr>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+// What a student reads in a list: the name, its state with the tone of the colour, the line of details, the facts.
+const listed = p => p.all('.univer-pg-rec').map(row => {
+  const said = cell => [cell.getAttribute('data-univer-pg'), cell.getAttribute('data-univer-pg-value') ?? cell.textContent].filter(Boolean).join(' ');
+  const shown = as => Array.from(row.children).filter(c => c.classList.contains('univer-pg-rec-' + as) && !c.classList.contains('univer-pg-source'));
+  return [...shown('title').map(said), ...shown('state').map(c => said(c) + '/' + c.dataset.univerPgTone), shown('meta').map(said).join(' '), ...shown('fact').map(said)].filter(Boolean);
+});
+
 const testRow = (name, kind, from, to, id, status = 'Доступен') => `<tr class="link"><td><div class="full-width"><div>${name}</div><div>${kind}</div><div>РК2 (100)</div>` +
   `<div>Тестов А. А.</div><div>${from} - ${to}</div><div>${status}</div><div><a href="/student/testlist/AttemptList/${id}">Попытки</a></div></div></td></tr>`;
 const testList = rows => titled('Тесты', `<table class="inner"><thead><tr><th><div class="full-width"><div>Дисциплина</div></div></th></tr></thead><tbody>${rows}</tbody></table>`);
@@ -187,6 +195,11 @@ const PAGES = {
     assert.ok(p.q('#frm').closest('tr').classList.contains('univer-pg-source')); assert.equal(p.q('#newMessage').placeholder, 'Текст сообщения');
     assert.equal(p.q('#newMessage').value, '');
   }],
+  appeals: ['/my/appeals/index/', titled('Обращения', `<table class="inner appeals-table">${headed('ID', 'Направление', 'Тип обращения', 'Статус', '')}` +
+    `${line('1042', 'Учебный процесс', 'Предложение', 'На рассмотрении', '<a href="/my/appeals/1042">Открыть</a>')}${line('1007', 'Общежитие', 'Жалоба', 'Рассмотрено', '')}</tbody></table>`), p => {
+    assert.deepEqual(listed(p), [['Учебный процесс', 'На рассмотрении/wait', '№ 1042 · Предложение'], ['Общежитие', 'Рассмотрено/done', '№ 1007 · Жалоба']]);
+    assert.equal(p.q('.univer-pg-rec-act>a').getAttribute('href'), '/my/appeals/1042');
+  }],
   papers: ['/my/docs/', titled('<span><a href="javascript:history.back()">Назад</a></span> / Документы', '<a href="/x.pdf">Правила</a>'), p => assert.equal(p.q('td.ct').getAttribute('data-univer-pg'), 'Документы')],
   ministry: ['/student/monrknews/', titled('Новости', '<table class="up-mon"><tbody><tr class="news"><td><span class="date">5 <b>02.2024</b></span><span>МНВО</span></td><td>Новость</td></tr></tbody></table>'), p =>
     assert.equal(p.q('tr.news>td').getAttribute('data-univer-pg'), '5 февраля 2024 · МНВО')],
@@ -217,7 +230,7 @@ test('every route has a page here', () => {
 
 test('Kazakh and English pages have all their words, and a language change redraws them', () => {
   // These show only the site's own words, dates of any language or the student's data.
-  const sameWords = ['password', 'papers', 'courses'];
+  const sameWords = ['password', 'papers', 'courses', 'appeals'];
   for (const [name, [path, body]] of Object.entries(PAGES)) {
     const p = page(path, body), said = lang => {
       p.apply(lang);
@@ -360,4 +373,105 @@ test('the calendar keeps an event with one date and names only the semesters wit
   p.apply();
   assert.ok(p.all('.univer-pg-line-row b').some(n => n.textContent === 'Начало практики'));
   assert.deepEqual(p.all('.univer-pg-note').map(n => n.textContent), ['2 семестр: даты ещё не опубликованы', '4–5 семестры: даты ещё не опубликованы']); p.close();
+});
+
+test('filled lists: the name first, its state beside it, dates in words, blanks left out; the site keeps its cells', () => {
+  const year = new Date().getFullYear(), filled = (path, title, table) => { const p = page(path, titled(title, table)), site = p.html(); p.apply(); return [p, site]; };
+  const over = ([p, site]) => { const drawn = p.html(); p.apply(); assert.equal(p.html(), drawn); p.release(); assert.equal(p.html(), site); p.close(); };
+  let shown = filled('/student/rating/', 'Опросы', `<table class="inner">${headed('Название', 'Тип', 'Дата начала (дд/мм/гггг)', 'Дата окончания (дд/мм/гггг)')}${line('<a href="/student/rating/7">Условия обучения</a>', 'Анкета', `14/12/${year}`, `30/12/${year}`)}</tbody></table>`);
+  assert.deepEqual(listed(shown[0]), [['Условия обучения', 'до 30 декабря/wait', 'Анкета · с 14 декабря']]); assert.ok(!shown[0].q('.univer-pg-empty')); over(shown);
+
+  shown = filled('/student/practik/indexlist/', 'Практика', `<table class="inner">${headed('Номер группы', 'Тип практики', 'Период прохождения практики', 'Руководитель практики', 'Организация/Тип организации/Руководитель', 'Статус')}` +
+    `${line('3', 'Учебная практика', `24.05.${year + 1} - 12.06.${year + 1}`, 'Тестов А. С.', 'ТОО Пример', 'Не утверждена')}</tbody></table>`);
+  assert.deepEqual(listed(shown[0]), [['Учебная практика', 'Не утверждена/wait', 'Группа: 3', `Период: 24 мая ${year + 1} – 12 июня ${year + 1}`, 'Руководитель: Тестов А. С.', 'Организация: ТОО Пример']]); over(shown);
+
+  shown = filled('/student/advfiles/', 'Файлы', `<table class="inner">${headed('', 'Название файла', 'Описание', 'Тип', 'Язык. гр.', 'Размер', 'Дата загрузки', 'Скачали')}` +
+    `${line('1', '<a href="/student/advfiles/get/5">График.docx</a>', '', 'DOCX', 'рус', '48 Кб', `10.09.${year}`, '97')}</tbody></table>`);
+  assert.deepEqual(listed(shown[0]), [['График.docx', 'DOCX · рус · 48 Кб · 10 сентября · Скачали 97']]); assert.equal(shown[0].q('.univer-pg-rec-title>a').getAttribute('href'), '/student/advfiles/get/5'); over(shown);
+
+  const deal = (...cells) => `<tr><td><div class="full-width">${cells.map(c => `<div>${c}</div>`).join('')}</div></td></tr>`;
+  shown = filled('/student/contract/list/', 'Договоры', '<table class="inner"><thead>' + deal('Название', 'Договор', 'Обязательно', 'Дата создания', 'Договор подписан', '').replace(/td>/g, 'th>') + '</thead><tbody>' +
+    deal('Обучение', '<a href="/c/1">Скачать</a>', 'Да', `01.09.${year}`, 'Да', '') + deal('Общежитие', '<a href="/c/2">Скачать</a>', 'Нет', `14.09.${year}`, 'Нет', '<input type="button" value="Подписать">') + '</tbody></table>');
+  assert.deepEqual(listed(shown[0]), [['Обучение', 'Подписан/done', 'Обязательный · 1 сентября'], ['Общежитие', 'Не подписан/wait', 'Необязательный · 14 сентября']]);
+  // The site's own signing button stays in reach.
+  assert.ok(shown[0].q('input[type=button]').parentElement.classList.contains('univer-pg-rec-act') && !shown[0].q('input[type=button]').closest('.univer-pg-source')); over(shown);
+
+  const p = page('/student/fail/', orders + `<table class="inner univer-app-cards"><tbody><tr class="univer-app-card-section"><th colspan="8">Мои заявки</th></tr>${headed('№ заявки', 'Дисциплина', 'Стоимость', 'Дата подачи заявки', 'Статус', 'Заявление', 'Сумма', '').replace('<tbody>', '')}` +
+    `${line('5012', 'Вторая дисциплина', '150000 тг.', `15.12.${year}`, 'оформлен договор', '<a href="/s/5012">Скачать</a>', '', '')}</tbody></table>`), site = p.html();
+  p.apply(); assert.deepEqual(listed(p), [['Вторая дисциплина', 'оформлен договор/wait', 'Заявка № 5012 · 150\u00a0000 ₸ · подана 15 декабря', 'Заявление: Скачать']]); over([p, site]);
+});
+
+const surveys = rows => titled('Опросы', `<table class="inner">${headed('Название', 'Тип', 'Дата начала (дд/мм/гггг)', 'Дата окончания (дд/мм/гггг)')}${rows}</tbody></table>`);
+test('a survey keeps one Open button under its card, whichever cell holds it, and its dates are still read', () => {
+  const year = new Date().getFullYear(), rt = '<a class="rt" href="/student/rating/7" style="float:right">Открыть </a>', button = '<button class="up-open-row" type="button">Открыть</button>';
+  const row = (a, b) => `<tr class="link" id="7"><td>Условия обучения${a}</td><td>Анкетирование <p style="color:red;">Обязательная</p></td><td>14.12.${year}</td><td>30.12.${year}${b}</td></tr>`;
+  for (const [first, last] of [[rt, button], ['', rt], ['', button], [rt, '']]) {
+    const p = page('/student/rating/', surveys(row(first, last))), site = p.html(); p.apply();
+    const card = p.q('.univer-pg-rec'); assert.ok(card.classList.contains('univer-pg-rec-opens') && !card.classList.contains('univer-pg-rec-whole'));
+    assert.equal(p.q('.univer-pg-rec-state').getAttribute('data-univer-pg-value'), 'до 30 декабря'); assert.ok(!p.q('a.rt,.up-open-row').closest('.univer-pg-source'));
+    p.release(); assert.equal(p.html(), site); p.close();
+  }
+  const css = page('/student/rating/', surveys(row(rt, button))); css.apply(); const sheet = css.q('#univer-pages-style').textContent; css.close();
+  assert.match(sheet, /\.univer-pg-rec-opens:has\(a\.rt\) \.up-open-row \{ display:none!important/); assert.match(sheet, /\.univer-pg-rec-title>a:not\(\.rt\)/);
+  // No end date yet: the button stays, without an empty state behind it.
+  const bare = page('/student/rating/', surveys(`<tr class="link" id="8"><td>Опрос</td><td></td><td></td><td>${button}</td></tr>`)); bare.apply();
+  assert.ok(bare.q('.up-open-row').parentElement.classList.contains('univer-pg-rec-bare') && !bare.q('.up-open-row').closest('.univer-pg-source')); bare.close();
+});
+
+test('dates of a list: the American form of the English pages, times, periods, and a text that says more stays', () => {
+  const year = new Date().getFullYear(), until = (text, lang) => { const p = page('/student/rating/', surveys(line('Survey', 'Form', '', text))); p.apply(lang); const v = p.q('.univer-pg-rec-state').getAttribute('data-univer-pg-value'); p.close(); return v; };
+  assert.equal(until(`12/14/${year} 1:30:00 PM`, 'en'), 'until December 14, 13:30'); assert.equal(until(`12/10/${year} 12:00:00 AM`, 'en'), 'until December 10');
+  assert.equal(until(`30/12/${year}`, 'en'), 'until December 30'); assert.equal(until(`30/12/${year} 18:00`, 'ru'), 'до 30 декабря, 18:00');
+  for (const text of [`30/12/${year} (продлено)`, `31/02/${year}`, 'позже']) assert.equal(until(text, 'ru'), null);
+  const period = text => { const p = page('/student/practik/indexlist/', titled('Практика', `<table class="inner">${headed('Группа', 'Тип', 'Период', 'Руководитель', 'Организация', 'Статус')}${line('3', 'Учебная', text, '', '', 'Утверждена')}</tbody></table>`)); p.apply(); const v = p.all('.univer-pg-rec-fact')[1].getAttribute('data-univer-pg-value'); p.close(); return v; };
+  const next = `24 мая ${year + 1} – 12 июня ${year + 1}`;
+  for (const text of [`24.05.${year + 1} - 12.06.${year + 1}`, `24.05.${year + 1} 0:00:00 - 12.06.${year + 1} 0:00:00`, `с 24.05.${year + 1} по 12.06.${year + 1}`, `5/24/${year + 1} - 6/12/${year + 1}`]) assert.equal(period(text), next, text);
+  assert.equal(period(`с 24.05.${year + 1}, 4 недели`), null);
+});
+
+test('the English pages with slashes in their dates read like the ones with dots', () => {
+  const american = html => html.replace(/(\d{2})\.(\d{2})\.(\d{4})(?: (\d{2}):(\d{2}))?/g, (_, d, m, y, h, i) => `${+m}/${+d}/${y} ${h ? `${h % 12 || 12}:${i}:00 ${h < 12 ? 'AM' : 'PM'}` : '12:00:00 AM'}`);
+  const british = html => html.replace(/(\d{2})\.(\d{2})\.(\d{4})/g, '$1/$2/$3');
+  const calendar = titled('Calendar', '<a href="#sem_1">1</a>') + semester(1, event('Classes', 15, at(-10), at(10)) + event('Midterm', 1, at(12), at(18)));
+  const tests = testList(testRow('Algebra', 'Test', at(-1, '09:00'), at(1, '18:00'), 1) + testRow('Physics', 'Test', at(3, '13:30'), at(4, '18:00'), 2));
+  for (const [path, body, view] of [['/student/academcalendar/', calendar, '.univer-pg-view'], ['/student/testlist/', tests, '.univer-pg-view']]) {
+    const read = form => { const p = page(path, form(body)); p.apply('en'); const v = p.all(view).map(n => n.textContent); p.close(); return v; };
+    const dots = read(html => html); assert.ok(dots.length && dots.join('').length > 40, path); assert.deepEqual(read(american), dots); assert.deepEqual(read(british), dots);
+  }
+});
+
+test('a state is green only when the thing is done, in three languages', () => {
+  const tone = text => { const p = page('/my/appeals/index/', titled('Обращения', `<table class="inner appeals-table">${headed('ID', 'Направление', 'Тип', 'Статус', '')}${line('1', 'Учёба', 'Жалоба', text, '')}</tbody></table>`)); p.apply(); const v = p.q('.univer-pg-rec-state').dataset.univerPgTone; p.close(); return v; };
+  for (const text of ['Рассмотрено', 'Утверждена', 'Бекітілген', 'Қабылданды', 'Аяқталды', 'Completed', 'Approved']) assert.equal(tone(text), 'done', text);
+  for (const text of ['Не утверждена', 'Будет рассмотрено', 'На рассмотрении', 'Бекітілмеген', 'Қабылданбады', 'Аяқталмаған', 'Incomplete', 'Not approved']) assert.equal(tone(text), 'wait', text);
+  for (const text of ['Отклонено', 'Аннулирована, не оплачена', 'Rejected']) assert.equal(tone(text), 'fail', text);
+});
+
+test('a list that changes shape after an update goes back to the site\'s table whole; its links stay in reach', () => {
+  const p = page('/student/rating/', surveys(line('Опрос', 'Анкета', '', '-'))), table = p.q('table.inner'), site = table.outerHTML; p.apply();
+  assert.ok(p.q('.univer-pg-rec') && table.querySelector('tr').classList.contains('univer-pg-source'));
+  const extra = table.ownerDocument.createElement('tr'); extra.innerHTML = '<td colspan="4">Страница 1</td>'; table.tBodies[0].appendChild(extra); p.apply();
+  extra.remove(); assert.equal(table.outerHTML, site); p.close();
+  const total = page('/student/rating/', titled('Опросы', `<table class="inner">${headed('Название', 'Тип', 'Начало', 'Конец')}${line('Опрос', 'Анкета', '', '')}</tbody><tfoot>${line('Итого', '1', '', '')}</tfoot></table>`)); total.apply(); assert.ok(!total.q('.univer-pg-rec')); total.close();
+  const sorted = page('/student/rating/', titled('Опросы', `<table class="inner">${headed('<a href="?sort=1">Название</a>', 'Тип', 'Начало', 'Конец')}${line('Опрос', 'Анкета', '', '')}</tbody></table>`)); sorted.apply(); assert.ok(!sorted.q('.univer-pg-rec')); sorted.close();
+  // The name's link covers the card only when it is the one thing to press.
+  const file = (note, whole) => { const f = page('/student/advfiles/', titled('Файлы', `<table class="inner">${headed('', 'Файл', 'Описание', 'Тип', 'Язык', 'Размер', 'Дата', 'Скачали')}${line('1', '<a href="/f/5">График</a>', note, 'DOCX', '–', '—', '', '')}</tbody></table>`)); f.apply();
+    assert.equal(f.q('.univer-pg-rec').classList.contains('univer-pg-rec-whole'), whole); assert.deepEqual(listed(f), [['График', 'DOCX']]); f.close(); };
+  file('О сессии', true); file('Подробнее <a href="/about">здесь</a>', false);
+});
+
+test('a list with a field to fill in, a nameless row or another width stays as it was', () => {
+  const heads = ['Название', 'Тип', 'Дата начала', 'Дата окончания'];
+  for (const row of [line('<input type="text">Опрос', 'Анкета', '', ''), line('', 'Анкета', '', ''), line('Опрос', 'Анкета')]) {
+    const p = page('/student/rating/', titled('Опросы', `<table class="inner">${headed(...heads)}${line('Опрос', 'Анкета', '', '')}${row}</tbody></table>`)); p.apply();
+    assert.ok(!p.q('.univer-pg-recs,.univer-pg-rec')); p.close();
+  }
+});
+
+test('letters of the inbox are cards, and the sender chosen by the site still hides the others', () => {
+  const mail = (who, hidden) => `<tr class="message ${who}"${hidden ? ' style="display: none;"' : ''}><td><div class="inf"><span class="date">21.12.2020 9:05:10</span></div></td><td>Текст ${who}</td></tr>`;
+  const p = page('/my/messages/index/', titled('Сообщения', `<div id="inbox"><table class="inner"><tbody>${mail(1)}${mail(2, true)}</tbody></table></div>`)), site = p.html(); p.apply();
+  assert.ok(p.q('#inbox table').classList.contains('univer-pg-letters')); assert.equal(p.q('.date').getAttribute('data-univer-pg'), '21 декабря 2020, 09:05'); assert.ok(!p.q('.univer-pg-inbox'));
+  assert.match(p.q('#univer-pages-style').textContent, /tr\.message:is\(\[style\*="display: none"\],\[style\*="display:none"\]\) \{ ?display:none!important/);
+  p.release(); assert.equal(p.html(), site); p.close();
 });

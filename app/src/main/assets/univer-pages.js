@@ -42,6 +42,7 @@
             apply:'Подать заявку: ', myRequests:function (n) { return 'Мои заявки · ' + n; }, noRequests:'Заявок пока нет', noRequestsNote:'Выберите услугу, и заявка появится здесь.', toServices:'Выбрать услугу',
             download:'Скачать: ', created:'Подана ', progress:'Ход заявки', filled:'Данные заявки', waiting:'Ещё не выполнено',
             wifi:'Wi-Fi и печать', noPractice:'Практики в этом семестре нет', open:'Открыть', help:'Инструкция', noContracts:function (year) { return 'За ' + year + ' учебный год договоров нет'; }, noContractsYear:'Договоров за этот год нет', otherYears:'Соседние годы открываются кнопками выше.',
+            group:'Группа', period:'Период', lead:'Руководитель', place:'Организация', lang:'Язык', request:'Заявка', signed:'Подписан', unsigned:'Не подписан', needed:'Обязательный', optional:'Необязательный',
             advisorFiles:'Файлы эдвайзера', noAdvisorFiles:'Эдвайзер ещё ничего не выложил', noAdvisorFilesNote:'Файлы от эдвайзера появятся здесь.', surveys:'Анкеты', noSurveys:'Сейчас анкет нет', noSurveysNote:'Когда университет откроет опрос, он появится здесь.',
             noInbox:'Входящих сообщений нет', noOutbox:'Вы ещё ничего не отправляли', writeTo:'Кому написать', chooseFirst:'Сначала выберите категорию выше', messageText:'Текст сообщения',
             lectures:'лекции', seminars:'семинары', labs:'лабораторные', stateExam:'Госэкзамен', byChoice:'По выбору', current:'Сейчас'
@@ -71,6 +72,7 @@
             apply:'Өтінім беру: ', myRequests:function (n) { return 'Менің өтінімдерім · ' + n; }, noRequests:'Өтінімдер әлі жоқ', noRequestsNote:'Қызметті таңдаңыз, өтінім осында шығады.', toServices:'Қызметті таңдау',
             download:'Жүктеп алу: ', created:'Берілген күні: ', progress:'Өтінім барысы', filled:'Өтінім деректері', waiting:'Әлі орындалмаған',
             wifi:'Wi-Fi және басып шығару', noPractice:'Бұл семестрде практика жоқ', open:'Ашу', help:'Нұсқаулық', noContracts:function (year) { return year + ' оқу жылында келісімшарт жоқ'; }, noContractsYear:'Бұл жылы келісімшарт жоқ', otherYears:'Көрші жылдар жоғарыдағы батырмалармен ашылады.',
+            group:'Топ', period:'Кезеңі', lead:'Жетекші', place:'Ұйым', lang:'Тіл', request:'Өтінім', signed:'Қол қойылған', unsigned:'Қол қойылмаған', needed:'Міндетті', optional:'Міндетті емес',
             advisorFiles:'Эдвайзер файлдары', noAdvisorFiles:'Эдвайзер әлі ештеңе жүктемеген', noAdvisorFilesNote:'Эдвайзердің файлдары осында шығады.', surveys:'Сауалнамалар', noSurveys:'Қазір сауалнама жоқ', noSurveysNote:'Университет сауалнама ашқанда, ол осында шығады.',
             noInbox:'Кіріс хабарлама жоқ', noOutbox:'Сіз әлі ештеңе жібермедіңіз', writeTo:'Кімге жазу', chooseFirst:'Алдымен жоғарыдан санатты таңдаңыз', messageText:'Хабарлама мәтіні',
             lectures:'дәріс', seminars:'семинар', labs:'зертханалық', stateExam:'Мемлекеттік емтихан', byChoice:'Таңдау бойынша', current:'Қазір'
@@ -100,6 +102,7 @@
             apply:'Apply: ', myRequests:function (n) { return 'My requests · ' + n; }, noRequests:'No requests yet', noRequestsNote:'Choose a service and the request appears here.', toServices:'Choose a service',
             download:'Download: ', created:'Sent on ', progress:'Progress', filled:'Request details', waiting:'Not done yet',
             wifi:'Wi-Fi and printing', noPractice:'No practice this semester', open:'Open', help:'Instructions', noContracts:function (year) { return 'No contracts for ' + year; }, noContractsYear:'No contracts for this year', otherYears:'The buttons above open other years.',
+            group:'Group', period:'Period', lead:'Supervisor', place:'Organization', lang:'Language', request:'Request', signed:'Signed', unsigned:'Not signed', needed:'Required', optional:'Optional',
             advisorFiles:'Advisor files', noAdvisorFiles:'Your advisor has not shared anything yet', noAdvisorFilesNote:'Files from your advisor will appear here.', surveys:'Surveys', noSurveys:'No surveys right now', noSurveysNote:'When the university opens a survey, it appears here.',
             noInbox:'No incoming messages', noOutbox:'You have not sent anything yet', writeTo:'Who to write to', chooseFirst:'Choose a category above first', messageText:'Message text',
             lectures:'lectures', seminars:'seminars', labs:'labs', stateExam:'State exam', byChoice:'Elective', current:'Now'
@@ -212,13 +215,19 @@
         box.append(button, body); return box;
     }
 
-    function when(text) {
-        var m = /(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(text || '');
-        return m ? new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : null;
-    }
+    // The site prints "14.12.2026 13:30"; its English pages print "14/12/2026 13:30" on one visit and "12/14/2026 1:30:00 PM"
+    // on another. The month leads in the form that says AM or PM, and where the second number is no month. A date no
+    // calendar has is left out.
+    var STAMP = /(?<!\d)(?:(\d{2})\.(\d{2})|(\d{1,2})\/(\d{1,2}))[./](\d{4})(?!\d)(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*([AP])M(?![A-Za-z]))?)?/gi;
     function moments(text) {
-        return (text.match(/\d{2}\.\d{2}\.\d{4}(?:\s+\d{1,2}:\d{2})?/g) || []).map(when);
+        var found = Array.from((text || '').matchAll(STAMP)), american = found.some(function (m) { return m[3] && (m[8] || +m[4] > 12); });
+        return found.map(function (m) {
+            var day = +(m[1] || m[american ? 4 : 3]), month = +(m[2] || m[american ? 3 : 4]), hour = +(m[6] || 0);
+            if (m[8]) hour = hour % 12 + (/p/i.test(m[8]) ? 12 : 0);
+            var date = new Date(+m[5], month - 1, day, hour, +(m[7] || 0)); return date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+        }).filter(Boolean);
     }
+    function when(text) { return moments(text)[0] || null; }
     function hhmm(date) { return String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0'); }
     function midnight(date) { var d = new Date(date); d.setHours(0, 0, 0, 0); return d; }
     function dayDistance(date) { return Math.round((midnight(date) - midnight(new Date())) / 86400000); }
@@ -723,9 +732,11 @@
             assign(link, 'aria-label', words().apply + clean(name));
         });
     }
+    // A refusal first; then what is not done or only ahead ("не утверждена", "бекітілмеген", "incomplete"); then what is done.
     function toneOf(status) {
-        return /отклон|отказ|аннул|бас тарт|қайтар|reject|declin|cancel/i.test(status) ? 'fail' :
-            /заверш|выполнен|готов|выдан|принят|утвержд|отправлен|аяқта|орындалды|дайын|қабылда|бекіт|жібер|complete|done|ready|issued|accept|approv|sent/i.test(status) ? 'done' : 'wait';
+        return /отклон|отказ|аннул|бас тарт|қайтар|reject|declin|cancel/i.test(status) && !/(^|\s)(не|not)\s+\S*(отклон|отказ|аннул|reject|declin|cancel)/i.test(status) ? 'fail' :
+            /(^|\s)(не|емес|not|будет|болады|pending)(\s|$)|will be|[мбп][еа](ген|ған|ді|ды|йді|йды)(\s|$)|(^|\s)(in|un)(complete|approved|signed|sent|issued)/i.test(status) ? 'wait' :
+            /заверш|выполнен|готов|выдан|принят|утвержд|отправлен|рассмотрен(о|а|ы)?(\s|$)|аяқта|орындалды|дайын|қабылда|бекіт|жібер|қаралды|complete|done|ready|issued|accept|approv|sent|reviewed/i.test(status) ? 'done' : 'wait';
     }
     function chip(text, tone) { var node = el('span', 'univer-pg-chip', text); if (tone) node.dataset.tone = tone; return node; }
     function moment(date) { return dayName(date) + (date.getFullYear() === new Date().getFullYear() ? '' : ' ' + date.getFullYear()) + ', ' + hhmm(date); }
@@ -825,7 +836,7 @@
                 }
                 else if (!p) { if (said) notes.push(said); }
                 else if (BLANK.test(p[1])) return;
-                else if (!info.at && /^\d{2}\.\d{2}\.\d{4}/.test(p[1])) info.at = when(p[1]);
+                else if (!info.at && /^\d{1,2}[./]\d{1,2}[./]\d{4}/.test(p[1])) info.at = when(p[1]);
                 else if (!info.who) info.who = p[1];
                 else notes.push(p.join(': '));
             });
@@ -886,6 +897,66 @@
         view(name, title + '|' + (note || ''), [holder], function (node) { holder.before(node); }, function (node) { node.appendChild(emptyState(title, note)); });
         return true;
     }
+    // A list the student only reads, restyled where it stands: the name first, its state beside it, the rest as short
+    // facts. Every cell, link and handler stays the site's. Columns are read by position, the same in every language; a
+    // list of another width, or one with a field to fill in, stays as the layout drew it.
+    // Roles: title, state, number (the row's own number), text, meta (one line for all), fact (a line of its own), act.
+    var RECORD_ROLES = ['title', 'state', 'text', 'meta', 'fact', 'act'], CONTROLS = 'a[href],input:not([type=hidden]),button,select';
+    // The site's "Открыть" beside a survey's name and the button the polish adds to such a row: one button under the card.
+    function opener(node) { return node.nodeType === 1 && node.matches('a.rt,.up-open-row'); }
+    function saidIn(cell) { return clean(Array.from(cell.childNodes).filter(function (n) { return !opener(n); }).map(function (n) { return n.textContent; }).join(' ')); }
+    function unlist(table) {
+        if (!table.classList.contains('univer-pg-recs')) return;
+        unmark(table, 'univer-pg-recs'); unmark(holderOf(table), 'univer-pg-flat');
+        table.querySelectorAll('*').forEach(function (node) {
+            ['univer-pg-source', 'univer-pg-rec', 'univer-pg-rec-opens', 'univer-pg-rec-whole', 'univer-pg-rec-bare'].concat(RECORD_ROLES.map(function (as) { return 'univer-pg-rec-' + as; })).forEach(function (name) { unmark(node, name); });
+            if (labels.has(node)) { unlabel(node); labels.delete(node); }
+        });
+        attributes = attributes.filter(function (a) { if (a[1] !== 'data-univer-pg-tone' || !table.contains(a[0])) return true; restore(a); return false; });
+    }
+    function records(table, roles, parts) {
+        if (!table) return false;
+        var cut = parts || function (row) { return Array.from(row.cells); }, rows = ownRows(table);
+        var head = rows.filter(function (r) { return r.querySelector('th') && cut(r).length === roles.length; }).pop(), heads = head ? cut(head).map(clean) : [];
+        var items = head ? rows.slice(rows.indexOf(head) + 1) : [], name = roles.findIndex(function (r) { return r.as === 'title'; });
+        // A total under the list and headings that do something (sorting) have no place in the cards.
+        if (!items.length || table.tFoot || head.querySelector(CONTROLS) || !items.every(function (r) {
+            return !r.classList.contains('empty') && !r.querySelector('th,select,textarea,input:not([type=hidden],[type=button],[type=submit],[type=image])') && cut(r).length === roles.length && !!saidIn(cut(r)[name]);
+        })) { unlist(table); return false; }
+        mark(table, 'univer-pg-recs'); mark(holderOf(table), 'univer-pg-flat'); mark(head, 'univer-pg-source');
+        items.forEach(function (row, order) {
+            var cells = cut(row), first = true, card = parts ? cells[0].parentElement : row, controls = row.querySelectorAll(CONTROLS); mark(card, 'univer-pg-rec');
+            if (row.querySelector('a.rt,.up-open-row')) mark(card, 'univer-pg-rec-opens'); else unmark(card, 'univer-pg-rec-opens');
+            // The whole card is the name's link only when nothing else in it can be pressed.
+            if (controls.length === 1 && controls[0].parentElement === cells[name] && !opener(controls[0])) mark(card, 'univer-pg-rec-whole'); else unmark(card, 'univer-pg-rec-whole');
+            cells.forEach(function (cell, i) {
+                var role = roles[i], text = saidIn(cell), opens = Array.from(cell.children).some(opener), live = Array.from(cell.querySelectorAll(CONTROLS + ',img')).some(function (n) { return !opener(n); });
+                var reading = role.read && Array.from(cell.children).every(opener) ? role.read(text) || undefined : undefined;
+                RECORD_ROLES.forEach(function (as) { if (as === role.as) mark(cell, 'univer-pg-rec-' + as); else unmark(cell, 'univer-pg-rec-' + as); });
+                var blank = !live && (/^[-–—]?$/.test(text) || role.as === 'number' && text === String(order + 1));
+                if (blank && !opens) mark(cell, 'univer-pg-source'); else unmark(cell, 'univer-pg-source');
+                if (blank && opens) mark(cell, 'univer-pg-rec-bare'); else unmark(cell, 'univer-pg-rec-bare');
+                if (role.as === 'state') assign(cell, 'data-univer-pg-tone', role.tone ? role.tone(text) : toneOf(text));
+                var caption = role.name === undefined ? heads[i].replace(/\s*\(.*\)$/, '') : role.name;
+                if (role.as === 'meta') { caption = [first ? '' : '·', caption].filter(Boolean).join(' '); if (!blank) first = false; }
+                label(cell, /^(title|state|text|act)$/.test(role.as) ? '' : caption && role.as !== 'meta' ? caption + ':' : caption, reading);
+            });
+        });
+        return true;
+    }
+    // "14.12.2026" reads as "14 декабря", "14.12.2026 18:00" as "14 декабря, 18:00"; another year is named. A text that says
+    // anything besides its dates stays as the site wrote it.
+    function dayText(date) { return dayName(date) + (date.getFullYear() === new Date().getFullYear() ? '' : ' ' + date.getFullYear()) + (date.getHours() || date.getMinutes() ? ', ' + hhmm(date) : ''); }
+    function besides(text) { return clean((text || '').replace(STAMP, ' ')); }
+    function dated(text) { var dates = moments(text); return dates.length === 1 && !besides(text) ? dayText(dates[0]) : ''; }
+    function datedSpan(text) { var dates = moments(text); return dates.length === 2 && /^([-–—]|с по|from to)?$/i.test(besides(text)) ? dates.map(dayText).join(' – ') : ''; }
+    function yes(text) { return /^(да|иә|ия|yes)$/i.test(text) ? 1 : /^(нет|жоқ|no)$/i.test(text) ? -1 : 0; }
+    // The student's requests under the debts, FX and GPA lists.
+    function applications() {
+        var w = words(), table = Array.from(document.querySelectorAll('#l4 table.inner.univer-app-cards')).find(function (t) { return !t.closest('form#order_add'); });
+        var sum = function (text) { return price(text); };
+        records(table, [{as:'meta', name:w.request + ' №'}, {as:'title'}, {as:'meta', name:'', read:sum}, {as:'meta', name:w.created.trim().toLowerCase(), read:dated}, {as:'state'}, {as:'fact'}, {as:'fact', read:sum}, {as:'act'}]);
+    }
     // The page's own title: the site also leaves panels with an empty one.
     function heading() { return Array.from(document.querySelectorAll('#l4 table.mt>tbody>tr.top>td.ct')).find(function (cell) { return !!clean(cell); }); }
     function rename(node, text) { if (!node) return; label(node, text); mark(node, 'univer-pg-reads-end'); }
@@ -902,6 +973,7 @@
     function practice() {
         var w = words(), table = document.querySelector('#l4 .univer-app-table-scroll table.mt table.inner') || document.querySelector('#l4 table.mt table.inner'), panel = table && table.closest('table.mt');
         if (!panel) return;
+        records(table, [{as:'fact', name:w.group}, {as:'title'}, {as:'fact', name:w.period, read:datedSpan}, {as:'fact', name:w.lead}, {as:'fact', name:w.place}, {as:'state'}]);
         var none = nothing('practice', table, w.noPractice, shownTerm()), heads = ownRows(panel).filter(function (r) { return r.classList.contains('top'); });
         if (none && heads[1]) mark(heads[1], 'univer-pg-source'); else if (heads[1]) unmark(heads[1], 'univer-pg-source');
         document.querySelectorAll('#l4 .up-doc>a.up-doc-link').forEach(function (a) { label(a, w.open); mark(a, 'univer-pg-reads'); var name = a.parentElement.querySelector('b'); if (name) assign(a, 'aria-label', w.open + ': ' + clean(name)); });
@@ -910,15 +982,22 @@
     function contracts() {
         var w = words(), before = /-(\d{4})/.exec(clean(document.getElementById('prevSemButton'))), after = /(\d{4})-/.exec(clean(document.getElementById('nextSemButton')));
         var year = before && after && +after[1] === +before[1] + 1 ? before[1] + '–' + after[1] : '';
-        nothing('contracts', document.querySelector('#l4 td.tt table.inner'), year ? w.noContracts(year) : w.noContractsYear, w.otherYears);
+        var table = document.querySelector('#l4 td.tt table.inner');
+        nothing('contracts', table, year ? w.noContracts(year) : w.noContractsYear, w.otherYears);
+        records(table, [{as:'title'}, {as:'act'}, {as:'meta', name:'', read:function (text) { return [w.optional, '', w.needed][yes(text) + 1]; }}, {as:'meta', name:'', read:dated},
+            {as:'state', read:function (text) { return [w.unsigned, '', w.signed][yes(text) + 1]; }, tone:function (text) { return yes(text) > 0 ? 'done' : 'wait'; }}, {as:'act'}],
+            function (row) { var box = row.querySelector('.full-width'); return box ? Array.from(box.children) : []; });
     }
     function advisorFiles() {
         var w = words(); rename(heading(), w.advisorFiles);
-        nothing('advisor-files', document.querySelector('#l4 td.tt table.inner'), w.noAdvisorFiles, w.noAdvisorFilesNote);
+        var table = document.querySelector('#l4 td.tt table.inner'); nothing('advisor-files', table, w.noAdvisorFiles, w.noAdvisorFilesNote);
+        records(table, [{as:'number', name:''}, {as:'title'}, {as:'text'}, {as:'meta', name:''}, {as:'meta', name:''}, {as:'meta', name:''}, {as:'meta', name:'', read:dated}, {as:'meta'}]);
     }
     function surveys() {
         var w = words(); rename(heading(), w.surveys);
-        var none = nothing('surveys', document.querySelector('#l4 td.tt table.inner'), w.noSurveys, w.noSurveysNote), root = document.documentElement;
+        var table = document.querySelector('#l4 td.tt table.inner'), none = nothing('surveys', table, w.noSurveys, w.noSurveysNote), root = document.documentElement;
+        records(table, [{as:'title'}, {as:'meta', name:''}, {as:'meta', name:'', read:function (text) { var day = dated(text); return day && w.from(day); }},
+            {as:'state', read:function (text) { var day = dated(text); return day && w.until(day); }, tone:function () { return 'wait'; }}]);
         if (none) mark(root, 'univer-pg-none'); else unmark(root, 'univer-pg-none');
     }
     function advisor() {
@@ -928,6 +1007,7 @@
     function messages() {
         var w = words(), filter = document.querySelector('#l4 form#frm');
         nothing('inbox', document.querySelector('#l4 #inbox table.inner'), w.noInbox); nothing('outbox', document.querySelector('#l4 #outbox table.inner'), w.noOutbox);
+        letters();
         // A choice of one ("Все") is not a choice.
         var row = filter && filter.closest('tr'), selects = filter ? Array.from(filter.querySelectorAll('select')) : [];
         if (row && selects.length) { if (selects.every(function (s) { return s.options.length < 2; })) mark(row, 'univer-pg-source'); else unmark(row, 'univer-pg-source'); }
@@ -936,6 +1016,9 @@
         if (says && who && who.value === '-1' && boxes.length === 1) { label(says, w.chooseFirst); mark(says, 'univer-pg-reads'); mark(boxes[0], 'univer-pg-source'); }
         else { unread(says); boxes.forEach(function (box) { unmark(box, 'univer-pg-source'); }); }
         assign(document.querySelector('#l4 textarea#newMessage'), 'placeholder', w.messageText);
+    }
+    function appeals() {
+        records(document.querySelector('#l4 table.appeals-table'), [{as:'meta', name:'№'}, {as:'title'}, {as:'meta', name:''}, {as:'state'}, {as:'act'}]);
     }
     function papers() {
         var title = heading(), back = title && title.querySelector('a[href^="javascript"]'); if (!back) return;
@@ -972,7 +1055,7 @@
         [/^\/student\/myschedule(\/\d+\/\d+)?\/?$/i, 'schedule', schedule],
         [/^\/student\/testlist(\/|$)/i, 'tests', tests],
         [/^\/student\/academcalendar(\/|$)/i, 'calendar', calendar],
-        [/^\/student\/(fail|failfx|gpaincrease)(\/|$)/i, 'orders', orders],
+        [/^\/student\/(fail|failfx|gpaincrease)(\/|$)/i, 'orders', function () { orders(); applications(); }],
         [/^\/student\/educplan(\/|$)/i, 'plan', plan],
         [/^\/student\/profile(\/|$)/i, 'profile', profile],
         [/^\/student\/mydata(\/|$)/i, 'mydata', mydata],
@@ -987,6 +1070,7 @@
         [/^\/student\/rating\/?$/i, 'surveys', surveys],
         [/^\/student\/advicer(\/|$)/i, 'advisor', advisor],
         [/^\/my\/messages(\/|$)/i, 'messages', messages],
+        [/^\/my\/appeals(\/|$)/i, 'appeals', appeals],
         [/^\/my\/(docs|faq)(\/|$)/i, 'papers', papers],
         [/^\/student\/monrknews(\/|$)/i, 'ministry', ministry],
         [/^\/student\/discussion\/task\/preview(\/|$)/i, 'letters', letters]
@@ -1225,12 +1309,49 @@ ${P} #l4 table.up-mon tr.univer-pg-release>td.univer-pg-reads>* { display:none; 
 ${P} #l4 table.up-mon tr.univer-pg-release>td.univer-pg-reads::before { content:attr(data-univer-pg); display:block; width:auto; color:var(--u-muted); font-size:var(--u-fs-meta); font-weight:400; line-height:1.4; }
 
 /* The letters under a task. */
+/* Lists the student only reads: the name, its state, one line of details, the rest under them. */
+${P} #l4 table.univer-pg-recs, ${P} #l4 table.univer-pg-recs>tbody { display:block; width:100%; min-width:0; margin:0; border:0; background:none; box-shadow:none; zoom:1; }
+${P} #l4 table.univer-pg-recs>thead, ${P} #l4 table.univer-pg-recs tr.univer-pg-source { display:none; }
+${P} #l4 table.univer-pg-recs>tbody>tr:not(.univer-pg-source,.univer-pg-rec), ${P} #l4 table.univer-pg-recs>tbody>tr:not(.univer-pg-rec)>:is(td,th) { display:block; width:100%; margin:0; padding:0; border:0; background:none; box-shadow:none; }
+${P} #l4 table.univer-pg-recs>tbody>tr.univer-app-card-section>th { padding:12px 0 8px; color:var(--u-ink); font-size:var(--u-fs-section); font-weight:600; line-height:1.3; text-align:start; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec { position:relative; display:flex; flex-flow:row wrap; align-items:flex-start; gap:6px 8px; box-sizing:border-box; width:100%; margin:0 0 8px; padding:14px 16px; border:1px solid var(--u-line); border-radius:14px; background:var(--u-surface); box-shadow:none; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>* { display:block; flex:0 1 auto; order:3; width:auto; min-width:0; max-width:100%; min-height:0; margin:0; padding:0; border:0; background:none; box-shadow:none; color:var(--u-muted); font-size:var(--u-fs-meta); font-weight:400; line-height:1.45; text-align:start; white-space:normal; overflow-wrap:anywhere; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>.univer-pg-source { display:none; }
+/* The details start on their own line, however short the name is. */
+${P} #l4 table.univer-pg-recs .univer-pg-rec::before { content:''; display:block; flex:0 0 100%; order:2; height:0; margin:0 0 -6px; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>*::before, ${P} #l4 table.univer-pg-recs .univer-pg-rec>*::after { content:none; display:none; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>.univer-pg-rec-title { flex:1 1 0; order:1; min-width:58%; color:var(--u-ink); font-size:var(--u-fs-strong); font-weight:600; line-height:1.35; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec-title>a:not(.rt) { display:inline; min-height:0; padding:0; border:0; background:none; color:var(--u-brand); font:inherit; text-decoration:none; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec-whole .univer-pg-rec-title>a::after { content:''; position:absolute; inset:0; border-radius:14px; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>.univer-pg-rec-state { display:inline-flex; order:1; align-items:center; min-height:24px; padding:0 8px; border-radius:6px; background:var(--u-brand-soft); color:var(--u-brand-strong); font-size:var(--u-fs-caption); font-weight:500; line-height:1.2; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>.univer-pg-rec-state[data-univer-pg-tone=done] { background:var(--u-teal-soft); color:var(--u-teal); }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>.univer-pg-rec-state[data-univer-pg-tone=fail] { background:var(--u-danger-soft); color:var(--u-danger); }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>.univer-pg-rec-text { flex-basis:100%; color:var(--u-text); }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>.univer-pg-rec-fact { flex-basis:100%; order:4; color:var(--u-text); }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>:is(.univer-pg-rec-meta,.univer-pg-rec-fact):not([data-univer-pg=""])::before { content:attr(data-univer-pg) ' '; display:inline; color:var(--u-muted); font-size:var(--u-fs-meta); font-weight:400; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>[data-univer-pg-value] { font-size:0; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>[data-univer-pg-value]::after { content:attr(data-univer-pg-value); display:inline; font-size:var(--u-fs-meta); }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>.univer-pg-rec-state[data-univer-pg-value]::after { font-size:var(--u-fs-caption); }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>.univer-pg-rec-act { flex-basis:100%; order:5; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>:is(.univer-pg-rec-act,.univer-pg-rec-fact) a { display:inline-flex; align-items:center; min-height:44px; margin:2px 0 0; padding:0 16px; border:1px solid var(--u-brand-line); border-radius:10px; background:var(--u-surface); color:var(--u-brand); font-size:var(--u-fs-meta); font-weight:500; text-decoration:none; }
+/* A survey: one button across the card's foot, whichever cell holds it. */
+${P} #l4 table.univer-pg-recs .univer-pg-rec-opens { padding-bottom:70px; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec>.univer-pg-rec-bare { display:contents; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec-opens :is(a.rt,.up-open-row) { position:absolute; inset:auto 16px 14px; display:flex; float:none; align-items:center; justify-content:center; box-sizing:border-box; width:auto; min-height:44px; margin:0; padding:0 16px; border:0; border-radius:10px; background:var(--u-brand-fill,var(--u-brand)); color:#fff; font:600 var(--u-fs-body)/1.2 var(--u-font); text-decoration:none; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec-opens:has(a.rt) .up-open-row { display:none; }
+${P} #l4 table.univer-pg-recs .univer-pg-rec-meta>p { display:inline; margin:0 0 0 4px; font:inherit; }
+/* A row the site's own filter hides stays hidden. */
+${P} #l4 table.univer-pg-recs>tbody>tr:is([style*="display: none"],[style*="display:none"]) { display:none; }
+/* The mail boxes scroll with the page, not inside it. */
+${P}.univer-pg-page-messages #l4 :is(#inbox,#outbox) { height:auto; max-height:none; overflow:visible; }
 ${P} #l4 .univer-pg-letters-box { overflow:visible; padding:0; border:0; background:none; box-shadow:none; }
 ${P} #l4 table.univer-pg-letters, ${P} #l4 table.univer-pg-letters>tbody { display:block; width:100%; min-width:0; border:0; background:none; zoom:1; }
 ${P} #l4 table.univer-pg-letters>tbody>tr.message { display:block; margin:0 0 8px; padding:14px 16px; border:1px solid var(--u-line); border-radius:14px; background:var(--u-surface); }
+${P} #l4 table.univer-pg-letters>tbody>tr.message:is([style*="display: none"],[style*="display:none"]) { display:none; }
 ${P} #l4 table.univer-pg-letters>tbody>tr.message[data-univer-pg-from=student] { border-color:var(--u-brand-line); background:var(--u-brand-soft); }
-${P} #l4 table.univer-pg-letters>tbody>tr.message>td { display:block; width:auto; min-width:0; max-width:none; padding:0; border:0; background:none; color:var(--u-text); font-size:var(--u-fs-body); line-height:1.5; text-align:start; white-space:normal; }
+${P} #l4 table.univer-pg-letters>tbody>tr.message>td { display:block; width:auto; min-width:0; max-width:none; padding:0; border:0; background:none; color:var(--u-text); font-size:var(--u-fs-body); font-weight:400; line-height:1.5; text-align:start; white-space:normal; }
 ${P} #l4 table.univer-pg-letters>tbody>tr.message>td:empty { display:none; }
+${P} #l4 table.univer-pg-letters>tbody>tr.message>td::before, ${P} #l4 table.univer-pg-letters .inf .date.univer-pg-reads+br { content:none; display:none; }
 ${P} #l4 table.univer-pg-letters>tbody>tr.message br:has(+.date) { display:none; }
 ${P} #l4 table.univer-pg-letters>tbody>tr.message>td+td:not(:empty) { margin-top:8px; }
 ${P} #l4 table.univer-pg-letters .inf { width:auto; margin:0; padding:0; border:0; background:none; box-shadow:none; color:var(--u-text); font-size:var(--u-fs-meta); line-height:1.5; }
@@ -1341,10 +1462,10 @@ ${M} #l4 table.univer-pg-services a.univer-app-action-link:active { background:c
 
 @media (prefers-reduced-motion:no-preference) {
 ${M} #l4 button:is(.univer-pg-fold-head,.univer-pg-sem)::after { transition:transform 220ms var(--u-ease-out); }
-${M} #l4 :is(a.univer-pg-action,a.univer-pg-row-link,button.univer-pg-fold-head,button.univer-pg-sem,tr.univer-pg-order) { transition:transform var(--u-release) var(--u-ease-out),background-color 160ms var(--u-ease-out),border-color 160ms var(--u-ease-out); }
+${M} #l4 :is(a.univer-pg-action,a.univer-pg-row-link,button.univer-pg-fold-head,button.univer-pg-sem,tr.univer-pg-order,.univer-pg-rec:has(.univer-pg-rec-title>a)) { transition:transform var(--u-release) var(--u-ease-out),background-color 160ms var(--u-ease-out),border-color 160ms var(--u-ease-out); }
 ${M} #l4 a.univer-pg-action:active { transform:scale(.97); transition-duration:var(--u-press); }
 ${M} #l4 tr.univer-pg-order:active { transform:scale(.99); transition-duration:var(--u-press); }
-${M} #l4 :is(a.univer-pg-row-link,button.univer-pg-fold-head,button.univer-pg-sem):active { background:var(--u-surface-2); }
+${M} #l4 :is(a.univer-pg-row-link,button.univer-pg-fold-head,button.univer-pg-sem,.univer-pg-rec:has(.univer-pg-rec-title>a)):active { background:var(--u-surface-2); }
 }
 }
 `);

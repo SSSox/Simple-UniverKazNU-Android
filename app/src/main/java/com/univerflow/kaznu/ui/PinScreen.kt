@@ -20,6 +20,7 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.core.widget.TextViewCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
@@ -51,6 +52,17 @@ internal class PinScreen(context: Context, private val describe: (Int) -> String
     private val backspaceKey: MaterialButton
     private val forgot = MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle)
     private val close = ImageButton(context)
+    private val column = LinearLayout(context)
+    private val badge = FrameLayout(context)
+    private var fit: Fit? = null
+
+    /** Sizes in dp. A shorter screen gets smaller keys and gaps, so the whole keypad stands on it without scrolling. */
+    private enum class Fit(val height: Int, val top: Int, val bottom: Int, val badge: Int, val titleTop: Int, val hintLines: Int, val dotsTop: Int,
+        val messageTop: Int, val messageBottom: Int, val key: Int, val gap: Int, val forgotTop: Int) {
+        ROOMY(764, 48, 24, 64, 20, 2, 28, 12, 8, 84, 4, 8),
+        MEDIUM(628, 24, 12, 48, 12, 2, 20, 8, 4, 72, 3, 4),
+        TIGHT(0, 16, 8, 0, 0, 1, 16, 8, 4, 60, 3, 0)
+    }
 
     override val isCloseable get() = close.isVisible
     override var onComplete: ((CharArray) -> Unit)? = null
@@ -71,27 +83,23 @@ internal class PinScreen(context: Context, private val describe: (Int) -> String
         // This marks only the pad itself; LockUi hides the views beside it, so nothing underneath is readable by an
         // accessibility service while this screen is up.
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-        val column = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(24), dp(48), dp(24), dp(24))
-        }
-        val badge = FrameLayout(context).apply {
+        column.orientation = LinearLayout.VERTICAL; column.gravity = Gravity.CENTER_HORIZONTAL
+        badge.apply {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(MaterialColors.getColor(context, com.google.android.material.R.attr.colorPrimaryContainer, Color.LTGRAY)) }
             addView(android.widget.ImageView(context).apply {
-                setImageResource(R.drawable.ic_lock); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                setImageResource(R.drawable.ic_lock); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                 imageTintList = ColorStateList.valueOf(MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimaryContainer, Color.BLACK))
             }, LayoutParams(dp(28), dp(28), Gravity.CENTER))
         }
         // What a tall screen has left goes above the words and, twice as much, above the keys: they end near the thumb.
         column.addView(Space(context), LinearLayout.LayoutParams(1, 0, 1f))
-        column.addView(badge, LinearLayout.LayoutParams(dp(64), dp(64)))
+        column.addView(badge, LinearLayout.LayoutParams(0, 0))
         TextViewCompat.setTextAppearance(title, com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall)
         title.setTextColor(onSurface); title.gravity = Gravity.CENTER
         ViewCompat.setAccessibilityHeading(title, true)
-        column.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })
+        column.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         TextViewCompat.setTextAppearance(subtitle, com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
         subtitle.setTextColor(onSurfaceVariant); subtitle.gravity = Gravity.CENTER
-        subtitle.minLines = 2
         column.addView(subtitle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
 
         dotRow.orientation = LinearLayout.HORIZONTAL; dotRow.gravity = Gravity.CENTER
@@ -100,11 +108,11 @@ internal class PinScreen(context: Context, private val describe: (Int) -> String
             val dot = View(context)
             dotViews += dot; dotRow.addView(dot, LinearLayout.LayoutParams(dp(14), dp(14)).apply { marginStart = dp(8); marginEnd = dp(8) })
         }
-        column.addView(dotRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(28) })
+        column.addView(dotRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         TextViewCompat.setTextAppearance(message, com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
         message.gravity = Gravity.CENTER; message.minLines = 2; message.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_ASSERTIVE
-        column.addView(message, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12); bottomMargin = dp(8) })
+        column.addView(message, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         biometricKey = key("", describe(R.string.lock_biometric_button)) { onBiometric?.invoke() }.apply { setIconResource(R.drawable.ic_fingerprint); iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START; iconPadding = 0; iconSize = dp(30); iconTint = ColorStateList.valueOf(primary) }
         backspaceKey = key("", describe(R.string.lock_backspace)) { backspace() }.apply { setIconResource(R.drawable.ic_backspace); iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START; iconPadding = 0; iconSize = dp(28); iconTint = ColorStateList.valueOf(onSurface) }
@@ -125,7 +133,7 @@ internal class PinScreen(context: Context, private val describe: (Int) -> String
 
         forgot.setTextColor(primary); forgot.minHeight = dp(48)
         forgot.setOnClickListener { if (controlsEnabled) onForgot?.invoke() }
-        column.addView(forgot, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        column.addView(forgot, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         addView(ScrollView(context).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(column, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) },
             LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -139,15 +147,40 @@ internal class PinScreen(context: Context, private val describe: (Int) -> String
             insets
         }
         paintDots()
+        use(Fit.ROOMY)
     }
 
-    private fun cell() = LinearLayout.LayoutParams(dp(84), dp(84)).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        // The words grow with the phone's text size, the keys do not: about 130 dp of the heights in Fit is text.
+        val room = (MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom) / density - (resources.configuration.fontScale - 1) * 130
+        if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) use(Fit.entries.first { room >= it.height || it == Fit.TIGHT })
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private fun use(next: Fit) {
+        if (next == fit) return
+        fit = next
+        column.setPadding(dp(24), dp(next.top), dp(24), dp(next.bottom))
+        badge.isVisible = next.badge > 0
+        badge.updateLayoutParams<LinearLayout.LayoutParams> { width = dp(next.badge); height = dp(next.badge) }
+        title.updateLayoutParams<LinearLayout.LayoutParams> { topMargin = dp(next.titleTop) }
+        // The hint keeps its lines when empty, so the keypad does not jump between the steps.
+        subtitle.minLines = next.hintLines
+        dotRow.updateLayoutParams<LinearLayout.LayoutParams> { topMargin = dp(next.dotsTop) }
+        message.updateLayoutParams<LinearLayout.LayoutParams> { topMargin = dp(next.messageTop); bottomMargin = dp(next.messageBottom) }
+        keys.forEach { key ->
+            key.cornerRadius = dp(next.key / 2)
+            key.updateLayoutParams<LinearLayout.LayoutParams> { width = dp(next.key); height = dp(next.key); setMargins(dp(next.gap), dp(next.gap), dp(next.gap), dp(next.gap)) }
+        }
+        forgot.updateLayoutParams<LinearLayout.LayoutParams> { topMargin = dp(next.forgotTop) }
+    }
+
+    private fun cell() = LinearLayout.LayoutParams(0, 0)
 
     private fun key(label: String, description: String, action: () -> Unit) = MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
         text = label; textSize = 28f; setTextColor(onSurface); contentDescription = description
         minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
         insetTop = 0; insetBottom = 0; setPadding(0, 0, 0, 0)
-        cornerRadius = dp(42)
         backgroundTintList = if (label.isEmpty()) ColorStateList.valueOf(Color.TRANSPARENT) else ColorStateList.valueOf(keyFill)
         setOnClickListener { if (inputEnabled) { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); action() } }
         keys += this
@@ -156,7 +189,6 @@ internal class PinScreen(context: Context, private val describe: (Int) -> String
     /** Title, hint, and which extra controls are offered. */
     override fun configure(titleText: String, hint: String?, closeable: Boolean, biometric: Boolean, forgotText: String?) {
         Motion.text(title, titleText)
-        // The hint keeps its two lines when empty, so the keypad does not jump between the steps.
         subtitle.text = hint.orEmpty()
         close.isVisible = closeable; close.contentDescription = describe(R.string.lock_close)
         biometricKey.isVisible = biometric; biometricKey.isEnabled = biometric
