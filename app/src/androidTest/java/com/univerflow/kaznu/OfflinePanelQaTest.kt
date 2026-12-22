@@ -20,6 +20,7 @@ import com.univerflow.kaznu.domain.Band
 import com.univerflow.kaznu.domain.ExamItem
 import com.univerflow.kaznu.domain.ExamKind
 import com.univerflow.kaznu.domain.ExamPlan
+import com.univerflow.kaznu.domain.GradeReport
 import com.univerflow.kaznu.domain.LastGrades
 import com.univerflow.kaznu.domain.OfflineDigest
 import com.univerflow.kaznu.domain.Timetable
@@ -140,7 +141,7 @@ class OfflinePanelQaTest {
 
         // 12 of 25 is short of half, 20 of 25 is good: each chip takes its band's ground and a bar as long as the score.
         val physics = chips(course(views, 1))
-        assertEquals(listOf("РК1", "12", "/25"), texts(physics[0]))
+        assertEquals(listOf("РК1", "12", "/25", ""), texts(physics[0]))
         assertEquals(colour(light, R.color.band_low_soft), physics[0].fill)
         assertEquals(colour(light, R.color.band_low), physics[0].foot)
         assertEquals(0.48f, physics[0].footShare, 0.001f)
@@ -149,7 +150,7 @@ class OfflinePanelQaTest {
         assertEquals("Физика: РК1, 12 / 25, Недобор; РК2, 20 / 25, Хорошо", course(views, 1).contentDescription)
         // Out of 100 the maximum is not repeated; a zero is still a score, in the lowest band with no bar to draw.
         val sociology = chips(course(views, 0))
-        assertEquals(listOf("РК1", "85", ""), texts(sociology[0]))
+        assertEquals(listOf("РК1", "85", "", ""), texts(sociology[0]))
         assertEquals(colour(light, R.color.band_low_soft), sociology[1].fill)
         assertEquals(0f, sociology[1].footShare)
         assertEquals(colour(light, R.color.band_top), chips(course(views, 2))[0].foot)
@@ -188,6 +189,24 @@ class OfflinePanelQaTest {
         val dark = draw("dark", digest, dark = true)
         assertEquals(0xFF2A2020.toInt(), chips(course(dark.views, 1))[0].fill)
         assertEquals(0xFF558C6C.toInt(), chips(course(dark.views, 1))[1].foot)
+    }
+
+    /** After the exam the course row reads as on Бакалавр: the total with the site's letter, the rest under the name. */
+    @Test fun aGradedExamShowsTheTotalWithItsLetterAndTheRestUnderTheName() {
+        val finals = grades.copy(finals = mapOf("Английский язык" to GradeReport.Final("86", "89", "B+")))
+        for (dark in listOf(false, true)) {
+            val drawn = draw(if (dark) "final-dark" else "final-light", OfflineDigest.of(finals, week, exams, now, zone), dark = dark)
+            val english = course(drawn.views, 2)
+            val total = chips(english).single()
+            assertEquals(listOf("Итог", "89", "", "B+"), texts(total))
+            assertTrue(total.findViewById<View>(R.id.score_letter).isVisible)
+            assertEquals("РК1 94 · РК2 63 · Экзамен 86", english.findViewById<TextView>(R.id.course_parts).text.toString())
+            assertEquals(LinearLayout.HORIZONTAL, english.orientation)
+            assertEquals("Английский язык: РК1 94 · РК2 63 · Экзамен 86; Итог, 89 / 100, оценка B+, Хорошо", english.contentDescription)
+            // A course before its exam is drawn as before.
+            assertEquals(2, chips(course(drawn.views, 0)).size)
+            assertFalse(course(drawn.views, 0).findViewById<View>(R.id.course_parts).isVisible)
+        }
     }
 
     @Test fun lightBandColoursAreTheReportsColours() {

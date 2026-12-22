@@ -188,6 +188,26 @@
     <string name="nav_retakes">FX қайта тапсыру</string>
     <string name="nav_advisor">Эдвайзер және оқытушылар</string>
     <string name="title_advisor">Менің эдвайзерім</string>
+    <string name="nav_exams">Емтихан кестесі</string>
+    <string name="title_profile">Студент анкетасы</string>
+    <string name="title_personal">Жеке деректер</string>
+    <string name="title_password">Құпиясөзді өзгерту</string>
+    <string name="title_services">Қызметтер</string>
+    <string name="title_requests">Өтінімдерім</string>
+    <string name="title_request">Өтінім</string>
+    <string name="title_practice">Практика</string>
+    <string name="title_contracts">Келісімшарттар</string>
+    <string name="title_adviser_files">Эдвайзер файлдары</string>
+    <string name="title_surveys">Сауалнамалар</string>
+    <string name="title_messages">Хабарламалар</string>
+    <string name="title_documents">Құжаттар</string>
+    <string name="title_faq">Сұрақтар мен жауаптар</string>
+    <string name="title_testing">Тестілеу</string>
+    <string name="title_calendar">Күнтізбе</string>
+    <string name="title_exams">Емтихандар</string>
+    <string name="title_attestation">Аттестаттау</string>
+    <string name="title_appeals">Өтініштер</string>
+    <string name="title_raise_gpa">GPA көтеру</string>
     <string name="nav_group_app">Қолданба</string>
     <string name="nav_moodle">Moodle ҚОЖ</string>
     <!-- App lock: PIN and biometrics -->
@@ -350,6 +370,7 @@
     <string name="report_legend_good" formatted="false">70–89&#160;%: жақсы</string>
     <string name="report_legend_top" formatted="false">90&#160;% және жоғары: өте жақсы</string>
     <string name="report_band_low">Балл жетпейді</string>
+    <string name="report_failed">Тапсырылмады</string>
     <string name="report_band_pass">Қанағаттанарлық</string>
     <string name="report_band_good">Жақсы</string>
     <string name="report_band_top">Өте жақсы</string>
@@ -357,6 +378,7 @@
     <string name="report_reached">Барлық шектен өтті</string>
     <string name="report_goal">Мақсат — «%1$s», ең жоғары балдың %2$d&#160;%%-ынан бастап. Әр бағаның астында мақсатқа дейін қанша балл қалғаны көрсетілген.</string>
     <string name="report_goal_reached">Мақсатқа жетті</string>
+    <string name="report_course_total">Пән бойынша жиыны</string>
     <string name="report_exam_title">Емтиханда қанша балл керек</string>
     <string name="report_exam_for">%1$d үшін — %2$s</string>
     <string name="report_exam_floor">Емтиханның өзінен кемінде 50 / 100 балл керек.</string>
@@ -374,11 +396,11 @@
     <string name="start_page_section">Бастапқы бет</string>
     <string name="start_page_news">Жаңалықтар</string>
     <string name="start_page_bachelor">Бакалавр</string>
-    <string name="start_page_hint">Қолданба іске қосылғанда ашылады. Бакалавр ең жылдам, жаңалықтар ең ұзақ жүктеледі.</string>
-    <string name="reminders_section">Сабақтар</string>
-    <string name="class_reminders">Сабақ туралы еске салу</string>
-    <string name="class_reminders_hint">Сақталған кесте бойынша сабақ алдында хабарлама келеді. Кесте қолданбада ашылғанда сақталады.</string>
-    <string name="class_reminders_on">Сабақ басталардан таңдалған уақыт бұрын еске саламыз. Қолданбада ашылған емтихан мен аралық бақылау туралы — алдыңғы күні 19:00-де және сол уақыт бұрын.</string>
+    <string name="start_page_hint">Қолданба осы беттен басталады. Бакалавр ең жылдам, жаңалықтар ең ұзақ ашылады.</string>
+    <string name="reminders_section">Сабақтар мен емтихандар</string>
+    <string name="class_reminders">Сабақ пен емтиханды еске салу</string>
+    <string name="class_reminders_hint">Басталар алдында хабарлама келеді. Ол үшін сабақ пен емтихан кестесін қолданбада кемінде бір рет ашыңыз.</string>
+    <string name="class_reminders_on">Басталуына таңдалған уақыт қалғанда, ал емтихан мен аралық бақылау туралы алдыңғы күні 19:00-де де еске саламыз.</string>
     <string name="reminder_lead">%d мин</string>
     <string name="reminder_lead_description">Сабаққа %d минут қалғанда</string>
     <string name="notifications_denied">Хабарламаларға рұқсат жоқ. Оларды телефон баптауларынан қосыңыз.</string>
@@ -388,14 +410,18 @@
     <string name="channel_exams_description">Емтихан мен аралық бақылау алдындағы еске салулар</string>
     <string name="exam_kind_exam">емтихан</string>
     <string name="exam_kind_midterm">аралық бақылау</string>
+    <string name="exam_kind_consult">кеңес</string>
+    <string name="term_break">Келесі семестрге дейін сабақ жоқ</string>
+    <string name="term_session">Семестр аяқталды: алда кеңестер мен емтихандар</string>
+    <string name="widget_session">Емтихан сессиясы</string>
     <string name="exam_tomorrow">Ертең %s</string>
     <string name="exam_tomorrow_title">Ертең %1$s: %2$s</string>
     <string name="exam_soon">Жақында %s</string>
     <string name="exam_title">%1$d минуттан кейін %2$s: %3$s</string>
     <string name="grades_section">Бағалар</string>
-    <string name="grade_alerts">Бағаларды фонда бақылау</string>
-    <string name="grade_alerts_hint">Қолданба ашық тұрғанда ол 5 минут сайын журналды қарап, жаңа бағалар туралы хабарлайды. Шыққаннан кейін тексеру тағы екі сағат жүреді: 10 минуттан соң, одан әрі 15 минут сайын. Содан кейін сайт кіруді өзі аяқтайды, тексеру қолданбаны қайта ашқаныңызды күтеді: құпиясөз фонда енгізілмейді.</string>
-    <string name="grade_alerts_on">Жаңа не өзгерген баға туралы хабарлаймыз. Сайт қайта кіруді сұраса, тексеру қолданбаны ашқаныңызды күтеді.</string>
+    <string name="grade_alerts">Жаңа бағалар туралы хабарлау</string>
+    <string name="grade_alerts_hint">Қолданба ашық тұрғанда және шыққаннан кейін тағы екі сағат журналды тексереді. Одан кейін сайтқа кіру аяқталады, тексеру қолданбаны қайта ашқаныңызды күтеді.</string>
+    <string name="grade_alerts_on">Қолданба ашық тұрғанда және шыққаннан кейін тағы екі сағат журналды тексереміз. Одан әрі — қолданбаны қайта ашқанда.</string>
     <string name="channel_grades">Бағалар</string>
     <string name="channel_grades_description">Журналдағы жаңа бағалар</string>
     <string name="grade_new">Жаңа баға</string>
@@ -420,7 +446,12 @@
     <string name="last_grades_note">Сіз соңғы көрген қорытындылар көрсетілген. Олар өзгерген болуы мүмкін.</string>
     <string name="offline_grades_as_of">%s бойынша бағалар</string>
     <string name="offline_week">Бүкіл апта</string>
+    <string name="offline_all_exams">Барлық емтихан</string>
     <string name="offline_exams">Жақын емтихандар</string>
+    <!-- After the exam: the course total chip, the exam in the line under the course name, the letter as said by a screen reader. -->
+    <string name="offline_total">Жиыны</string>
+    <string name="offline_exam">Емтихан</string>
+    <string name="offline_letter">баға %s</string>
     <string name="offline_bands">Балл түстері</string>
     <plurals name="offline_in_days">
         <item quantity="one">%d күннен кейін</item>

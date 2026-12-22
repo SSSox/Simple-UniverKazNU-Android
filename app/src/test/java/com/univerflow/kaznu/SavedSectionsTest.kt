@@ -30,6 +30,10 @@ class SavedSectionsTest {
         assertEquals("/student/umkd/102514/2026/1", list.path(list.courses[0]))
         assertNotNull(SectionMessage.parse(message("teachers", teachers)))
         assertNull(SectionMessage.parse(message("recbook", book, owner = "")))
+        listOf("acc-1", "a", "A1", "a123456789", "a12g").forEach { assertNull("only a mark's shape: $it", SectionMessage.parse(message("recbook", book, owner = it))) }
+        assertTrue(SavedSections.coursePath(list.path(list.courses[0])))
+        listOf("/student/umkd/1/2026/1/../../user/logout", "/user/logout", "//evil.test/student/umkd/1/2026/1", "/student/umkd/1/2026/1?x")
+            .forEach { assertFalse("not a course address: $it", SavedSections.coursePath(it)) }
         assertNull(SectionMessage.parse(message("recbook", book, lang = "de")))
         assertNull("a course number is digits only", SectionMessage.parse(message("umkd", umkd.replace("102514", "../x"))))
         assertNull(SectionMessage.parse(message("umkd", umkd.replace("\"2026\"", "\"26/../x\""))))
@@ -65,9 +69,9 @@ class SavedSectionsTest {
         val file = folder.root.resolve("sections.json")
         val store = SectionStore(file)
         store.keep(SectionMessage.parse(message("recbook", book))!!, store.generation)
-        store.keep(SectionMessage.parse(message("umkd", umkd, owner = "a00000001"))!!, store.generation)
+        store.keep(SectionMessage.parse(message("umkd", umkd, owner = "a1234567"))!!, store.generation)
         val kept = store.read()!!
-        assertEquals("a00000001", kept.owner)
+        assertEquals("a1234567", kept.owner)
         assertNull("the first account's record book is gone", kept.recordBook)
         assertNull(store.read(mark))
         assertFalse(file.exists())

@@ -60,7 +60,11 @@ class LockUi(private val activity: AppCompatActivity, private val text: (Int) ->
         moveTaskToBack = { activity.moveTaskToBack(true) },
     )
 
-    val isShowing get() = screen?.isAttachedToWindow == true
+    /**
+     * Whether the pad is on screen or about to be: true from the moment it is added, not from its first attach, so the
+     * window is secure for the frames before the pad is laid out too.
+     */
+    val isShowing get() = screen?.parent != null
 
     private fun screen(): PinScreen = screen?.takeIf { it.parent != null } ?: PinScreen(activity, text).also {
         screen = it

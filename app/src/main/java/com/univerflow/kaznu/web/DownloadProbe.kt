@@ -129,8 +129,8 @@ class DownloadProbe(private val maxBytes: Long = 1024L * 1024 * 1024, private va
 
     // Some expired sessions are mislabeled as binary attachments. Inspect only a bounded prefix, then rewind.
     private fun readPrefix(input: BufferedInputStream): ByteArray {
-        input.mark(4096)
-        val prefix = ByteArray(4096)
+        input.mark(PREFIX)
+        val prefix = ByteArray(PREFIX)
         var size = 0
         while (size < prefix.size) {
             val count = input.read(prefix, size, prefix.size - size)
@@ -140,6 +140,8 @@ class DownloadProbe(private val maxBytes: Long = 1024L * 1024 * 1024, private va
         input.reset()
         return prefix.copyOf(size)
     }
+    private companion object { const val PREFIX = 16 * 1024 }
+
     private fun startsLikeLoginPage(prefix: ByteArray): Boolean {
         val beginning = prefix.toString(Charsets.UTF_8).trimStart('\uFEFF', ' ', '\r', '\n', '\t')
         return Regex("^(?:<!doctype\\s+html|<html\\b|<head\\b|<body\\b|<form\\b)", RegexOption.IGNORE_CASE).containsMatchIn(beginning) ||
@@ -197,9 +199,10 @@ object DownloadFileNames {
     }
 
     fun safe(name: String): String {
-        val cleaned = name.replace(Regex("[\\p{Cc}\\p{Cf}/\\\\:*?\"<>|]"), "_").trim(' ', '.')
+        val cleaned = name.replace(Regex("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}/\\\\:*?\"<>|]"), "_").trim(' ', '.')
         val extension = extension(cleaned).takeIf { it.isNotEmpty() }
-        val base = if (extension == null) cleaned else cleaned.substringBeforeLast('.')
+        // «CON .txt»: Windows and FAT drop the spaces and dots before the extension, so the base is trimmed too.
+        val base = (if (extension == null) cleaned else cleaned.substringBeforeLast('.')).trimEnd(' ', '.')
         var bounded = base.take(100)
         // File systems limit names in bytes. CJK/emoji can exceed that limit at 100 characters.
         while (bounded.toByteArray(Charsets.UTF_8).size > 200 || bounded.lastOrNull()?.isHighSurrogate() == true)

@@ -33,6 +33,13 @@ object SchedulePicture {
 
     private const val MIN_SCALE = 0.5f
 
+    /**
+     * The most pixels of height for a picture [widthPixels] wide: [cap], or less when one ARGB bitmap of that size would
+     * take more than a quarter of the [maxMemory] the app may use (a phone with a small heap drew 75 MB at once).
+     */
+    fun heightLimit(widthPixels: Int, maxMemory: Long, cap: Float): Float =
+        minOf(cap, (maxMemory / 4 / (widthPixels.coerceAtLeast(1) * 4L)).toFloat()).coerceAtLeast(1f)
+
     fun weeks(pair: SchedulePair): List<PictureWeek> {
         val read = pair.weeks.map { week ->
             val days = week.lessons.filter { week.monday + it.day in week.first..week.last }.groupBy { it.day }.toSortedMap().map { (day, lessons) ->

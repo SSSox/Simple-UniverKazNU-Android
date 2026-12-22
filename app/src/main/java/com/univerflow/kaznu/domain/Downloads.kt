@@ -207,15 +207,19 @@ object DownloadKeys {
     private val STATIC_DOCUMENT = Regex("\\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|rtf|zip|rar)$", RegexOption.IGNORE_CASE)
 
     fun of(url: String): String {
-        val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return ""
+        // "/a/./b" and "/a/x/../b" are "/a/b"; normal addresses come out unchanged, so keys saved before stay valid.
+        val uri = runCatching { java.net.URI(url).normalize() }.getOrNull() ?: return ""
         val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return ""
-        val host = uri.host?.lowercase(Locale.ROOT) ?: return ""
+        val host = uri.host?.lowercase(Locale.ROOT)?.trimEnd('.')?.takeIf { it.isNotEmpty() } ?: return ""
         val path = uri.rawPath.orEmpty().trimEnd('/')
+        // Another port is another server; the scheme's own port is the same address with or without it.
+        val default = (scheme == "https" && uri.port == 443) || (scheme == "http" && uri.port == 80)
+        val port = if (uri.port == -1 || default) "" else ":${uri.port}"
         val versioned = scheme == "https" && host == "univer.kaznu.kz" && uri.userInfo == null && (uri.port == -1 || uri.port == 443) &&
             STATIC_DOCUMENT.containsMatchIn(path)
         val query = uri.rawQuery.orEmpty().split('&')
             .filter { it.isNotEmpty() && !it.startsWith("forcedownload=") && !(versioned && it.startsWith("v=")) }.sorted().joinToString("&")
-        val normal = scheme + "://" + host + path + if (query.isEmpty()) "" else "?$query"
+        val normal = scheme + "://" + host + port + path + if (query.isEmpty()) "" else "?$query"
         val digest = java.security.MessageDigest.getInstance("SHA-256").digest(normal.toByteArray(Charsets.UTF_8))
         return digest.take(16).joinToString("") { "%02x".format(it) }
     }

@@ -189,6 +189,26 @@
     <string name="nav_retakes">Пересдача FX</string>
     <string name="nav_advisor">Эдвайзер и преподаватели</string>
     <string name="title_advisor">Эдвайзер</string>
+    <string name="nav_exams">Расписание экзаменов</string>
+    <string name="title_profile">Анкета студента</string>
+    <string name="title_personal">Личные данные</string>
+    <string name="title_password">Смена пароля</string>
+    <string name="title_services">Услуги</string>
+    <string name="title_requests">Мои заявки</string>
+    <string name="title_request">Заявка</string>
+    <string name="title_practice">Практика</string>
+    <string name="title_contracts">Договоры</string>
+    <string name="title_adviser_files">Файлы эдвайзера</string>
+    <string name="title_surveys">Анкеты</string>
+    <string name="title_messages">Сообщения</string>
+    <string name="title_documents">Документы</string>
+    <string name="title_faq">Вопросы и ответы</string>
+    <string name="title_testing">Тестирование</string>
+    <string name="title_calendar">Календарь</string>
+    <string name="title_exams">Экзамены</string>
+    <string name="title_attestation">Аттестация</string>
+    <string name="title_appeals">Обращения</string>
+    <string name="title_raise_gpa">Повышение GPA</string>
     <string name="nav_group_app">Приложение</string>
     <string name="nav_moodle">СДО Moodle</string>
     <!-- App lock: PIN and biometrics -->
@@ -357,6 +377,7 @@
     <string name="report_legend_good" formatted="false">70–89&#160;%: хорошо</string>
     <string name="report_legend_top" formatted="false">90&#160;% и выше: отлично</string>
     <string name="report_band_low">Недобор</string>
+    <string name="report_failed">Не сдано</string>
     <string name="report_band_pass">Удовлетворительно</string>
     <string name="report_band_good">Хорошо</string>
     <string name="report_band_top">Отлично</string>
@@ -364,6 +385,7 @@
     <string name="report_reached">Все пороги пройдены</string>
     <string name="report_goal">Цель — «%1$s», от %2$d&#160;%% максимума. Под каждой оценкой указано, сколько баллов до неё осталось.</string>
     <string name="report_goal_reached">Цель достигнута</string>
+    <string name="report_course_total">Итог по предмету</string>
     <string name="report_exam_title">Сколько нужно на экзамене</string>
     <string name="report_exam_for">на %1$d — %2$s</string>
     <string name="report_exam_floor">На самом экзамене нужно не меньше 50 из 100.</string>
@@ -381,11 +403,11 @@
     <string name="start_page_section">Стартовая страница</string>
     <string name="start_page_news">Новости</string>
     <string name="start_page_bachelor">Бакалавр</string>
-    <string name="start_page_hint">Открывается при запуске приложения. Бакалавр загружается быстрее всего, новости — дольше всего.</string>
-    <string name="reminders_section">Пары</string>
-    <string name="class_reminders">Напоминать о парах</string>
-    <string name="class_reminders_hint">Уведомление перед парой по сохранённому расписанию. Расписание сохраняется, когда вы открываете его в приложении.</string>
-    <string name="class_reminders_on">Напомним до начала пары за выбранное время. Об экзаменах и рубежном контроле, открытых в приложении, — накануне в 19:00 и за то же время.</string>
+    <string name="start_page_hint">С неё начинается приложение. Быстрее всего открывается Бакалавр, дольше всего — новости.</string>
+    <string name="reminders_section">Пары и экзамены</string>
+    <string name="class_reminders">Напоминать о парах и экзаменах</string>
+    <string name="class_reminders_hint">Уведомление перед началом. Чтобы оно пришло, хотя бы раз откройте в приложении расписание пар и экзаменов.</string>
+    <string name="class_reminders_on">Напомним за выбранное время до начала, а об экзамене и рубежном контроле — ещё и накануне в 19:00.</string>
     <string name="reminder_lead">%d мин</string>
     <string name="reminder_lead_description" tools:ignore="PluralsCandidate">За %d минут до пары</string>
     <string name="notifications_denied">Уведомления запрещены. Разрешите их в настройках телефона.</string>
@@ -395,14 +417,18 @@
     <string name="channel_exams_description">Напоминания об экзаменах и рубежном контроле</string>
     <string name="exam_kind_exam">экзамен</string>
     <string name="exam_kind_midterm">рубежный контроль</string>
+    <string name="exam_kind_consult">консультация</string>
+    <string name="term_break">Пар нет до следующего семестра</string>
+    <string name="term_session">Семестр окончен: впереди консультации и экзамены</string>
+    <string name="widget_session">Сессия</string>
     <string name="exam_tomorrow">Завтра %s</string>
     <string name="exam_tomorrow_title">Завтра %1$s: %2$s</string>
     <string name="exam_soon">Скоро %s</string>
     <string name="exam_title">Через %1$d мин %2$s: %3$s</string>
     <string name="grades_section">Оценки</string>
-    <string name="grade_alerts">Следить за оценками в фоне</string>
-    <string name="grade_alerts_hint">Пока приложение открыто, оно раз в 5 минут заглядывает в журнал и сообщает о новых оценках. После выхода проверка идёт ещё два часа: через 10 минут и дальше раз в 15 минут. Потом сайт сам завершает вход, и проверка ждёт, пока вы снова откроете приложение: пароль в фоне не вводится.</string>
-    <string name="grade_alerts_on">Сообщим о новой или изменённой оценке. Если сайт попросит войти снова, проверка подождёт, пока вы откроете приложение.</string>
+    <string name="grade_alerts">Сообщать о новых оценках</string>
+    <string name="grade_alerts_hint">Приложение проверяет журнал, пока открыто, и ещё два часа после выхода. Потом вход на сайте заканчивается, и проверка ждёт, когда вы снова откроете приложение.</string>
+    <string name="grade_alerts_on">Проверяем журнал, пока приложение открыто, и ещё два часа после выхода. Дальше — когда вы снова откроете приложение.</string>
     <string name="channel_grades">Оценки</string>
     <string name="channel_grades_description">Новые оценки в журнале</string>
     <string name="grade_new">Новая оценка</string>
@@ -430,7 +456,12 @@
     <string name="last_grades_note">Показаны итоги, которые вы видели последними. Они могли измениться.</string>
     <string name="offline_grades_as_of">Оценки на %s</string>
     <string name="offline_week">Вся неделя</string>
+    <string name="offline_all_exams">Все экзамены</string>
     <string name="offline_exams">Ближайшие экзамены</string>
+    <!-- After the exam: the course total chip, the exam in the line under the course name, the letter as said by a screen reader. -->
+    <string name="offline_total">Итог</string>
+    <string name="offline_exam">Экзамен</string>
+    <string name="offline_letter">оценка %s</string>
     <string name="offline_bands">Цвета баллов</string>
     <plurals name="offline_in_days">
         <item quantity="one">через %d день</item>

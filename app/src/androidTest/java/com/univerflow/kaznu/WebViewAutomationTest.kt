@@ -74,9 +74,12 @@ class WebViewAutomationTest {
     private fun probe() = JSONObject(JSONTokener(eval("JSON.stringify(window.__univerAutomationV1.probe())")).nextValue() as String)
     private fun call(method: String) = eval("window.__univerAutomationV1.$method")
     private fun token() = JSONObject.quote(probe().getString("document"))
-    /** The sealed reauthentication call's handoff for the page's own cookies, current for a minute. */
+    /**
+     * The sealed reauthentication call's handoff for the page's own cookies, with the controller's own window: the
+     * page refuses a deadline further ahead (a clock set back), so a longer one would read as expired.
+     */
     private fun handoff() = AutomationController.handoff(JSONTokener(eval("document.cookie")).nextValue() as? String,
-        "0123456789abcdef0123456789abcdef", System.currentTimeMillis() + 60_000)
+        "0123456789abcdef0123456789abcdef", System.currentTimeMillis() + AutomationController.SUBMIT_WINDOW)
 
     @Test fun dynamicInputsUseRealLegacyJquerySubmitHandlerExactlyOnce() {
         load("""<form id="login_frm" action="/" method="post"><input type="text" id="_random_alpha">
@@ -493,7 +496,8 @@ class WebViewAutomationTest {
             </td></tr></table>""")
         phoneWidth(320); mobile()
         assertEquals("\"auto\"", eval("getComputedStyle(document.getElementById('realData')).tableLayout"))
-        assertEquals("true", eval("(function(){var b=document.getElementById('realData').parentElement;return b.classList.contains('univer-app-table-scroll')&&b.scrollWidth>b.clientWidth;})()"))
+        // A wide table is made to fit its box; the page itself never scrolls sideways.
+        assertEquals("true", eval("(function(){var b=document.getElementById('realData').parentElement;return b.classList.contains('univer-app-table-scroll')&&b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().right<=document.documentElement.clientWidth+1;})()"))
         assertEquals("false", eval("document.querySelector('#realData td').classList.contains('univer-app-data-field')"))
         assertEquals("true", eval("document.querySelector('#news img').getBoundingClientRect().right<=document.documentElement.clientWidth+1"))
         assertEquals("\"block\"", eval("getComputedStyle(document.querySelector('#news tr.news')).display"))

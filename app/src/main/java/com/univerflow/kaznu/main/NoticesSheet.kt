@@ -3,6 +3,7 @@ package com.univerflow.kaznu.main
 import android.content.res.ColorStateList
 import android.view.LayoutInflater
 import android.view.View
+import android.view.WindowManager
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -50,6 +51,11 @@ class NoticesSheet(
         if (showing) return
         val form = NoticesSheetBinding.inflate(LayoutInflater.from(languages.of(state.language)))
         val dialog = BottomSheetDialog(activity)
+        // A dialog has its own window, which does not take the screen's FLAG_SECURE: it follows the screen's policy,
+        // set before the first frame.
+        if (activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) {
+            dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
         this.dialog = dialog
         sheet = form
         ViewCompat.setOnApplyWindowInsetsListener(form.root) { view, insets ->

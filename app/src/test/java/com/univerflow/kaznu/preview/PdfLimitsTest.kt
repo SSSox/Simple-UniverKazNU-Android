@@ -68,6 +68,23 @@ class PdfLimitsTest {
         assertEquals(128 * 1000, Filters.runLength(runs.copyOf(2000), limit = 1024 * 1024).size)
     }
 
+    @Test fun aStreamWithALongChainOfFiltersIsNotDecoded() {
+        fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02X".format(it) }.toByteArray(Charsets.ISO_8859_1)
+        fun file(layers: Int): ByteArray {
+            var data = "BT /F1 12 Tf 72 700 Td (Hello) Tj ET".toByteArray(Charsets.ISO_8859_1)
+            repeat(layers) { data = hex(data) }
+            return pdf(
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                page(4),
+                stream(data, "[" + List(layers) { "/AHx" }.joinToString(" ") + "]"),
+            )
+        }
+        // Two layers are an ordinary file; nine are a chain no writer makes, each step redoing work on the same bytes.
+        assertTrue(PdfText.text(file(2)).contains("Hello"))
+        assertFalse(PdfText.text(file(9)).contains("Hello"))
+    }
+
     @Test(timeout = 60_000) fun pagesSharingAStreamPastItsLimitSpendTheBudgetInsteadOfDecodingItAgain() {
         // 600 KB of run-length pairs, about a kilobyte once deflated, stand for 38 MB: past the 32 MB one stream may give.
         // Each page that tries it counts that much against the budget (64 MB here), so the third one is not decoded,

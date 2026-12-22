@@ -43,6 +43,12 @@ internal class WordHtml {
     private val tables = ArrayDeque<Table>()
     private val links = ArrayDeque<String?>()
     private var paragraphs = 0
+    /**
+     * Characters written into any builder. Each table cell has its own builder, so the length checks alone let a
+     * table of many cells hold far more than [OUTPUT_LIMIT] before it is rendered.
+     */
+    private var written = 0L
+    private var cells = 0
 
     /** Whether a paragraph is open (Word draws tabs only inside paragraphs). */
     val inParagraph get() = paragraphs > 0
@@ -52,7 +58,20 @@ internal class WordHtml {
     private fun out() = outputs.last()
 
     private fun guard() {
-        if (out().length > OUTPUT_LIMIT || body.length > OUTPUT_LIMIT) throw PreviewLimitException()
+        if (out().length > OUTPUT_LIMIT || body.length > OUTPUT_LIMIT || written > OUTPUT_LIMIT) throw PreviewLimitException()
+    }
+
+    /** Appends [markup] to the open builder and counts it. */
+    private fun emit(markup: CharSequence) {
+        out().append(markup)
+        written += markup.length
+        guard()
+    }
+
+    /** Counts what wrapping moved content added around it (the content itself was counted when it was written). */
+    private fun wrapped(before: Int, content: Int) {
+        written += (out().length - before - content).coerceAtLeast(0)
+        guard()
     }
 
     fun startParagraph() { outputs.addLast(StringBuilder()); paragraphs++ }
@@ -63,13 +82,14 @@ internal class WordHtml {
         val content = outputs.removeLast().toString()
         val css = style.align?.let { " style=\"text-align:${it.css}\"" } ?: ""
         val heading = style.heading.coerceIn(0, 6)
+        val before = out().length
         when {
             heading > 0 && content.isNotBlank() -> out().append("<h$heading$css>").append(content).append("</h$heading>")
             style.listItem && content.isNotBlank() -> out().append("<p class=\"li\"$css>• ").append(content).append("</p>")
             content.isBlank() -> out().append("<p class=\"empty\"></p>")
             else -> out().append("<p$css>").append(content).append("</p>")
         }
-        guard()
+        wrapped(before, content.length)
     }
 
     fun text(value: String, style: RunStyle = RunStyle()) {
@@ -84,20 +104,19 @@ internal class WordHtml {
             RunStyle.Vertical.SUB -> html = "<sub>$html</sub>"
             RunStyle.Vertical.NONE -> Unit
         }
-        out().append(html)
-        guard()
+        emit(html)
     }
 
-    fun tab() { if (inParagraph) out().append("<span class=\"tab\"></span>") }
+    fun tab() { if (inParagraph) emit("<span class=\"tab\"></span>") }
 
-    fun lineBreak() { out().append("<br>") }
+    fun lineBreak() { emit("<br>") }
 
-    fun open(markup: Markup) { out().append(markup.open) }
+    fun open(markup: Markup) { emit(markup.open) }
 
-    fun close(markup: Markup) { out().append(markup.close) }
+    fun close(markup: Markup) { emit(markup.close) }
 
     /** Plain text inside equations, without run formatting. */
-    fun plain(value: String) { out().append(PreviewHtml.escape(value)); guard() }
+    fun plain(value: String) { emit(PreviewHtml.escape(value)) }
 
     /** A link to [target]; anything but a web or mail address keeps its text without a link. */
     fun startLink(target: String?) {
@@ -109,15 +128,15 @@ internal class WordHtml {
         if (links.isEmpty()) return
         val content = outputs.removeLast()
         val href = links.removeLast()
+        val before = out().length
         if (href != null) out().append("<a href=\"").append(PreviewHtml.escape(href)).append("\">").append(content).append("</a>")
         else out().append(content)
-        guard()
+        wrapped(before, content.length)
     }
 
     /** An embedded picture at [src], an address given by [PreviewMedia]; it loads when it scrolls into view. */
     fun picture(src: String) {
-        out().append(PreviewHtml.picture(src))
-        guard()
+        emit(PreviewHtml.picture(src))
     }
 
     fun startTable() { tables.addLast(Table()) }
@@ -132,6 +151,7 @@ internal class WordHtml {
     fun startRow() { tables.lastOrNull()?.rows?.add(mutableListOf()) }
 
     fun startCell(span: Int = 1, merge: Merge = Merge.NONE) {
+        if (++cells > CELL_LIMIT) throw PreviewLimitException()
         val cell = Cell(span.coerceIn(1, COLUMN_LIMIT), merge)
         tables.lastOrNull()?.rows?.lastOrNull()?.add(cell)
         outputs.addLast(cell.html)
@@ -145,7 +165,10 @@ internal class WordHtml {
 
     fun endTable() {
         val table = tables.removeLastOrNull() ?: return
+        val cellsText = table.rows.sumOf { row -> row.sumOf { it.html.length.toLong() } }
+        val before = out().length
         out().append(render(table))
+        written += (out().length - before - cellsText).coerceAtLeast(0)
         guard()
     }
 
@@ -159,6 +182,9 @@ internal class WordHtml {
         }
         val columns = table.rows.maxOfOrNull { row -> row.sumOf { it.span } } ?: 0
         if (columns > COLUMN_LIMIT) throw PreviewLimitException()
+        // The merge state of the cell starting at each column of each row, so a cell finds the one above it at once
+        // instead of searching the row (rows of hundreds of cells made the table quadratic in its width).
+        val mergeAt = table.rows.mapIndexed { r, row -> HashMap<Int, Merge>(row.size * 2).also { map -> row.forEachIndexed { c, cell -> map[starts[r][c]] = cell.merge } } }
         val widths = List(columns) { table.widths.getOrNull(it) ?: 120 }
         val width = widths.sum()
         val html = StringBuilder("<div class=\"table\" role=\"region\" tabindex=\"0\"><table style=\"min-width:${width}px;width:${width}px\"><colgroup>")
@@ -168,14 +194,12 @@ internal class WordHtml {
             html.append("<tr>")
             row.forEachIndexed { c, cell ->
                 val column = starts[r][c]
-                val covered = cell.merge == Merge.CONTINUE && r > 0 && table.rows[r - 1].indices.any {
-                    starts[r - 1][it] == column && table.rows[r - 1][it].merge != Merge.NONE }
+                val covered = cell.merge == Merge.CONTINUE && r > 0 && mergeAt[r - 1][column].let { it != null && it != Merge.NONE }
                 if (covered) return@forEachIndexed
                 var span = 1
                 if (cell.merge != Merge.NONE) {
                     var next = r + 1
-                    while (next < table.rows.size && table.rows[next].indices.any {
-                            starts[next][it] == column && table.rows[next][it].merge == Merge.CONTINUE }) { span++; next++ }
+                    while (next < table.rows.size && mergeAt[next][column] == Merge.CONTINUE) { span++; next++ }
                 }
                 html.append("<td")
                 if (cell.span > 1) html.append(" colspan=\"").append(cell.span).append('"')
@@ -191,6 +215,8 @@ internal class WordHtml {
         /** Pictures are not part of the page ([PreviewMedia]), so this bounds text and tables only. */
         const val OUTPUT_LIMIT = 24 * 1024 * 1024
         private const val COLUMN_LIMIT = 512
+        /** Table cells in one document: far more than any course document has, few enough to stay small in memory. */
+        private const val CELL_LIMIT = 200_000
         private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
         /** Web and mail addresses only, without control characters. */

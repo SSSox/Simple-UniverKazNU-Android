@@ -12,6 +12,9 @@ import java.util.zip.Inflater
 internal object PdfText {
     const val FILE_LIMIT = 48 * 1024 * 1024
     private const val STREAM_LIMIT = 32 * 1024 * 1024
+    private const val FILTER_LIMIT = 8
+    /** The "N G" before an "obj" keyword; compiled once, not for every object of the file. */
+    private val OBJECT_HEADER = Regex("(\\d+)\\s+(\\d+)\\s+$")
     private const val PAGE_LIMIT = 2000
     private const val FORM_DEPTH = 8
     private const val FORM_RUNS = 256
@@ -244,7 +247,7 @@ internal object PdfText {
             while (true) {
                 at = indexOf(OBJ, at)
                 if (at < 0) break
-                val header = Regex("(\\d+)\\s+(\\d+)\\s+$").find(String(bytes, maxOf(0, at - 24), minOf(24, at), Charsets.ISO_8859_1))
+                val header = OBJECT_HEADER.find(String(bytes, maxOf(0, at - 24), minOf(24, at), Charsets.ISO_8859_1))
                 val after = at + OBJ.size
                 val boundary = after >= bytes.size || (bytes[after].toInt() and 0xFF).let { it <= 0x20 || it == '<'.code || it == '['.code || it == '/'.code }
                 at = after
@@ -426,6 +429,8 @@ internal object PdfText {
                 is Array -> filter.items.mapNotNull { (resolve(it) as? Name)?.value }
                 else -> emptyList()
             }
+            // Real files chain one or two filters; a long chain only multiplies the work on the same bytes.
+            if (filters.size > FILTER_LIMIT) return null
             val parameters = when (val value = resolve(stream.dict["DecodeParms"])) {
                 is Dict -> listOf(value)
                 is Array -> value.items.map { dict(it) }
@@ -467,6 +472,7 @@ internal object PdfText {
                 val out = ByteArrayOutputStream()
                 val buffer = ByteArray(64 * 1024)
                 while (!inflater.finished()) {
+                    checkActive()
                     val count = try { inflater.inflate(buffer) } catch (_: DataFormatException) { break } // Keep what was readable.
                     if (count == 0 && (inflater.needsInput() || inflater.needsDictionary())) break
                     out.write(buffer, 0, count)

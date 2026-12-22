@@ -60,6 +60,8 @@
         wifi:svg("<path d='M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01'/>"),
         globe:svg("<circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'/>"),
         person:svg("<circle cx='12' cy='8' r='4'/><path d='M4 21c1.6-4 4.6-6 8-6s6.4 2 8 6'/>"),
+        work:svg("<rect x='3' y='7' width='18' height='13' rx='2'/><path d='M9 7V4h6v3M3 12.5h18'/>"),
+        retake:svg("<path d='M20 11a8 8 0 1 0-2.3 6.6'/><path d='M20 4v7h-7'/>"),
         key:svg("<circle cx='8' cy='15' r='4'/><path d='M11 12l9-9M17 6l3 3'/>"),
         home:svg("<path d='M3 11l9-8 9 8'/><path d='M5 10v11h5v-6h4v6h5V10'/>"),
         link:svg("<path d='M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1'/><path d='M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1'/>")
@@ -91,6 +93,15 @@
             if (/^\/student\/educplan/.test(p)) return ['transcript', 'teal'];
             if (/^\/student\/discussion/.test(p)) return ['open', 'brand'];
             if (/^\/student\/testlist/.test(p)) return ['list', 'amber'];
+            if (/^\/student\/(profile|mydata|advicer)/.test(p)) return ['person', 'brand'];
+            if (/^\/student\/practik/.test(p)) return ['work', 'teal'];
+            if (/^\/student\/contract/.test(p)) return ['transcript', 'navy'];
+            if (/^\/student\/academcalendar/.test(p)) return ['calendar', 'teal'];
+            if (/^\/student\/(recbook|iup)/.test(p)) return ['open', 'violet'];
+            if (/^\/student\/advfiles/.test(p)) return ['folder', 'teal'];
+            if (/^\/student\/(fail|gpaincrease)/.test(p)) return ['retake', 'amber'];
+            if (/^\/student\/rating/.test(p)) return ['list', 'teal'];
+            if (/^\/user\/pass/.test(p)) return ['key', 'navy'];
             if (/moodle/.test(p)) return ['moodle', 'moodle'];
             if (/messages/.test(p)) return ['mail', 'brand'];
             if (/^\/ssc\/statementlist/.test(p)) return ['transcript', 'teal'];
@@ -179,7 +190,6 @@
         if (typeof __univerPost === 'function') { __univerPost('univer-pin:', value); return; }
         var text = pinMessage(value);
         if (typeof __univerNative === 'function') __univerNative(text);
-        else if (window.CefSharp) CefSharp.PostMessage(text);
     }
     function request(event, pin, title, href) {
         event.preventDefault(); event.stopPropagation();
@@ -1102,14 +1112,72 @@
         if (!title.classList.contains('univer-app-kc-title')) { title.__univerAria = title.getAttribute('aria-label'); mark(title, 'univer-app-kc-title'); }
         if (title.getAttribute('data-univer-label') !== label) { title.setAttribute('data-univer-label', label); title.setAttribute('aria-label', label); }
     }
+    // The assistant's window on a phone (full screen below 481 px, univer-style.js) is a sheet: its header, outside the chat's
+    // frame, carries a grab handle and follows the finger down 1:1; let go far or fast enough and the site's own close button
+    // closes it (its hide() handler), otherwise it springs back. The close button is labelled in the app language. Nothing
+    // here opens or closes the window by itself, and the site's listeners stay as they are.
+    var sheetDrag = null;
+    function assistantSheet() {
+        var box = document.getElementById('kc-box'), head = box && box.querySelector('.kc-header'), close = document.getElementById('kc-close');
+        if (!box || !head || !close) return;
+        var label = text().close;
+        if (!close.hasAttribute('data-univer-label')) { close.__univerAria = close.getAttribute('aria-label'); close.__univerTitle = {value:close.getAttribute('title')}; }
+        if (close.getAttribute('data-univer-label') !== label) { close.setAttribute('data-univer-label', label); close.setAttribute('aria-label', label); close.setAttribute('title', label); }
+        mark(close, 'univer-app-kc-close'); mark(head, 'univer-app-kc-head');
+        if (head.__univerSheet) return;
+        var start = function (event) {
+            if (event.touches.length !== 1 || !box.classList.contains('is-open') || close.contains(event.target) || innerWidth > 480) { sheetDrag = null; return; }
+            var touch = event.touches[0];
+            sheetDrag = {y:touch.clientY, x:touch.clientX, moved:false, samples:[{y:touch.clientY, t:event.timeStamp}]};
+        };
+        var move = function (event) {
+            if (!sheetDrag) return;
+            var touch = event.touches[0], dy = touch.clientY - sheetDrag.y;
+            if (!sheetDrag.moved) {
+                if (Math.abs(touch.clientX - sheetDrag.x) > Math.abs(dy) || dy < 0) { if (Math.abs(dy) > 8 || Math.abs(touch.clientX - sheetDrag.x) > 8) sheetDrag = null; return; }
+                if (dy < 8) return;
+                sheetDrag.moved = true; sheetDrag.y = touch.clientY; dy = 0;
+                quiet(function () { box.style.setProperty('transition', 'none', 'important'); });
+            }
+            event.preventDefault();
+            // Down 1:1; up past the start the window resists.
+            var y = dy > 0 ? dy : dy / 5;
+            quiet(function () { box.style.setProperty('transform', 'translateY(' + y + 'px)', 'important'); });
+            sheetDrag.last = y;
+            sheetDrag.samples.push({y:touch.clientY, t:event.timeStamp});
+            if (sheetDrag.samples.length > 6) sheetDrag.samples.shift();
+        };
+        var end = function (event) {
+            var was = sheetDrag; sheetDrag = null;
+            if (!was || !was.moved) return;
+            var height = box.getBoundingClientRect().height || 1, y = was.last || 0;
+            var first = was.samples[0], last = was.samples[was.samples.length - 1], speed = last.t > first.t ? (last.y - first.y) / (last.t - first.t) : 0;
+            // Both inline values go in one frame: the closing or returning transition starts from where the finger left it.
+            quiet(function () {
+                box.style.removeProperty('transition'); box.style.removeProperty('transform');
+                if (box.getAttribute('style') === '') box.removeAttribute('style');
+            });
+            if (event.type !== 'touchcancel' && (y > height / 4 || (speed > 0.5 && y > 24))) close.click();
+        };
+        head.addEventListener('touchstart', start, {passive:true});
+        head.addEventListener('touchmove', move, {passive:false});
+        head.addEventListener('touchend', end); head.addEventListener('touchcancel', end);
+        head.__univerSheet = {start:start, move:move, end:end};
+    }
+    // Android Back: an open assistant window closes first, through the site's own button.
+    function closeAssistant() {
+        var box = document.getElementById('kc-box'), close = document.getElementById('kc-close');
+        if (!box || !close || !box.classList.contains('is-open')) return false;
+        close.click(); return true;
+    }
     function hubs() {
-        tabIcons(); panels(); gpaCards(); serviceDesk(); assistantTitle();
+        tabIcons(); panels(); gpaCards(); serviceDesk(); assistantTitle(); assistantSheet();
         if (/^\/student\/bachelor\/?$/i.test(location.pathname)) credentials();
         window.__univerOverviewV1?.apply(language);
     }
     function releaseHubs() {
         marked.forEach(function (node) {
-            ['univer-app-tab-icon','univer-app-tab-hidden','univer-app-tab-news','univer-app-kc-title','univer-app-panel','univer-app-panel-head','univer-app-panel-body','univer-app-inline-bold','univer-app-gpa-source','univer-app-gpa-source-table','univer-app-home-body','univer-app-service-card','univer-app-service-hidden','univer-app-status','univer-app-credentials-source','univer-app-credentials-host','univer-app-after-credentials'].forEach(function (name) { node.classList.remove(name); });
+            ['univer-app-tab-icon','univer-app-tab-hidden','univer-app-tab-news','univer-app-kc-title','univer-app-kc-close','univer-app-kc-head','univer-app-panel','univer-app-panel-head','univer-app-panel-body','univer-app-inline-bold','univer-app-gpa-source','univer-app-gpa-source-table','univer-app-home-body','univer-app-service-card','univer-app-service-hidden','univer-app-status','univer-app-credentials-source','univer-app-credentials-host','univer-app-after-credentials'].forEach(function (name) { node.classList.remove(name); });
             ['data-univer-hint','data-univer-tone'].forEach(function (name) { node.removeAttribute(name); });
             if (node.hasAttribute('data-univer-label')) {
                 node.removeAttribute('data-univer-label');
@@ -1118,6 +1186,15 @@
             }
             node.classList.remove('univer-app-request-table', 'univer-app-service-table');
             if (node.__univerOpen) { node.removeEventListener('click', node.__univerOpen); node.__univerOpen = null; }
+            if (node.__univerSheet) {
+                var sheet = node.__univerSheet; node.__univerSheet = null;
+                node.removeEventListener('touchstart', sheet.start); node.removeEventListener('touchmove', sheet.move);
+                node.removeEventListener('touchend', sheet.end); node.removeEventListener('touchcancel', sheet.end);
+            }
+            if (node.__univerTitle) {
+                if (node.__univerTitle.value == null) node.removeAttribute('title'); else node.setAttribute('title', node.__univerTitle.value);
+                node.__univerTitle = undefined;
+            }
             ['--glyph'].forEach(function (name) { node.style.removeProperty(name); });
             if (node.getAttribute('style') === '') node.removeAttribute('style');
         });
@@ -1156,7 +1233,7 @@
             if (!setChanged && key === pinsKey && nextOrderKey === orderKey && nextHiddenKey === hiddenKey) return;
             pins = next; pinsKey = key; tileOrder = nextOrder; orderKey = nextOrderKey; hiddenTiles = nextHidden; hiddenKey = nextHiddenKey; render();
         },
-        close: closeAdd,
+        close: function () { return closeAdd() || closeAssistant(); },
         release: function () {
             active = false;
             draggedTile = null;
@@ -1171,7 +1248,7 @@
             document.documentElement.classList.remove('univer-app-home');
             owned.forEach(function (node) { window.__univerMotionUI?.stop(node); node.remove(); }); owned = [];
             document.querySelectorAll('.univer-app-desk-cards,.univer-app-quick,.univer-app-useful,.univer-app-gpa,.univer-app-ssc-nav,.univer-app-service-search,.univer-app-service-empty,.univer-app-credentials').forEach(function (node) { node.remove(); });
-            releaseHubs(); window.__univerOverviewV1?.release();
+            sheetDrag = null; releaseHubs(); window.__univerOverviewV1?.release();
             style?.remove(); style = null;
         }
     };

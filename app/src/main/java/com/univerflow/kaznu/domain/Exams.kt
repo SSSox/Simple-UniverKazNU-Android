@@ -10,8 +10,11 @@ enum class ExamKind(val wire: String) {
     }
 }
 
-/** One exam or midterm: [date] an epoch day and [minute] of that day, both on the site's clock (the phone's zone). */
-data class ExamItem(val kind: ExamKind, val subject: String, val date: Long, val minute: Int, val place: String) {
+/**
+ * One exam or midterm, or a consultation before one ([consult], listed on the same page): [date] an epoch day and [minute] of
+ * that day, both on the site's clock (the phone's zone). Consultations are shown with the session; only exams remind.
+ */
+data class ExamItem(val kind: ExamKind, val subject: String, val date: Long, val minute: Int, val place: String, val consult: Boolean = false) {
     fun startAt(zone: TimeZone): Long = Timetable.at(date, minute, zone)
 }
 
@@ -42,7 +45,7 @@ data class ExamPlan(val saved: Long, val items: List<ExamItem>) {
     fun due(at: Long, now: Long, zone: TimeZone, lead: Long): List<ExamReminder> =
         reminders(now, zone, lead).filter { it.at == at }.sortedBy { it.item.startAt(zone) }
 
-    private fun reminders(now: Long, zone: TimeZone, lead: Long) = items.flatMap { item ->
+    private fun reminders(now: Long, zone: TimeZone, lead: Long) = items.filter { !it.consult }.flatMap { item ->
         val start = item.startAt(zone)
         if (start <= now) emptyList() else listOf(
             ExamReminder(Timetable.at(item.date - 1, EVENING_MINUTE, zone), item, true), ExamReminder(start - lead, item, false))
@@ -66,7 +69,8 @@ data class ExamPlan(val saved: Long, val items: List<ExamItem>) {
         }
 
         /**
-         * The page's message: {"v":1,"kind":"exam","items":[{"kind":"exam","subject","start":"2026-12-15T13:00","place"}]}.
+         * The page's message: {"v":1,"kind":"exam","items":[{"kind":"exam","subject","start":"2026-12-15T13:00","place","consult":true}]}
+         * ("consult" only on a consultation).
          * Anything out of shape is null; items that already began, or are over a year away, are dropped.
          */
         fun batch(map: Map<String, Any?>, now: Long, zone: TimeZone = TimeZone.getDefault()): Pair<ExamKind, List<ExamItem>>? {
@@ -89,7 +93,8 @@ data class ExamPlan(val saved: Long, val items: List<ExamItem>) {
             val date = Timetable.date(parts[1]) ?: return null
             val hour = parts[2].toInt(); val minute = parts[3].toInt()
             if (hour > 23 || minute > 59) return null
-            return ExamItem(kind, subject, date, hour * 60 + minute, text(map["place"], 200) ?: return null)
+            val consult = when (val value = map["consult"]) { null -> false; is Boolean -> value; else -> return null }
+            return ExamItem(kind, subject, date, hour * 60 + minute, text(map["place"], 200) ?: return null, consult)
         }
 
         /** Absent is empty; text is trimmed with its spaces folded, within [max]. */

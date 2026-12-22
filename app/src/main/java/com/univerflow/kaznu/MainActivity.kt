@@ -5,6 +5,8 @@ import com.univerflow.kaznu.web.SectionMessage
 import com.univerflow.kaznu.ui.SectionCards
 import com.univerflow.kaznu.domain.SavedSections
 import com.univerflow.kaznu.main.SavedCopies
+import com.univerflow.kaznu.main.AfterSave
+import com.univerflow.kaznu.main.SaveEnd
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Dialog
@@ -59,6 +61,7 @@ import com.univerflow.kaznu.data.LockPreferences
 import com.univerflow.kaznu.data.LockVault
 import com.univerflow.kaznu.data.GradeStore
 import com.univerflow.kaznu.data.ExamStore
+import com.univerflow.kaznu.data.DownloadTextIndex
 import com.univerflow.kaznu.data.LastGradesStore
 import com.univerflow.kaznu.data.TimetableStore
 import com.univerflow.kaznu.data.SectionStore
@@ -93,6 +96,7 @@ import com.univerflow.kaznu.main.MainNavigationGate
 import com.univerflow.kaznu.main.NetworkWatch
 import com.univerflow.kaznu.main.NoticeFlow
 import com.univerflow.kaznu.main.PageClient
+import com.univerflow.kaznu.main.PageTitles
 import com.univerflow.kaznu.main.PendingLinkReturn
 import com.univerflow.kaznu.main.RendererRecovery
 import com.univerflow.kaznu.main.ReportFlow
@@ -470,6 +474,8 @@ class MainActivity : AppCompatActivity() {
 
     /** A course tapped in the saved УМКД list opens its materials. */
     private fun openSavedCourse(path: String) {
+        // The copy's data was parsed and bounded when saved; the address is checked again here all the same.
+        if (!SavedSections.coursePath(path) || model.state.value.locked) return
         if (sessionChanging || model.sessionClearPending || !model.state.value.canBrowse) return
         leavePage(SitePolicy.ORIGIN + path)
         binding.webView.loadUrl(SitePolicy.ORIGIN + path)
@@ -501,7 +507,7 @@ class MainActivity : AppCompatActivity() {
         if (sessionChanging || model.sessionClearPending || !model.state.value.canBrowse) return
         val since = ExamStore.generation
         val context = applicationContext
-        lifecycleScope.launch(Dispatchers.IO) { if (ExamStore.replace(context, kind, items, since)) ExamReminders.schedule(context) }
+        lifecycleScope.launch(Dispatchers.IO) { if (ExamStore.replace(context, kind, items, since)) TodaySync.examsChanged(context) }
     }
 
     /**
@@ -526,7 +532,7 @@ class MainActivity : AppCompatActivity() {
         val saved = LastGrades.of(totals, System.currentTimeMillis()) ?: return
         val store = LastGradesStore.of(applicationContext)
         val since = store.generation
-        lifecycleScope.launch(Dispatchers.IO) { store.write(saved, since) }
+        lifecycleScope.launch(Dispatchers.IO) { store.update(since) { saved.keeping(it) } }
     }
 
     private fun readJournal() {
@@ -726,6 +732,7 @@ class MainActivity : AppCompatActivity() {
             R.id.nav_retakes -> openSection(AppSection.RETAKES)
             R.id.nav_advisor -> openSection(AppSection.ADVISOR)
             R.id.nav_schedule -> openSection(AppSection.SCHEDULE)
+            R.id.nav_exams -> openSection(AppSection.EXAMS)
             R.id.nav_journal -> openSection(AppSection.JOURNAL)
             R.id.nav_materials -> openSection(AppSection.MATERIALS)
             R.id.nav_attestation -> openSection(AppSection.ATTESTATION)
@@ -963,9 +970,8 @@ class MainActivity : AppCompatActivity() {
         if (!SitePolicy.trusted(url)) return
         binding.webView.evaluateJavascript(PageScripts.HEADING) { result ->
             if (isDestroyed || epoch != pageEpoch || url != binding.webView.url) return@evaluateJavascript
-            // The first heading on Бакалавр belongs to the summary panels, not to the page.
-            pageTitle = if (currentUrl().orEmpty().toUri().path?.trimEnd('/').equals("/student/bachelor", ignoreCase = true)) text(R.string.cabinet)
-                else runCatching { JSONArray(result) }.getOrNull()?.optString(0)?.takeIf { it.isNotBlank() }
+            // A page with a short name of its own keeps the site's long heading below the bar only.
+            pageTitle = PageTitles.of(url)?.let(::text) ?: runCatching { JSONArray(result) }.getOrNull()?.optString(0)?.takeIf { it.isNotBlank() }
             pageLoading = false
             renderHeading()
         }
@@ -1213,8 +1219,13 @@ class MainActivity : AppCompatActivity() {
                     form.save.isEnabled = true
                     forms.update(form, first)
                     render(model.state.value)
-                    if (rendererUnavailable) recreate()
-                    else if (documents.isOpen) documents.resume() else automation.resume()
+                    // render() may have started finishing an interrupted clear: automation must not run beside it.
+                    when (SaveEnd.next(sessionChanging, model.sessionClearPending, rendererUnavailable, documents.isOpen)) {
+                        AfterSave.NOTHING -> Unit
+                        AfterSave.RECREATE -> recreate()
+                        AfterSave.RESUME_DOCUMENT -> documents.resume()
+                        AfterSave.RESUME_PAGE -> automation.resume()
+                    }
                 }
             }
         }
@@ -1257,6 +1268,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var pageClient: PageClient? = null
+
     /**
      * Ends the site session on this screen: its parts forget it, the site's data is wiped, the model hears that the wipe
      * is done, and the next render opens the website afresh.
@@ -1272,10 +1285,11 @@ class MainActivity : AppCompatActivity() {
         fileChooser.clear()
         reports.cancel()
         schedule.cancel()
-        GradeReportFiles.clear(this)
-        withContext(Dispatchers.IO) { TodaySync.erase(applicationContext) }
+        withContext(Dispatchers.IO) { GradeReportFiles.clear(applicationContext); TodaySync.erase(applicationContext) }
         withContext(GradeAlerts.lane) { GradeAlerts.erase(applicationContext) }
         withContext(Dispatchers.IO) { LastGradesStore.of(applicationContext).erase() }
+        DownloadTextIndex(applicationContext).clear()
+        withContext(Dispatchers.IO) { java.io.File(cacheDir, com.univerflow.kaznu.ui.FileViewerActivity.MEDIA_FOLDER).deleteRecursively() }
         offlineJob?.cancel()
         offline.clear()
         copies.erase()
@@ -1285,6 +1299,7 @@ class MainActivity : AppCompatActivity() {
         documentSourcePosition = null
         restoredDocument = null
         pendingLink.sessionEnded()
+        pageClient?.sessionEnded()
         automation.pause()
         pageTitle = null
         SiteData.erase(binding.webView.takeUnless { rendererUnavailable }, this)
@@ -1415,8 +1430,12 @@ class MainActivity : AppCompatActivity() {
         binding.webView.configureSecureSettings()
         binding.webView.enableBackForwardCache()
         baseTextZoom = binding.webView.settings.textZoom
-        binding.webView.webViewClient = PageClient(pageHost)
+        binding.webView.webViewClient = PageClient(pageHost).also { pageClient = it }
         binding.webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: android.webkit.PermissionRequest) { request.deny() }
+            override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: android.webkit.GeolocationPermissions.Callback) {
+                callback.invoke(origin, false, false)
+            }
             override fun onShowFileChooser(webView: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams) =
                 fileChooser.show(callback, params)
             override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
@@ -1503,9 +1522,11 @@ class MainActivity : AppCompatActivity() {
         if (SitePolicy.trusted(url)) return false
         if (!userGesture) return true
         val uri = url.toUri()
-        if (uri.scheme == "http" && uri.host.equals(SitePolicy.ORIGIN.toUri().host, true)) {
-            binding.webView.loadUrl(uri.buildUpon().scheme("https").build().toString())
-        } else openLink(url)
+        // An http link to the site itself opens over https at the site's own address; a port or userinfo keeps it out.
+        val upgraded = if (uri.scheme.equals("http", true) && uri.host.equals(SitePolicy.ORIGIN.toUri().host, true) &&
+            uri.userInfo == null && (uri.port == -1 || uri.port == 80)) uri.buildUpon().scheme("https").encodedAuthority(uri.host).build().toString()
+        else null
+        if (upgraded != null && SitePolicy.trusted(upgraded)) binding.webView.loadUrl(upgraded) else openLink(url)
         return true
     }
 
@@ -1572,11 +1593,8 @@ class MainActivity : AppCompatActivity() {
         requested(intent)?.let { launchTarget = it; followLaunchTarget() }
     }
 
-    /** The section an Intent asks for; the launcher hears that it was used, to rank the shortcuts. */
-    private fun requested(intent: Intent?): LaunchTarget? = LaunchTarget.of(intent)?.also { target ->
-        val context = applicationContext
-        lifecycleScope.launch(Dispatchers.IO) { AppShortcuts.used(context, target) }
-    }
+    /** The section an Intent asks for. */
+    private fun requested(intent: Intent?): LaunchTarget? = LaunchTarget.of(intent)
 
     /**
      * Opens the requested section once nothing else owns the page: the account open and unlocked, no session change,
@@ -1590,10 +1608,17 @@ class MainActivity : AppCompatActivity() {
         if (!state.canBrowse) { launchTarget = null; return }
         if (state.locked || AppLockSession.locked || sessionChanging || model.sessionClearPending || !webOpened) return
         val url = target.url
-        if (url == null) { launchTarget = null; openDownloads(); return }
+        if (url == null) { launchTarget = null; reportUsed(target); openDownloads(); return }
         if (rendererUnavailable || automationStatus != AutomationStatus.IDLE) return
         launchTarget = null
+        reportUsed(target)
         if (!target.shows(currentUrl()) || documents.isOpen || pageFailed) openPage(url)
+    }
+
+    /** The launcher hears a shortcut was used (to rank them) only once it opens, past the PIN. */
+    private fun reportUsed(target: LaunchTarget) {
+        val context = applicationContext
+        lifecycleScope.launch(Dispatchers.IO) { AppShortcuts.used(context, target) }
     }
 
     /** The launcher's long-press list, named in the app's language while an account is open, removed without one. */
@@ -1660,7 +1685,7 @@ class MainActivity : AppCompatActivity() {
         lock.applyWindowSecurity()
         lock.autoPromptBiometric()
         if (rendererUnavailable) { recoverRenderer(); return }
-        if (model.state.value.locked || sessionChanging || model.sessionClearPending) return
+        if (model.state.value.locked || AppLockSession.locked || sessionChanging || model.sessionClearPending) return
         if (pageFailed) schedulePageRecovery()
         if (documents.isOpen) documents.resume() else { automation.resume(); notices.scan() }
         notices.startChecks()

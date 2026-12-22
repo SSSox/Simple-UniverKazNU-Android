@@ -49,6 +49,22 @@ class AppPreferences(context: Context, name: String = "univer.preferences") {
     fun finishSessionClear() {
         check(preferences.edit().putBoolean("session_clear_pending", false).commit())
     }
+
+    /**
+     * Set, together with the session clear, before the account's records are deleted and cleared only once they all
+     * are: a process killed in between deletes them at its next start instead of signing the account in again.
+     */
+    val accountErasePending: Boolean
+        get() = preferences.getBoolean("account_erase_pending", false)
+
+    fun beginAccountErase() {
+        check(preferences.edit().putBoolean("autologin_paused", true).putBoolean("session_clear_pending", true)
+            .putBoolean("manual_login", false).putBoolean("account_erase_pending", true).commit())
+    }
+
+    fun finishAccountErase() {
+        check(preferences.edit().putBoolean("account_erase_pending", false).commit())
+    }
     var mobileLayout: Boolean
         get() = preferences.getBoolean("mobile_layout", true)
         set(value) { check(preferences.edit().putBoolean("mobile_layout", value).commit()) }

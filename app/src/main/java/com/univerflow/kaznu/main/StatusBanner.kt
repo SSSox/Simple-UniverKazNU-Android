@@ -16,7 +16,11 @@ class StatusBanner(private val binding: ActivityMainBinding) {
     private data class Shown(val message: Int?, val paused: Boolean, val action: Boolean, val language: AppLanguage)
     private var shown: Shown? = null
 
-    fun hide() { binding.statusBar.isVisible = false }
+    /** Hidden by the screen (a sign-in form, the lock); the next [render] draws the strip afresh. */
+    fun hide() {
+        binding.statusBar.isVisible = false
+        shown = null
+    }
 
     /** The automation reports its status on every probe; the strip is redrawn only when what it says changes. */
     fun render(paused: Boolean, status: AutomationStatus, language: AppLanguage, text: (Int) -> String) {

@@ -76,10 +76,13 @@ class UpdateClient(private val connect: (String) -> HttpURLConnection = { URL(it
     private fun copy(input: InputStream, output: OutputStream, limit: Long, active: () -> Unit, read: (ByteArray, Int) -> Unit = { _, _ -> }) {
         val buffer = ByteArray(64 * 1024)
         var total = 0L
+        // The read timeout counts per read: a file trickling in byte by byte still ends at this deadline.
+        val until = System.nanoTime() + COPY_NANOS
         while (true) {
             active()
             val count = input.read(buffer)
             if (count < 0) break
+            if (System.nanoTime() > until) throw IOException("Too slow")
             total += count
             if (total > limit) throw IOException("Too large")
             output.write(buffer, 0, count)
@@ -92,5 +95,6 @@ class UpdateClient(private val connect: (String) -> HttpURLConnection = { URL(it
         val REDIRECTS = listOf(301, 302, 303, 307, 308)
         const val MAX_HOPS = 6
         const val MAX_CHECKSUM_BYTES = 4096L
+        const val COPY_NANOS = 15 * 60_000_000_000L
     }
 }

@@ -9,7 +9,8 @@ import com.univerflow.kaznu.domain.StartPage
  * student's home on Бакалавр; the news stay behind the site's own tab, «Все разделы» and the start page setting.
  */
 enum class AppSection(val path: String) {
-    HOME("/student/bachelor/"), NEWS("/"), SCHEDULE("/student/myschedule/"), JOURNAL("/student/attendance/full/"),
+    HOME("/student/bachelor/"), NEWS("/"), SCHEDULE("/student/myschedule/"), EXAMS("/student/myexam/schedule/"),
+    JOURNAL("/student/attendance/full/"),
     ATTESTATION("/student/attestation/"), GPA("/my/calculatorgpa/"), PLAN("/student/educplan/"), MATERIALS("/student/umkd/"),
     DISTANCE("/student/discussion/index/"), DEBTS("/student/fail/"), RETAKES("/student/failfx/"), ADVISOR("/student/advicer/");
     val url get() = SitePolicy.ORIGIN + path
@@ -27,6 +28,7 @@ object SitePolicy {
         Regex("^/my/calculatorgpa(/|$)", RegexOption.IGNORE_CASE) to AppSection.GPA,
         Regex("^/student/educplan(/|$)", RegexOption.IGNORE_CASE) to AppSection.PLAN,
         Regex("^/student/myschedule(/|$)", RegexOption.IGNORE_CASE) to AppSection.SCHEDULE,
+        Regex("^/student/myexam/schedule(/|$)", RegexOption.IGNORE_CASE) to AppSection.EXAMS,
         Regex("^/student/attendance(/|$)", RegexOption.IGNORE_CASE) to AppSection.JOURNAL,
         Regex("^/student/attestation(/|$)", RegexOption.IGNORE_CASE) to AppSection.ATTESTATION,
         Regex("^/student/umkd(/|$)", RegexOption.IGNORE_CASE) to AppSection.MATERIALS,
@@ -46,6 +48,8 @@ object SitePolicy {
     private val NOT_RESUMABLE = Regex("^/(user|lang|student/attention|__univer)", RegexOption.IGNORE_CASE)
     private val READ_NOTICE = Regex("^/student/attentionStudents/[0-9]+/?$")
     private val TOP_LEVEL_LABEL = Regex("^[a-z][a-z0-9-]*$", RegexOption.IGNORE_CASE)
+    /** Names that only resolve inside a home or office network (RFC 6761/6762, ICANN's .internal): no study host is there. */
+    private val LOCAL_LABELS = setOf("local", "localhost", "internal", "lan", "home", "arpa", "intranet", "corp")
     private val ONLINE_TEST = Regex("^/student/AuthorizationOnOnlineTestForm/?$", RegexOption.IGNORE_CASE)
     const val ONLINE_TEST_HOST = "online-test.kaznu.kz"
 
@@ -55,7 +59,8 @@ object SitePolicy {
         SECTIONS.firstOrNull { (pattern, _) -> pattern.containsMatchIn(path) }?.second
     }.getOrNull()
     fun logout(url: String?): Boolean = trusted(url) && runCatching {
-        URI(url!!).rawPath in setOf("/user/logout", "/user/logout/")
+        // Decoded and case-folded: the server's routes ignore case and percent-encoding, so /User/Log%6Fut signs out too.
+        URI(url!!).path.orEmpty().lowercase(java.util.Locale.ROOT) in setOf("/user/logout", "/user/logout/")
     }.getOrDefault(false)
     /**
      * Where a session starts. The site keeps its language in the server session (ASP.NET_SessionId), and a new one answers
@@ -94,7 +99,8 @@ object SitePolicy {
         val uri = URI(url!!)
         val host = uri.host ?: return false
         (uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) && host.indexOf('.') > 0 && !host.endsWith(".") &&
-            !host.equals("univer.kaznu.kz", true) && TOP_LEVEL_LABEL.matches(host.substringAfterLast('.'))
+            !host.equals("univer.kaznu.kz", true) && TOP_LEVEL_LABEL.matches(host.substringAfterLast('.')) &&
+            host.substringAfterLast('.').lowercase() !in LOCAL_LABELS
     }.getOrDefault(false)
     /** A course material the server sends on to a page on another site: the teacher left a link there, not a file. */
     fun materialLink(material: String?, target: String?): Boolean = materialFile(material) && !trusted(target) && studyLink(target)

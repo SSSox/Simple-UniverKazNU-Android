@@ -10,13 +10,13 @@ const SCHEDULE = '<html><body><select id="weekSelect"></select><table class="sch
     row('09:00 - 10:00', ['<p>Политология</p>', '', '', '', '<p>Культурология</p>', '']) + '</table></body></html>';
 
 // A schedule page on a chosen day (2026-11-09 is a Monday) and a minute of that day.
-async function bachelor(day, hour, language = 'ru', schedule = SCHEDULE, lessonCards = false) {
+async function bachelor(day, hour, language = 'ru', schedule = SCHEDULE, lessonCards = false, pages = {}) {
   const dom = new JSDOM('<body><div id="l4"><table class="mt"></table></div></body>', {url: 'https://univer.kaznu.kz/student/bachelor/', runScripts: 'outside-only', pretendToBeVisual: true});
   const w = dom.window, RealDate = w.Date;
   w.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [2026, 10, day, hour, 30])); } };
   w.TextDecoder = TextDecoder;
-  w.fetch = async url => ({status: 200, url: 'https://univer.kaznu.kz' + url, text: async () => (/myschedule/.test(url) ? schedule : '<html><body></body></html>')});
-  w.eval(read('univer-dom.js')); if (lessonCards) w.eval(read('univer-lesson.js')); w.eval(read('univer-overview.js'));
+  w.fetch = async url => ({status: 200, url: 'https://univer.kaznu.kz' + url, text: async () => (pages[url] || (/myschedule/.test(url) ? schedule : '<html><body></body></html>'))});
+  w.eval(read('univer-dom.js')); if (lessonCards) w.eval(read('univer-lesson.js')); w.eval(read('univer-overview.js')); if (Object.keys(pages).length) w.eval(read('univer-screens.js'));
   w.__univerOverviewV1.apply(language);
   const body = () => w.document.querySelector('.univer-app-overview-today .univer-app-overview-body');
   for (let i = 0; i < 200 && !body().querySelector('.univer-app-overview-caption'); i++) await new Promise(resolve => setTimeout(resolve, 5));
@@ -102,4 +102,57 @@ test('a class already over today is greyed as a whole card, the one ahead is not
     assert.deepEqual(cards.map(c => c.classList.contains('univer-app-lesson-done')), [true, false]);
     assert.equal(p.body().querySelector('.univer-app-overview-past'), null);
   } finally { p.close(); }
+});
+
+/* Once the last week is over the site opens the first one again, so its classes are not today's. 22 December is Tuesday
+   (November 52nd for the fixture's clock). */
+const DECEMBER = day => 30 + day;
+const week = (from, to, chosen) => `<option value="/student/myschedule/2026/1/${from}/${to}"${chosen ? ' selected' : ''}>${from} - ${to}</option>`;
+const OVER = SCHEDULE.replace('<select id="weekSelect"></select>', '<select id="weekSelect">' + week('31.08.2026', '06.09.2026', true) + week('07.12.2026', '13.12.2026') + '</select>')
+  .replace('<td></td><td></td><td></td><td><p>Культурология</p></td>', '<td><p>Философия</p></td><td></td><td></td><td><p>Культурология</p></td>');
+const slot = (id, name, kind, place) => `<tr><th colspan="7">${id}</th></tr><tr class="link" id="${id}:00"><td>${name}</td><td>Тестов А. А.</td><td>${kind}</td><td>${place}</td><td>лек</td><td></td><td></td></tr>`;
+const EXAMS = rows => '<html><body><div id="l4"><table class="mt"><tr><td><table class="inner"><tr><th>Дисциплина</th><th>Преподаватель</th><th>Тип</th><th>Аудитория</th><th>Группа</th><th>Ссылки</th><th></th></tr></table>' +
+  `<table class="inner" id="scheduleList">${rows}</table></td></tr></table></div></body></html>`;
+async function session(rows, language, options = {}) {
+  const p = await bachelor(DECEMBER(22), options.hour || 12, language, OVER, false, {'/student/myexam/schedule/': EXAMS(rows)});
+  for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve));
+  const head = p.w.document.querySelector('.univer-app-overview-today .univer-app-overview-head');
+  return Object.assign(p, {title: () => head.querySelector('h2').textContent, link: () => head.querySelector('a').getAttribute('href')});
+}
+const AHEAD = slot('21.12.2026 10:00', 'Прошедшая', 'Экзамен', '') + slot('23.12.2026 09:00', 'История', 'Консультация', 'Корп: ФИТ | Ауд.: 309') + slot('24.12.2026 10:00', 'История', 'Экзамен', 'Корп: ФИТ | Ауд.: 309');
+
+test('after the last week the panel shows the exams ahead, not the classes of the week the site opens', async () => {
+  for (const [language, over, title, next, kinds] of [
+    ['ru', 'Занятия закончились', 'Сессия', 'Ближайший экзамен через 1 д 21 ч', ['Консультация', 'Экзамен']],
+    ['kz', 'Сабақтар аяқталды', 'Сессия', 'Жақын емтихан 1 күн 21 сағ кейін', ['Кеңес', 'Емтихан']],
+    ['en', 'Classes are over', 'Exam session', 'Next exam in 1 d 21 h', ['Consultation', 'Exam']]]) {
+    const p = await session(AHEAD, language);
+    try {
+      assert.equal(lines(p.body())[1], over);
+      assert.equal(p.title(), title); assert.equal(p.link(), '/student/myexam/schedule/');
+      assert.equal(p.body().querySelector('.univer-app-overview-upnext>b').textContent, next);
+      const rows = Array.from(p.body().querySelectorAll('.univer-app-overview-exam'));
+      assert.deepEqual(rows.map(li => li.querySelector('.univer-app-overview-lesson-main>span').textContent), kinds.map(kind => kind + ' · ФИТ · 309'));
+      assert.ok(!/Политология|Философия|Прошедшая/.test(p.body().textContent));
+    } finally { p.close(); }
+  }
+});
+
+test('with no exam ahead the panel says there are no classes until the next semester', async () => {
+  const p = await session('');
+  try {
+    assert.equal(lines(p.body())[1], 'Пар нет до следующего семестра');
+    assert.equal(p.title(), 'Расписание'); assert.equal(p.link(), '/student/myschedule/');
+    assert.equal(p.body().querySelectorAll('li').length, 0);
+  } finally { p.close(); }
+});
+
+test('an exam under way stays for three hours after its start', async () => {
+  const p = await session(slot('22.12.2026 11:00', 'История', 'Экзамен', ''), 'ru');
+  try {
+    assert.equal(p.body().querySelector('.univer-app-overview-upnext').dataset.state, 'now');
+    assert.equal(p.body().querySelector('.univer-app-overview-upnext>b').textContent, 'Идёт экзамен');
+  } finally { p.close(); }
+  const later = await session(slot('22.12.2026 09:00', 'История', 'Экзамен', ''), 'ru', {hour: 13});
+  try { assert.equal(lines(later.body())[1], 'Пар нет до следующего семестра'); } finally { later.close(); }
 });

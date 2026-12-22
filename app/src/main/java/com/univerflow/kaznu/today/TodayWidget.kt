@@ -14,14 +14,19 @@ import android.widget.RemoteViews
 import androidx.core.net.toUri
 import com.univerflow.kaznu.R
 import com.univerflow.kaznu.data.AppPreferences
+import com.univerflow.kaznu.data.ExamStore
 import com.univerflow.kaznu.data.TimetableStore
 import com.univerflow.kaznu.domain.AppLanguage
+import com.univerflow.kaznu.domain.ExamItem
+import com.univerflow.kaznu.domain.ExamPlan
 import com.univerflow.kaznu.domain.LessonTime
+import com.univerflow.kaznu.domain.TermPhase
+import com.univerflow.kaznu.domain.TermPlan
 import com.univerflow.kaznu.domain.Timetable
 import com.univerflow.kaznu.domain.TodayPlan
-import com.univerflow.kaznu.domain.WidgetList
 import com.univerflow.kaznu.domain.WidgetRow
 import com.univerflow.kaznu.launch.LaunchTarget
+import com.univerflow.kaznu.ui.OfflinePanel
 import com.univerflow.kaznu.ui.context
 import java.util.Date
 import java.util.Locale
@@ -77,30 +82,56 @@ class TodayWidget : AppWidgetProvider() {
             val ids = placed(app)
             if (ids.isEmpty()) { cancelTick(app); return }
             val timetable = TimetableStore.read(app)
+            val exams = ExamStore.read(app)
             val now = System.currentTimeMillis()
             val zone = TimeZone.getDefault()
             val language = AppPreferences(app).language
             ids.forEach { id ->
-                runCatching { manager.updateAppWidget(id, draw(app, timetable, now, zone, language, id, WidgetDays.picked(app, id, now, zone))) }
+                runCatching { manager.updateAppWidget(id, draw(app, timetable, exams, now, zone, language, id, WidgetDays.picked(app, id, now, zone))) }
             }
             runCatching { manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list) }
-            val change = TodayPlan.nextChange(timetable?.let { TodayPlan.source(it, now, zone) }, now, zone)
+            val change = nextChange(timetable, exams, now, zone)
             scheduleTick(app, minOf(change, WidgetDays.expiry(app, ids, now, zone) ?: change))
+        }
+
+        /** Within the term the next class edge or midnight; once its classes are over the next session item's edge or midnight. */
+        internal fun nextChange(timetable: Timetable?, exams: ExamPlan?, now: Long, zone: TimeZone): Long {
+            val term = TermPlan.of(timetable, exams, now, zone)
+            val days = TodayPlan.nextChange(timetable?.takeIf { term.phase == TermPhase.CLASSES }?.let { TodayPlan.source(it, now, zone) }, now, zone)
+            return term.nextChange(now, zone)?.coerceAtMost(days) ?: days
+        }
+
+        /**
+         * The rows the list shows: in a session its consultations and exams by day, after the term's classes nothing, otherwise
+         * the classes of today or of the picked day.
+         */
+        internal fun content(timetable: Timetable?, exams: ExamPlan?, now: Long, zone: TimeZone, picked: Long?): List<WidgetRow> {
+            val term = TermPlan.of(timetable, exams, now, zone)
+            return when (term.phase) {
+                TermPhase.SESSION -> term.widgetRows(Timetable.epochDay(now, zone))
+                TermPhase.BREAK -> emptyList()
+                TermPhase.CLASSES -> timetable?.let { TodayPlan.list(it, now, zone, picked) }?.rows.orEmpty()
+            }
         }
 
         /** The widget's frame: heading, note, the list (filled by [TodayWidgetService] for widget [id]) and the footer. */
         @Suppress("DEPRECATION") // setRemoteAdapter(Int, Intent): RemoteCollectionItems needs API 31, this widget runs from 24.
-        internal fun draw(context: Context, timetable: Timetable?, now: Long, zone: TimeZone, language: AppLanguage, id: Int,
+        internal fun draw(context: Context, timetable: Timetable?, exams: ExamPlan?, now: Long, zone: TimeZone, language: AppLanguage, id: Int,
                           picked: Long? = null): RemoteViews {
             val words = language.context(context)
             val locale = Locale.forLanguageTag(language.localeCode)
             val views = RemoteViews(context.packageName, R.layout.widget_today)
-            val open = PendingIntent.getActivity(context, 0, LaunchTarget.SCHEDULE.intent(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val term = TermPlan.of(timetable, exams, now, zone)
+            // In a session a tap opens the exam timetable; otherwise the schedule.
+            val target = if (term.phase == TermPhase.SESSION) LaunchTarget.EXAMS else LaunchTarget.SCHEDULE
+            val open = PendingIntent.getActivity(context, if (term.phase == TermPhase.SESSION) 1 else 0, target.intent(context),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             views.setOnClickPendingIntent(R.id.widget_root, open)
             // The rows add nothing to the intent: an immutable template opens the schedule as it is.
             views.setPendingIntentTemplate(R.id.widget_list, open)
             views.setRemoteAdapter(R.id.widget_list, TodayWidgetService.intent(context, id))
             val today = Timetable.epochDay(now, zone)
+            if (term.phase != TermPhase.CLASSES) return drawTerm(views, context, term, timetable, exams, today, zone, words, locale, open)
             val list = timetable?.let { TodayPlan.list(it, now, zone, picked) }
             // Without a list (no saved week, or none since a sign-out) there is no day to pick: the heading says today.
             val shown = list?.shown ?: today
@@ -140,12 +171,37 @@ class TodayWidget : AppWidgetProvider() {
             return views
         }
 
+        /**
+         * The term's classes are over: «Сессия» over the consultations and exams ahead by day, or today's date over «Пар нет до
+         * следующего семестра». No arrows: there are no class days to pick. The footer dates the copy the rows come from.
+         */
+        private fun drawTerm(views: RemoteViews, context: Context, term: TermPlan, timetable: Timetable?, exams: ExamPlan?, today: Long,
+                             zone: TimeZone, words: Context, locale: Locale, open: PendingIntent): RemoteViews {
+            val session = term.phase == TermPhase.SESSION
+            views.setTextViewText(R.id.widget_title, words.getString(if (session) R.string.widget_session else R.string.widget_today))
+            // In the session every day of the list has its own heading, today's too, so «Сессия» stands alone.
+            val noon = Timetable.at(today, 12 * 60, zone)
+            views.setTextViewText(R.id.widget_date, if (session) "" else format(pattern(locale, "EEEdMMMM"), noon, zone, locale))
+            // Gone rather than invisible: the heading takes their room (RelativeLayout follows a gone anchor to the parent).
+            views.setViewVisibility(R.id.widget_previous, View.GONE)
+            views.setViewVisibility(R.id.widget_next, View.GONE)
+            views.setOnClickPendingIntent(R.id.widget_heading, open)
+            views.setContentDescription(R.id.widget_heading, null)
+            val note = if (session) null else words.getString(R.string.term_break)
+            views.setTextViewText(R.id.widget_note, note.orEmpty())
+            views.setViewVisibility(R.id.widget_note, if (note == null) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.widget_list, if (session) View.VISIBLE else View.INVISIBLE)
+            val saved = if (session) exams?.saved else timetable?.saved
+            views.setTextViewText(R.id.widget_footer, saved?.let { words.getString(R.string.widget_from, shortDate(it, zone, locale)) }.orEmpty())
+            return views
+        }
+
         /** The list's rows, as [TodayWidgetService] hands them to the launcher. */
-        internal fun rows(context: Context, list: WidgetList?, hidden: Boolean, language: AppLanguage, zone: TimeZone, now: Long): List<RemoteViews> {
+        internal fun rows(context: Context, rows: List<WidgetRow>, hidden: Boolean, language: AppLanguage, zone: TimeZone, now: Long): List<RemoteViews> {
             val words = language.context(context)
             val locale = Locale.forLanguageTag(language.localeCode)
             val tomorrow = Timetable.epochDay(now, zone) + 1
-            return list?.rows.orEmpty().map { row ->
+            return rows.map { row ->
                 when (row) {
                     // Drawn like the widget's heading: «Завтра  пт, 11 декабря», «Понедельник  14 декабря».
                     is WidgetRow.Day -> RemoteViews(context.packageName, R.layout.widget_day).apply {
@@ -155,6 +211,7 @@ class TodayWidget : AppWidgetProvider() {
                         setOnClickFillInIntent(R.id.widget_day_row, Intent())
                     }
                     is WidgetRow.Lesson -> lesson(context, row.time, row.current, hidden, words)
+                    is WidgetRow.Exam -> exam(context, row.item, hidden, words, locale, zone, now)
                 }
             }
         }
@@ -174,6 +231,29 @@ class TodayWidget : AppWidgetProvider() {
                 setTextViewText(R.id.widget_now, if (current) words.getString(R.string.widget_now) else "")
                 setViewVisibility(R.id.widget_now, if (current) View.VISIBLE else View.GONE)
                 setContentDescription(R.id.widget_lesson, if (current) "${words.getString(R.string.widget_now)}, ${Timetable.clock(time.lesson.start)}" else null)
+                setOnClickFillInIntent(R.id.widget_lesson, Intent())
+            }
+
+        /**
+         * A consultation or exam, drawn like a class: its time, the subject, then the place and the kind («ФИТ · 116 а ·
+         * экзамен»); only the one under way is filled, with «Идёт сейчас». With a PIN only the time and the kind.
+         */
+        private fun exam(context: Context, item: ExamItem, hidden: Boolean, words: Context, locale: Locale, zone: TimeZone, now: Long) =
+            RemoteViews(context.packageName, R.layout.widget_lesson).apply {
+                val kind = words.getString(OfflinePanel.kindName(item))
+                val start = item.startAt(zone)
+                val current = now >= start && now < start + TermPlan.UNDER_WAY
+                setTextViewText(R.id.widget_start, Timetable.clock(item.minute))
+                setTextViewText(R.id.widget_end, "")
+                setViewVisibility(R.id.widget_end, View.GONE)
+                setTextViewText(R.id.widget_subject, if (hidden) kind.replaceFirstChar { it.titlecase(locale) } else item.subject)
+                val detail = if (hidden) "" else listOf(item.place, kind.lowercase(locale)).filter { it.isNotEmpty() }.joinToString(" · ")
+                setTextViewText(R.id.widget_detail, detail)
+                setViewVisibility(R.id.widget_detail, if (detail.isEmpty()) View.GONE else View.VISIBLE)
+                setInt(R.id.widget_lesson_box, "setBackgroundResource", if (current) R.drawable.widget_row_now else R.drawable.widget_row)
+                setTextViewText(R.id.widget_now, if (current) words.getString(R.string.widget_now) else "")
+                setViewVisibility(R.id.widget_now, if (current) View.VISIBLE else View.GONE)
+                setContentDescription(R.id.widget_lesson, if (current) "${words.getString(R.string.widget_now)}, ${Timetable.clock(item.minute)}" else null)
                 setOnClickFillInIntent(R.id.widget_lesson, Intent())
             }
 

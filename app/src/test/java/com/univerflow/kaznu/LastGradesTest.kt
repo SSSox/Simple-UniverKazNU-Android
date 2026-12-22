@@ -95,6 +95,46 @@ class LastGradesTest {
         assertNull(LastGradesStore(file).read())
     }
 
+    private val exam = GradeReport.Final("86", "89", "B+")
+
+    @Test fun aGradedExamIsKeptAndReadBack() {
+        val withExam = totals(course("Социология", Triple("РК1", "85", "100")).copy(final = exam), course("Физика", Triple("РК1", "12", "25")))
+        val saved = LastGrades.of(withExam, 1000)!!
+        assertEquals(mapOf("Социология" to exam), saved.finals)
+        assertEquals(saved, LastGrades.restore(saved.toMap()))
+        val store = LastGradesStore(folder.newFile("exam.json"))
+        assertTrue(store.write(saved, store.generation))
+        assertEquals(saved, store.read())
+        // A copy from before exams were kept still reads, with none.
+        assertEquals(emptyMap<String, GradeReport.Final>(), LastGrades.restore(LastGrades.of(sample, 1000)!!.toMap())!!.finals)
+        // A malformed exam is left out; the totals stay.
+        val bad = saved.toMap() + ("finals" to listOf(mapOf("course" to "Социология", "exam" to "86", "total" to "<b>", "letter" to "B+")))
+        assertEquals(emptyMap<String, GradeReport.Final>(), LastGrades.restore(bad)!!.finals)
+    }
+
+    @Test fun theJournalsOwnTotalsKeepAnExamBakalavrSaw() {
+        val before = LastGrades.of(totals(course("Социология", Triple("РК1", "85", "100")).copy(final = exam)), 1000)!!
+        val journal = LastGrades.of(sample, 2000)!!
+        assertEquals(mapOf("Социология" to exam), journal.keeping(before).finals)
+        // Another term, another language or a course no longer listed takes nothing over.
+        assertTrue(journal.keeping(before.copy(termKey = "2025/2")).finals.isEmpty())
+        assertTrue(journal.keeping(before.copy(language = "en")).finals.isEmpty())
+        assertTrue(LastGrades.of(totals(course("Химия", Triple("РК1", "70", "100"))), 2000)!!.keeping(before).finals.isEmpty())
+        // A newer exam reading wins over the kept one.
+        val newer = GradeReport.Final("90", "91", "A-")
+        val fresh = LastGrades.of(totals(course("Социология", Triple("РК1", "85", "100")).copy(final = newer)), 3000)!!
+        assertEquals(newer, fresh.keeping(before).finals["Социология"])
+        // The store merges in one step, and an erase still wins over a merge begun before it.
+        val store = LastGradesStore(folder.newFile("merge.json"))
+        assertTrue(store.write(before, store.generation))
+        assertTrue(store.update(store.generation) { journal.keeping(it) })
+        assertEquals(mapOf("Социология" to exam), store.read()!!.finals)
+        val since = store.generation
+        store.erase()
+        assertFalse(store.update(since) { journal.keeping(it) })
+        assertNull(store.read())
+    }
+
     @Test fun rowsAreBounded() {
         val many = totals(*Array(GradeReport.MAX_COURSES) { i ->
             course("Курс $i" + "я".repeat(300), *Array(GradeReport.MAX_SCORES) { Triple("РК$it", "50", "100") })

@@ -7,6 +7,7 @@ import com.univerflow.kaznu.domain.LastGrades
 import com.univerflow.kaznu.domain.OfflineDigest
 import com.univerflow.kaznu.domain.SavedSections
 import com.univerflow.kaznu.domain.SavedSections.Kind
+import com.univerflow.kaznu.domain.TermPhase
 import com.univerflow.kaznu.domain.Timetable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +33,24 @@ class OfflineDigestTest {
 
     private fun exam(day: Int, hour: Int, subject: String, month: Int = 12) =
         ExamItem(ExamKind.EXAM, subject, date(day, month), hour * 60, "ГУК 210")
+
+    @Test fun afterTheTermsLastCourseDayNoClassesAreShownOnlyTheSessionOrTheBreak() {
+        val dated = Timetable.of(mapOf("v" to 1, "week" to "2026-11-16", "owner" to "acc-1", "lessons" to listOf(
+            lesson(0, "09:00", "10:50", "Политология") + ("from" to "2026-09-01") + ("until" to "2026-11-21"))), saved, almaty)!!
+        val consult = ExamItem(ExamKind.EXAM, "Политология", date(1, 12), 15 * 60, "ГУК 210", consult = true)
+        val exams = ExamPlan(saved, listOf(consult, exam(2, 9, "Политология")))
+        val session = OfflineDigest.of(null, dated, exams, at(23, 9), almaty)
+        assertEquals(TermPhase.SESSION, session.phase)
+        assertNull("no classes from the ended term", session.plan)
+        assertEquals(listOf(true, false), session.exams.map { it.consult })
+        val after = OfflineDigest.of(null, dated, exams, at(3, 9, month = 12), almaty)
+        assertEquals(TermPhase.BREAK, after.phase)
+        assertTrue(after.exams.isEmpty())
+        assertEquals(TermPhase.CLASSES, OfflineDigest.of(null, dated, exams, at(16, 9), almaty).phase)
+        val during = OfflineDigest.of(null, dated, exams, at(2, 10, month = 12), almaty)
+        assertEquals("an exam under way is still listed, as on the widget", TermPhase.SESSION, during.phase)
+        assertEquals(listOf("Политология"), during.exams.map { it.subject })
+    }
 
     @Test fun todayShowsTheWholeDayWhileAClassIsAhead() {
         // Monday 11:20: the 9:00 class is over, the 11:00 one under way.

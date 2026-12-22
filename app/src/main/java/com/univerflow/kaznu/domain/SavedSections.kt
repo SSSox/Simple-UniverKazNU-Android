@@ -115,7 +115,14 @@ data class SavedSections(val owner: String, val recordBook: Saved<RecordBook>? =
                 saved(map[Kind.TEACHERS.code], ::teachers))
         }
 
-        private fun owner(value: Any?) = (value as? String)?.takeIf { it.isNotEmpty() && it.length <= MAX_OWNER }
+        /** Only what [mark] can produce: «a» and up to eight hex digits. */
+        private val OWNER = Regex("^a[0-9a-f]{1,8}$")
+        private val COURSE_PATH = Regex("^/student/umkd/[0-9]{1,12}/[0-9]{4}/[0-9]{1,2}$")
+
+        private fun owner(value: Any?) = (value as? String)?.takeIf { it.length <= MAX_OWNER && OWNER.matches(it) }
+
+        /** Whether [path] is a saved course's address as [Materials.path] builds it, the only thing a copy may open. */
+        fun coursePath(path: String) = COURSE_PATH.matches(path)
 
         private fun <T> saved(value: Any?, read: (Map<*, *>) -> T?): Saved<T>? {
             val map = value as? Map<*, *> ?: return null

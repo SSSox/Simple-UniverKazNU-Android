@@ -1,6 +1,8 @@
 package com.univerflow.kaznu.preview
 
 import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -196,6 +198,95 @@ class HostileDocumentsTest {
         assertArrayEquals(stream, compound.reader("Stream")!!.read(0, stream.size))
     }
 
+    /**
+     * A 1 GiB compound file that is never in memory: its header claims a FAT as large as the file, listed through a
+     * DIFAT chain of distinct sectors. Before, the reader allocated that whole FAT (1 GiB of ints) and read every sector.
+     */
+    private class HugeClaimSource : ByteSource {
+        var taken = 0L
+        override val size = 1L shl 30
+        private val sectors = (size - 4096) / 4096
+        override fun read(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+            val head = ByteBuffer.allocate(4096).order(ByteOrder.LITTLE_ENDIAN)
+            SIGNATURE.forEachIndexed { index, byte -> head.put(index, byte) }
+            head.putShort(0x1E, 12).putShort(0x20, 6)
+            head.putInt(0x2C, sectors.toInt()).putInt(0x30, END).putInt(0x3C, END).putInt(0x40, 0).putInt(0x44, 1)
+            for (index in 0 until 109) head.putInt(0x4C + index * 4, 100_000 + index)
+            for (index in 0 until length) {
+                val at = position + index
+                buffer[offset + index] = if (at < 4096) head.get(at.toInt()) else {
+                    val sector = at / 4096 - 1
+                    val slot = (at % 4096 / 4).toInt()
+                    val value = if (slot == 1023) sector + 1 else (sector * 1023 + slot) % sectors
+                    (value.toInt() ushr ((at % 4).toInt() * 8)).toByte()
+                }
+            }
+            taken += length
+            return length
+        }
+    }
+
+    @Test(timeout = 10_000) fun aFatClaimedAsLargeAsTheFileIsReadOnlyForTheSectorsTheFileHas() {
+        val source = HugeClaimSource()
+        assertThrows(UnsupportedDocumentException::class.java) { CompoundFile(source) }
+        assertTrue("${source.taken} bytes read", source.taken < 8L * 1024 * 1024)
+    }
+
+    @Test fun readsPastTheEndOfAStreamAreRefusedEvenWhenThePositionOverflows() {
+        val compound = CompoundFile(compound(mapOf("Stream" to ByteArray(5000))))
+        val reader = compound.reader("Stream")!!
+        assertThrows(UnsupportedDocumentException::class.java) { reader.read(Long.MAX_VALUE - 4, 10) }
+        assertThrows(UnsupportedDocumentException::class.java) { StreamReader.of(ByteArray(10)).read(Long.MAX_VALUE - 4, 10) }
+    }
+
+    @Test(timeout = 60_000) fun slidesInReverseOrderStopBeingParsedAfterTheBudget() {
+        // 100 slides of 1 MB XML each, last slide first: every one comes before the ones kept, so each was parsed.
+        val padding = "x".repeat(1024 * 1024)
+        val bytes = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { zip ->
+                for (number in 100 downTo 1) {
+                    zip.putNextEntry(ZipEntry("ppt/slides/slide$number.xml"))
+                    val label = "slide-%03d-end".format(number)
+                    zip.write("<p:sld xmlns:p=\"p\" xmlns:a=\"a\"><a:t>$label</a:t><a:x v=\"$padding\"/></p:sld>".toByteArray())
+                    zip.closeEntry()
+                }
+            }
+        }.toByteArray()
+        val text = TextExtract.text(bytes, "slides.pptx")
+        assertTrue(text, "slide-100-end" in text)
+        assertFalse("parsed past the budget", "slide-001-end" in text)
+    }
+
+    @Test fun aSlideListedManyTimesIsDrawnOnce() {
+        val p = "xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" " +
+            "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\""
+        val bytes = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { zip ->
+                fun put(name: String, data: String) { zip.putNextEntry(ZipEntry(name)); zip.write(data.toByteArray()); zip.closeEntry() }
+                put("ppt/presentation.xml", "<p:presentation $p><p:sldIdLst>${(1..500).joinToString("") { "<p:sldId id=\"${255 + it}\" r:id=\"s$it\"/>" }}</p:sldIdLst></p:presentation>")
+                put("ppt/_rels/presentation.xml.rels", "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                    (1..500).joinToString("") { "<Relationship Id=\"s$it\" Type=\"x/slide\" Target=\"slides/slide1.xml\"/>" } + "</Relationships>")
+                put("ppt/slides/slide1.xml", "<p:sld $p><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Один</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>")
+            }
+        }.toByteArray()
+        assertEquals(1, PptxReader.read(bytes.inputStream()).slides.size)
+    }
+
+    @Test fun aTableOfManyCellsStopsAtTheOutputLimitBeforeItIsDrawn() {
+        // Each cell has its own builder: 30 000 cells of 1 000 characters are 30 MB held before the table closes.
+        val html = WordHtml()
+        html.startTable()
+        html.startRow()
+        val text = "a".repeat(1000)
+        var stopped = -1
+        try {
+            for (index in 0 until 30_000) { html.startCell(); html.text(text); html.endCell(); stopped = index }
+            fail("30 MB of cells were kept")
+        } catch (_: PreviewLimitException) {
+        }
+        assertTrue(stopped.toString(), stopped in 0 until 30_000)
+    }
+
     @Test(timeout = 30_000) fun deeplyNestedFieldsDoNotSlowTheDocReaderDown() {
         // 4 KB of field begin and separator marks, then 4 KB of text, each shown by 245 pieces: 500 000 open fields,
         // then a million characters of their result.
@@ -335,5 +426,13 @@ class HostileDocumentsTest {
         val blanks = "<sld>${" ".repeat(16_000_000)}</sld>".toByteArray()
         val parts = listOf("ppt/slides/slide1.xml" to slide("x".repeat(TextExtract.LIMIT))) + (2..37).map { "ppt/slides/slide$it.xml" to blanks }
         assertEquals("x".repeat(TextExtract.LIMIT), TextExtract.text(zip(*parts.toTypedArray()), "deck.pptx"))
+    }
+
+    @Test
+    fun aGlyphPastUnicodeAndUtf32PartsAreRefusedQuietly() {
+        assertEquals(null, Encodings.glyph("uFFFFFF"))
+        assertEquals("\uD83D\uDE00", Encodings.glyph("u1F600"))
+        val utf32 = "<a/>".toByteArray(charset("UTF-32BE"))
+        assertThrows(UnsupportedDocumentException::class.java) { SafeXml.parse(utf32, org.xml.sax.helpers.DefaultHandler()) }
     }
 }

@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -71,6 +72,9 @@ internal object GradeWindow {
     const val EVERY_MS = 15 * 60_000L
     const val LENGTH_MS = 2 * 60 * 60_000L
 
+    /** When the window began, or 0: a start written before a reboot (or without a boot count) is no start. */
+    fun start(leftAt: Long, leftBoot: Int, boot: Int) = if (leftBoot != -1 && leftBoot == boot) leftAt else 0L
+
     /** The delay to the next look after one that ended with [outcome] at [now], or null when no further look is due. */
     fun next(outcome: GradeCheck.Outcome, leftAt: Long, now: Long, allowed: Boolean): Long? {
         if (!allowed || leftAt <= 0 || now < leftAt) return null
@@ -106,6 +110,7 @@ object GradeAlerts {
     private const val WAITING = "signed_out"
     private const val FAILURES = "failures"
     private const val LEFT_AT = "left_at"
+    private const val LEFT_BOOT = "left_boot"
 
     /** Settings changes and the sign-out erase run one after another, so an older "off" never lands after a newer "on". */
     val lane: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
@@ -129,10 +134,14 @@ object GradeAlerts {
         }
     }
 
+    private fun bootCount(app: Context) = try { Settings.Global.getInt(app.contentResolver, Settings.Global.BOOT_COUNT, -1) } catch (_: Exception) { -1 }
+
     /** The app went to the background with tracking on: [GradeWindow] starts, replaced by the next leave. */
     fun left(context: Context) {
         val app = context.applicationContext
-        state(app).edit { remove(FAILURES); putLong(LEFT_AT, SystemClock.elapsedRealtime()) }
+        // A student the site signed out has nothing to check until a page shows again.
+        if (state(app).getBoolean(WAITING, false)) return
+        state(app).edit { remove(FAILURES); putLong(LEFT_AT, SystemClock.elapsedRealtime()); putInt(LEFT_BOOT, bootCount(app)) }
         runCatching {
             app.getSystemService(JobScheduler::class.java)?.run {
                 cancel(RETRY)
@@ -165,7 +174,7 @@ object GradeAlerts {
     /** The app is in front again: it reads the journal itself. */
     fun returned(context: Context) {
         val app = context.applicationContext
-        state(app).edit { remove(FAILURES); remove(LEFT_AT) }
+        state(app).edit { remove(FAILURES); remove(LEFT_AT); remove(LEFT_BOOT) }
         runCatching { app.getSystemService(JobScheduler::class.java)?.run { cancel(AFTER_LEAVING); cancel(RETRY) } }
     }
 
@@ -190,10 +199,12 @@ object GradeAlerts {
             return
         }
         runCatching { scheduler.cancel(RETRY) }
-        val next = GradeWindow.next(outcome, prefs.getLong(LEFT_AT, 0), SystemClock.elapsedRealtime(), mayRetry)
+        // The window's start is uptime: after a reboot it says nothing, so the window is over.
+        val leftAt = GradeWindow.start(prefs.getLong(LEFT_AT, 0), prefs.getInt(LEFT_BOOT, -1), bootCount(app))
+        val next = GradeWindow.next(outcome, leftAt, SystemClock.elapsedRealtime(), mayRetry)
         if (next == null) {
             // The window is over: its start is not kept, so a later 3-hour look (after a restart, say) cannot reopen it.
-            if (prefs.contains(LEFT_AT)) prefs.edit(commit = true) { remove(LEFT_AT) }
+            if (prefs.contains(LEFT_AT)) prefs.edit(commit = true) { remove(LEFT_AT); remove(LEFT_BOOT) }
             return
         }
         runCatching { scheduler.schedule(look(app, AFTER_LEAVING, next)) }

@@ -13,9 +13,10 @@
             <certificates src="@raw/sectigo_public_server_authentication_root_r46" />
         </trust-anchors>
     </domain-config>
-    <!-- Android 7.0 lacks the root of GitHub's release file host; only that host gets it. -->
+    <!-- Android 7.0 lacks the root of GitHub's release file hosts; only those hosts get it (Updates.FILE_HOSTS). -->
     <domain-config cleartextTrafficPermitted="false">
-        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <domain includeSubdomains="false">release-assets.githubusercontent.com</domain>
+        <domain includeSubdomains="false">objects.githubusercontent.com</domain>
         <trust-anchors>
             <certificates src="system" />
             <certificates src="@raw/isrg_root_x1" />

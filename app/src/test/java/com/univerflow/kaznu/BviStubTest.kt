@@ -11,6 +11,7 @@ class BviStubTest {
     @Test fun readingLayoutGetsTheStandIn() {
         assertTrue(BviStub.stubs(script, "GET", readingLayout = true, cookies = "a=1; b=2"))
         assertTrue(BviStub.stubs(script.lowercase(), "GET", readingLayout = true, cookies = null))
+        assertTrue(BviStub.stubs(script.replaceFirst("https:", "HTTPS:"), "GET", readingLayout = true, cookies = null))
     }
 
     @Test fun originalLayoutTheRealRequestAndOtherAddressesPassThrough() {

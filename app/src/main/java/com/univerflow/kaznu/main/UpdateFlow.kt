@@ -2,7 +2,6 @@ package com.univerflow.kaznu.main
 
 import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.pm.PackageInstaller
 import android.os.Build
 import android.provider.Settings
 import android.view.LayoutInflater
@@ -67,7 +66,7 @@ class UpdateFlow(private val activity: AppCompatActivity, private val model: Uni
         update.confirm?.let { confirm ->
             updates.confirmOpened()
             try { activity.startActivity(confirm) }
-            catch (_: ActivityNotFoundException) { updates.installResult(PackageInstaller.STATUS_FAILURE, null) }
+            catch (_: ActivityNotFoundException) { updates.confirmFailed() }
         }
         if (update.failure != reported) {
             reported = update.failure

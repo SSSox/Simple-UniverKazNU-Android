@@ -13,4 +13,9 @@
     <TextView android:id="@+id/score_max" android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:fontFeatureSettings="tnum" android:maxLines="1" android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="12sp" />
+    <!-- The site's letter beside a course total. -->
+    <TextView android:id="@+id/score_letter" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical" android:layout_marginStart="8dp"
+        android:fontFamily="sans-serif-medium" android:maxLines="1" android:paddingHorizontal="6dp" android:paddingVertical="1dp"
+        android:textSize="12sp" android:visibility="gone" />
 </com.univerflow.kaznu.ui.PlateLayout>

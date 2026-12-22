@@ -1,16 +1,36 @@
+import java.io.File
 import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
 }
 
-// Release signing stays outside version control: keystore.properties (storeFile, storePassword, keyAlias,
-// keyPassword) next to settings.gradle.kts. Without it the release build is produced unsigned.
-val releaseSigning = rootProject.file("keystore.properties").takeIf { it.isFile }?.let { file ->
-    Properties().apply { file.inputStream().use { load(it) } }
+// Release signing stays outside the project and outside version control. Credentials come from environment
+// variables (UNIVER_KEYSTORE_FILE, UNIVER_KEYSTORE_PASSWORD, UNIVER_KEY_ALIAS, UNIVER_KEY_PASSWORD) or from a
+// properties file outside the repository: UNIVER_KEYSTORE_PROPERTIES or ~/.univer-keys/keystore.properties
+// (storeFile, storePassword, keyAlias, keyPassword). Without them the release build is produced unsigned.
+fun releaseSigningProperties(): Properties? {
+    val envNames = listOf(
+        "storeFile" to "UNIVER_KEYSTORE_FILE",
+        "storePassword" to "UNIVER_KEYSTORE_PASSWORD",
+        "keyAlias" to "UNIVER_KEY_ALIAS",
+        "keyPassword" to "UNIVER_KEY_PASSWORD",
+    )
+    if (envNames.all { System.getenv(it.second)?.isNotBlank() == true }) {
+        return Properties().apply { envNames.forEach { setProperty(it.first, System.getenv(it.second)) } }
+    }
+    val file = System.getenv("UNIVER_KEYSTORE_PROPERTIES")?.takeIf { it.isNotBlank() }?.let(::File)
+        ?: File(System.getProperty("user.home"), ".univer-keys/keystore.properties")
+    if (!file.isFile) return null
+    val loaded = Properties().apply { file.inputStream().use { loaded -> load(loaded) } }
+    val keys = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    return loaded.takeIf { properties -> keys.all { properties.getProperty(it)?.isNotBlank() == true } }
 }
+val releaseSigning = releaseSigningProperties()
 
 android {
+    // kotlinx-coroutines-debug metadata: unused by the app.
+    packaging { resources { excludes += "DebugProbesKt.bin" } }
     namespace = "com.univerflow.kaznu"
     compileSdk {
         version = release(37)

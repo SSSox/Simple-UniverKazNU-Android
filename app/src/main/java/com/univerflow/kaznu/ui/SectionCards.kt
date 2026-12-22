@@ -12,6 +12,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.isNotEmpty
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import com.univerflow.kaznu.R
@@ -47,10 +48,10 @@ class SectionCards(private val container: LinearLayout) {
                 SavedSections.Kind.MATERIALS -> sections.materials?.let { materials(it, words, dates, status, open) }
                 SavedSections.Kind.TEACHERS -> sections.teachers?.let { teachers(it, words, dates, status) }
             } ?: return@forEach
-            if (container.childCount > 0) card.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = dp(24) }
+            if (container.isNotEmpty()) card.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = dp(24) }
             container.addView(card)
         }
-        container.isVisible = container.childCount > 0
+        container.isVisible = container.isNotEmpty()
     }
 
     fun clear() {

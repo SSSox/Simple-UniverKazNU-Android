@@ -141,8 +141,8 @@ class JournalWorksQaTest {
         waitFor("The class log toggle", "document.querySelector('.univer-app-attendance-details-toggle')")
         waitFor("The class log is open", "(function(){var b=document.querySelector('.univer-app-attendance-details-toggle');if(b.getAttribute('aria-expanded')!=='true')b.click();return b.getAttribute('aria-expanded')==='true'})()")
         waitFor("The syllabus topics reached the grades", "document.querySelector('.univer-app-work-topic')?.textContent.includes('Источники по истории степи')")
-        assertEquals("true", eval("Array.from(document.querySelectorAll('.univer-app-work')).some(li=>li.textContent.includes('в силлабусе нет такого занятия'))"))
-        assertEquals("\"Темы взяты из вашего силлабуса по номеру занятия. В журнале их нет.\"", eval("document.querySelector('.univer-app-work-note').textContent"))
+        // Since 11 Dec 2026 the list carries no line about where topics come from, and a class the syllabus lacks shows none.
+        assertEquals("true", eval("document.querySelector('.univer-app-work-note')===null"))
         listOf(360, 320).forEach { dp ->
             width(dp)
             waitFor("No page-wide overflow at $dp dp", "document.documentElement.scrollWidth<=innerWidth+2")

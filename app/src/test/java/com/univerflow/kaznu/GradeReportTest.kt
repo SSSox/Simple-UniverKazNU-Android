@@ -6,7 +6,9 @@ import com.univerflow.kaznu.domain.GradeReport
 import com.univerflow.kaznu.domain.ScoreBand
 import com.univerflow.kaznu.web.ReportMessage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GradeReportTest {
@@ -58,6 +60,20 @@ class GradeReportTest {
         // A missing term and name are allowed: the report says less, it is not wrong.
         val bare = GradeReport.of(message(term = null, student = ""))!!
         assertNull(bare.term); assertEquals("", bare.student)
+    }
+
+    @Test fun aGradedExamComesAlongAndAMalformedOneIsOnlyLeftOut() {
+        val final = mapOf("exam" to "86", "total" to "89", "letter" to "B+")
+        assertEquals(GradeReport.Final("86", "89", "B+"), GradeReport.of(message(listOf(course() + ("final" to final))))!!.courses[0].final)
+        assertEquals(GradeReport.Final("81", "77", ""), GradeReport.of(message(listOf(course() + ("final" to mapOf("exam" to "81", "total" to "77", "letter" to "")))))!!.courses[0].final)
+        for (bad in listOf(final + ("letter" to "Z"), final + ("total" to "1000"), final + ("exam" to 86), "x"))
+            assertNull(bad.toString(), GradeReport.of(message(listOf(course() + ("final" to bad))))!!.courses[0].final)
+        assertNull(GradeReport.of(message())!!.courses[0].final)
+    }
+
+    @Test fun theLetterDecidesWhetherACourseIsFailed() {
+        for (letter in listOf("F", "FX")) assertTrue(letter, GradeReport.Final("28", "56", letter).failed)
+        for (letter in listOf("D", "A-", "")) assertFalse(letter, GradeReport.Final("50", "50", letter).failed)
     }
 
     @Test fun anythingOutOfShapeVoidsTheWholeReport() {
@@ -127,5 +143,11 @@ class GradeReportTest {
         assertNull(ReportMessage.parse(valid.replace("\"v\":1", "\"v\":1.5")))
         val nested = valid.replace("\"value\":\"63\"", "\"value\":\"63\",\"ignored\":[]")
         assertNull("a container below a score exceeds the report depth", ReportMessage.parse(nested))
+    }
+
+    @Test fun aReportFileNameIsNeverCutInsideACharacter() {
+        val name = com.univerflow.kaznu.report.GradeReportFiles.safeName("a".repeat(79) + "\uD83D\uDCDA" + "b")
+        assertEquals("a".repeat(79), name)
+        assertEquals("Оценки 2026", com.univerflow.kaznu.report.GradeReportFiles.safeName("Оценки/ 2026"))
     }
 }

@@ -462,4 +462,13 @@ class DownloadSearchTest {
         assertEquals(listOf("m1", "m2", "x1"), updated.view.records.map { it.id })
         assertEquals(setOf("x1"), updated.checked.keys)
     }
+
+    @Test fun `keys saved before stay valid, dot segments and ports are read like the server reads them`() {
+        val plain = "https://univer.kaznu.kz/student/umkd/get/1/2/2026/1"
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(plain.toByteArray()).take(16).joinToString("") { "%02x".format(it) }
+        assertEquals("an ordinary address keeps its old key", digest, DownloadKeys.of(plain))
+        assertEquals(DownloadKeys.of(plain), DownloadKeys.of("https://univer.kaznu.kz:443/student/umkd/get/1/2/2026/1"))
+        assertEquals(DownloadKeys.of(plain), DownloadKeys.of("https://univer.kaznu.kz./student/umkd/get/1/x/../2/2026/./1"))
+        assertNotEquals("another port is another server", DownloadKeys.of(plain), DownloadKeys.of("https://univer.kaznu.kz:8443/student/umkd/get/1/2/2026/1"))
+    }
 }

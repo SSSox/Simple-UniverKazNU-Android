@@ -347,10 +347,16 @@
      * is new, and none this document showed before has gone. HttpOnly cookies are never visible here; the controller
      * compares them itself right before the call.
      */
+    var HANDOFF_MS = 2000;
     function handoffStands(handoff) {
         if (!handoff || typeof handoff !== 'object') return 'expired';
         var deadline = +handoff.deadline;
-        function expired() { return !(deadline > 0) || !(call(wallClock, Date, []) <= deadline); }
+        // Date.now() is the same clock as the controller's System.currentTimeMillis(); a deadline further ahead than
+        // the window (AutomationController.SUBMIT_WINDOW) means the clock was set back meanwhile, which is refused too.
+        function expired() {
+            var now = call(wallClock, Date, []);
+            return !(deadline > 0) || !(now <= deadline) || !(deadline - now <= HANDOFF_MS);
+        }
         if (expired()) return 'expired';
         var salt = SiteString(handoff.salt || ''), expected = record(), list = handoff.session || [];
         if (!salt) return 'session-changed';

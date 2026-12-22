@@ -35,7 +35,7 @@ object ExamNeed {
 
     /** The plan of a report course: exactly two periods ending in 1 and 2, each out of 100 (or without a maximum). */
     fun of(course: GradeReport.Course): Plan? {
-        if (!course.exam || course.scores.size != 2) return null
+        if (!course.exam || course.final != null || course.scores.size != 2) return null
         val first = course.scores.firstOrNull { it.label.endsWith("1") } ?: return null
         val second = course.scores.firstOrNull { it.label.endsWith("2") } ?: return null
         if (listOf(first, second).any { it.max.isNotEmpty() && ScoreBand.number(it.max) != 100.0 }) return null

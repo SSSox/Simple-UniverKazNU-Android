@@ -40,5 +40,8 @@ object WidgetDays {
         else prefs(context).getString(id.toString(), null)?.substringAfter(':')?.toLongOrNull()?.plus(HOLD)
     }.minOrNull()
 
+    /** Sign-out: no widget keeps a day picked by the account that left. */
+    fun clear(context: Context) = prefs(context).edit { clear() }
+
     fun forget(context: Context, ids: IntArray) = prefs(context).edit { ids.forEach { remove(it.toString()) } }
 }

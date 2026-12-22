@@ -388,7 +388,7 @@ class DocumentViewer(
                 }
             }
         }
-        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) { handler.cancel(); if (error.url == view.url) failure(R.string.tls_error) }
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) { handler.cancel(); if (error.url == view.url || error.url == requestedUrl) failure(R.string.tls_error) }
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) { if (request.isForMainFrame && request.url.toString() == view.url) failure() }
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
             if (request.isForMainFrame && request.url.toString() == view.url && response.statusCode >= 400)
@@ -437,7 +437,21 @@ class DocumentViewer(
     }
 
     /** Upload forms, progress, window.close() and pop-ups (whose address is routed like a link). */
+    /**
+     * TalkBack's focus goes back to the control that opened the viewer, as a closed dialog returns it: without this it
+     * lands on the window's first view and the student loses their place. Only after the viewer closes, never while
+     * the student moves it, which is what the lint check warns about.
+     */
+    @android.annotation.SuppressLint("AccessibilityFocus")
+    private fun returnScreenReaderFocus(view: View) {
+        view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+    }
+
     private inner class DocumentChrome : WebChromeClient() {
+        override fun onPermissionRequest(request: PermissionRequest) { request.deny() }
+        override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback) {
+            callback.invoke(origin, false, false)
+        }
         override fun onShowFileChooser(webView: WebView, callback: ValueCallback<Array<android.net.Uri>>, params: FileChooserParams): Boolean {
             if (webView !== this@DocumentViewer.webView) return false
             return chooseFiles(callback, params)
@@ -448,7 +462,7 @@ class DocumentViewer(
         override fun onCloseWindow(window: WebView) { close() }
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
             // Service authentication stays in the same browsing context; no POST is rebuilt.
-            if (isService || !isUserGesture || view !== this@DocumentViewer.webView) return false
+            if (isService || !isUserGesture || view !== this@DocumentViewer.webView || AppLockSession.locked) return false
             captureNewWindow(context, resultMsg) { request ->
                 if (view !== this@DocumentViewer.webView || !WindowCapturePolicy.shouldRoute(request)) return@captureNewWindow
                 if (!sessionNavigation(request)) {
@@ -568,7 +582,7 @@ class DocumentViewer(
                 // A WebView asks for the keyboard after the focus call returns: put it away once more then.
                 focusBack.postDelayed(hide, 250)
             }
-            if (touchExploration) focusBack.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+            if (touchExploration) returnScreenReaderFocus(focusBack)
         }
         // Screenshot protection stays while the page fades: lifted after the layer is gone and a frame without it drawn.
         // A session that is ending (or a window opened in its place) removes the layer at once and keeps the flag.

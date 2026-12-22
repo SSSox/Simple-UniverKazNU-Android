@@ -15,7 +15,7 @@ import com.univerflow.kaznu.web.SitePolicy
 enum class LaunchTarget(val section: AppSection?, private val page: String? = null) {
     SCHEDULE(AppSection.SCHEDULE), JOURNAL(AppSection.JOURNAL), MATERIALS(AppSection.MATERIALS), DOWNLOADS(null),
 
-    /** The exam and midterm timetables: pages of the site with no drawer entry, opened by their reminders. */
+    /** The exam and midterm timetables, opened by their reminders: only the current term's own address counts as shown. */
     EXAMS(null, "/student/myexam/schedule/"), MIDTERMS(null, "/student/mymidterm/schedule/");
 
     /** The page this request opens; null for a screen of the app (Downloads). */

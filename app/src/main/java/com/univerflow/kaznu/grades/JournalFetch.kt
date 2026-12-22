@@ -24,6 +24,7 @@ sealed interface JournalPage {
  */
 object JournalFetch {
     const val ADDRESS = "https://univer.kaznu.kz/student/attendance/full/"
+    const val ORIGIN_ROOT = "https://univer.kaznu.kz/"
     private const val MAX_BYTES = 4 * 1024 * 1024
     private const val READ_NANOS = 60_000_000_000L
 
@@ -47,7 +48,7 @@ object JournalFetch {
                 else -> {
                     val html = read(connection, encoding(connection.contentType))
                     if (html == null) JournalPage.Failed
-                    else if (html.contains("id=\"login_frm\"") || html.contains("id='login_frm'")) JournalPage.SignedOut
+                    else if (loginPage(html)) JournalPage.SignedOut
                     else {
                         val renewed = connection.headerFields.filterKeys { it.equals("Set-Cookie", ignoreCase = true) }.values.flatten()
                         JournalPage.Found(html, requestCookie = cookie, renewedCookies = renewed)
@@ -63,8 +64,15 @@ object JournalFetch {
         }
     }
 
-    private fun encoding(contentType: String?): Charset = contentType?.substringAfter("charset=", "")?.substringBefore(';')?.trim()
-        ?.takeIf { it.isNotEmpty() }?.let { runCatching { Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
+    /** The response's charset, also when quoted (`charset="windows-1251"`) or spelled in another case; UTF-8 otherwise. */
+    internal fun encoding(contentType: String?): Charset = contentType?.let { CHARSET.find(it)?.groupValues?.get(1) }
+        ?.let { runCatching { Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
+
+    /** The sign-in form, whatever quoting the server uses for its id. */
+    internal fun loginPage(html: String) = LOGIN_FORM.containsMatchIn(html)
+
+    private val CHARSET = Regex("""charset\s*=\s*["']?([A-Za-z0-9._:-]+)""", RegexOption.IGNORE_CASE)
+    private val LOGIN_FORM = Regex("""(?<![\w-])id\s*=\s*["']?login_frm(?![\w-])""", RegexOption.IGNORE_CASE)
 
     private fun read(connection: HttpURLConnection, charset: Charset): String? {
         val out = ByteArrayOutputStream()

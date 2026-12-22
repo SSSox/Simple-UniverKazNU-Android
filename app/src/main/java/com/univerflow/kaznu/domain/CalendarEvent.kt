@@ -55,7 +55,8 @@ data class CalendarEvent(val title: String, val start: Long, val end: Long, val 
         /** Absent is empty; text is trimmed with its spaces folded, within [max]. */
         private fun text(value: Any?, max: Int): String? = when (value) {
             null -> ""
-            is String -> value.replace(Regex("\\s+"), " ").trim().takeIf { it.length <= max }
+            // Control characters and invisible format marks (bidi overrides) never reach the calendar app.
+            is String -> value.replace(Regex("\\p{Cf}"), "").replace(Regex("\\s+"), " ").replace(Regex("\\p{Cc}"), "").trim().takeIf { it.length <= max }
             else -> null
         }
 

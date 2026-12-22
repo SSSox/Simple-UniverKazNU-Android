@@ -33,6 +33,8 @@ class PublicDownloadStore(private val context: Context, private val now: () -> L
                 put(MediaStore.Downloads.DISPLAY_NAME, name)
                 put(MediaStore.Downloads.MIME_TYPE, mime)
                 put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + (relative?.let { "$it/" } ?: ""))
+                // A process killed before publish() leaves this row pending; MediaStore deletes pending rows itself once
+                // their expiry (a week by default) passes, and they are invisible to other apps meanwhile.
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
             val uri = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values))
@@ -66,8 +68,9 @@ class PublicDownloadStore(private val context: Context, private val now: () -> L
         folder.listFiles { file -> file.isFile && PARTIAL_NAME.matches(file.name) && now() - file.lastModified() > STALE_AFTER }
             ?.forEach { it.delete() }
         val temporary = File.createTempFile(".univer-", ".part", folder)
+        val stream = try { temporary.outputStream() } catch (failure: Exception) { temporary.delete(); throw failure }
         return object : Pending {
-            override val output = temporary.outputStream()
+            override val output = stream
             private var published = false
             override fun openInput(): InputStream { output.flush(); return temporary.inputStream() }
             override fun publish(filename: String?, mime: String?): Uri = synchronized(legacyNames) {
@@ -99,6 +102,7 @@ class PublicDownloadStore(private val context: Context, private val now: () -> L
     companion object {
         private val legacyNames = Any()
         private const val STALE_AFTER = 86_400_000L
-        private val PARTIAL_NAME = Regex("^\\.univer-[0-9]{8,20}\\.part$")
+        // File.createTempFile adds a random number, which on Android may be short or negative.
+        internal val PARTIAL_NAME = Regex("^\\.univer--?[0-9]{1,20}\\.part$")
     }
 }

@@ -1,7 +1,6 @@
 package com.univerflow.kaznu.ui
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.format.DateFormat
@@ -19,8 +18,6 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import com.univerflow.kaznu.R
 import com.univerflow.kaznu.databinding.ItemOfflineCourseBinding
-import com.univerflow.kaznu.databinding.ItemOfflineExamBinding
-import com.univerflow.kaznu.databinding.ItemOfflineExamDayBinding
 import com.univerflow.kaznu.databinding.ItemOfflineScoreBinding
 import com.univerflow.kaznu.databinding.ItemTimetableLessonBinding
 import com.univerflow.kaznu.databinding.ViewOfflinePanelBinding
@@ -28,9 +25,11 @@ import com.univerflow.kaznu.domain.AppLanguage
 import com.univerflow.kaznu.domain.Band
 import com.univerflow.kaznu.domain.ExamItem
 import com.univerflow.kaznu.domain.ExamKind
+import com.univerflow.kaznu.domain.GradeReport
 import com.univerflow.kaznu.domain.LastGrades
 import com.univerflow.kaznu.domain.OfflineDigest
 import com.univerflow.kaznu.domain.ScoreBand
+import com.univerflow.kaznu.domain.TermPhase
 import com.univerflow.kaznu.domain.Timetable
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -62,6 +61,7 @@ class OfflinePanel(private val views: ViewOfflinePanelBinding, private val shown
     private val inflater = LayoutInflater.from(context)
     private val density = context.resources.displayMetrics.density
     private val sections = SectionCards(views.offlineSections)
+    private val examDays = ExamDays(context)
 
     init {
         views.offlineWeek.setOnClickListener { openWeek() }
@@ -111,32 +111,45 @@ class OfflinePanel(private val views: ViewOfflinePanelBinding, private val shown
         views.offlineGradesNote.text = if (grades == null) null else words.getString(R.string.last_grades_note)
         views.offlineGradesEmpty.isVisible = grades == null
         listOf(views.offlineGradesList, views.offlineBands, views.offlineGradesNote).forEach { it.isVisible = grades != null }
-        rows(views.offlineGradesList, grades?.byCourse().orEmpty()) { (course, scores) -> course(course, scores, words, language) }
+        rows(views.offlineGradesList, grades?.byCourse().orEmpty()) { (course, scores) -> course(course, scores, grades?.finals?.get(course), words, language) }
         showBands(words)
     }
 
-    /** A course beside its chips, or over them with more than two chips or on a narrow phone, as the site's list wraps. */
-    private fun course(name: String, scores: List<LastGrades.Row>, words: Context, language: AppLanguage): View =
+    /**
+     * A course beside its chips, or over them with more than two chips or on a narrow phone, as the site's list wraps.
+     * After the exam ([final]) it is drawn as Бакалавр draws it: the total with the site's letter alone among the chips,
+     * and the midterms and the exam in one line under the name.
+     */
+    private fun course(name: String, scores: List<LastGrades.Row>, final: GradeReport.Final?, words: Context, language: AppLanguage): View =
         ItemOfflineCourseBinding.inflate(inflater, views.offlineGradesList, false).apply {
             courseName.text = name
-            if (scores.size > 2 || context.resources.configuration.screenWidthDp < NARROW_DP) {
+            val shown = if (final == null) scores else listOf(LastGrades.Row(name, words.getString(R.string.offline_total), final.total, "100"))
+            if (final != null) {
+                courseParts.text = (scores.filter { !EXAM_LABEL.containsMatchIn(it.label) && !TOTAL_LABEL.containsMatchIn(it.label) }
+                    .map { "${it.label} ${ScoreBand.display(it.value, language)}" } +
+                    "${words.getString(R.string.offline_exam)} ${ScoreBand.display(final.exam, language)}").joinToString(" · ")
+                courseParts.isVisible = true
+            }
+            if (shown.size > 2 || context.resources.configuration.screenWidthDp < NARROW_DP && final == null) {
                 root.orientation = LinearLayout.VERTICAL
-                courseName.updateLayoutParams<LinearLayout.LayoutParams> { width = ViewGroup.LayoutParams.MATCH_PARENT; weight = 0f }
+                courseMain.updateLayoutParams<LinearLayout.LayoutParams> { width = ViewGroup.LayoutParams.MATCH_PARENT; weight = 0f }
                 courseScores.updateLayoutParams<LinearLayout.LayoutParams> {
                     width = ViewGroup.LayoutParams.MATCH_PARENT
                     marginStart = 0
                     topMargin = dp(8)
                 }
             }
-            val spoken = scores.map { chip(courseScores, it, words, language) }
+            val spoken = shown.map { chip(courseScores, it, words, language, final?.letter.orEmpty(), final?.failed == true) }.let { said ->
+                if (final == null) said else listOf(courseParts.text.toString()) + said
+            }
             // One stop for a screen reader: the course and every grade with its band in words, since colour is not read.
             root.contentDescription = "$name: ${spoken.joinToString("; ")}"
             courseName.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }.root
 
     /** Adds one score chip to [group]; returns what a screen reader says for it. */
-    private fun chip(group: ViewGroup, score: LastGrades.Row, words: Context, language: AppLanguage): String {
-        val standing = ScoreBand.of(score.value, score.max)
+    private fun chip(group: ViewGroup, score: LastGrades.Row, words: Context, language: AppLanguage, letter: String = "", failed: Boolean = false): String {
+        val standing = ScoreBand.of(score.value, score.max)?.let { if (failed) it.copy(band = Band.LOW) else it }
         val value = ScoreBand.display(score.value, language)
         val max = score.max.takeIf { it.isNotEmpty() }?.let { ScoreBand.display(it, language) }
         ItemOfflineScoreBinding.inflate(inflater, group, false).apply {
@@ -146,6 +159,12 @@ class OfflinePanel(private val views: ViewOfflinePanelBinding, private val shown
             // The maximum is shown only when it is not 100, so 12 of 25 is not read as 12 of 100.
             scoreMax.text = max?.takeIf { score.max != "100" }?.let { "/$it" }
             scoreMax.isVisible = scoreMax.text.isNotEmpty()
+            if (letter.isNotEmpty()) {
+                scoreLetter.text = letter
+                scoreLetter.background = plate(R.color.card_surface, 6)
+                scoreLetter.setTextColor(colour(R.color.md_on_surface))
+                scoreLetter.isVisible = true
+            }
             if (ScoreBand.number(score.value) == 0.0) {
                 // A zero is the site's quiet zero: muted, not bold.
                 scoreValue.setTextColor(scoreLabel.currentTextColor)
@@ -161,7 +180,8 @@ class OfflinePanel(private val views: ViewOfflinePanelBinding, private val shown
             group.addView(root)
         }
         return listOfNotNull(score.label.ifEmpty { null }, if (max == null) value else "$value / $max",
-            standing?.let { words.getString(name(it.band)) }).joinToString(", ")
+            letter.ifEmpty { null }?.let { words.getString(R.string.offline_letter, it) },
+            standing?.let { words.getString(if (failed) R.string.report_failed else name(it.band)) }).joinToString(", ")
     }
 
     /** «Цвета баллов» with a square of each band, the same words the report's legend uses. */
@@ -192,12 +212,16 @@ class OfflinePanel(private val views: ViewOfflinePanelBinding, private val shown
         if (saved == null) { views.offlineLessons.removeAllViews(); return }
         val plan = digest.plan
         views.offlineDayTitle.text = when {
+            digest.phase == TermPhase.BREAK -> words.getString(R.string.term_break)
+            digest.phase == TermPhase.SESSION -> words.getString(R.string.term_session)
             plan == null -> words.getString(R.string.widget_none_week)
             digest.day == OfflineDigest.Day.TODAY -> "${words.getString(R.string.widget_today)}, ${dates.day(plan.date)}"
             digest.day == OfflineDigest.Day.TOMORROW -> "${words.getString(R.string.widget_tomorrow)}, ${dates.day(plan.date)}"
             else -> dates.weekday(plan.date)
         }
-        views.offlineWeek.text = words.getString(R.string.offline_week)
+        // The window behind the button shows the exams ahead once the classes are over, and nothing between terms.
+        views.offlineWeek.text = words.getString(if (digest.phase == TermPhase.SESSION) R.string.offline_all_exams else R.string.offline_week)
+        views.offlineWeek.isVisible = digest.phase != TermPhase.BREAK
         views.offlineDayNote.text = listOfNotNull(
             when {
                 plan?.free == true -> words.getString(R.string.widget_free)
@@ -212,61 +236,11 @@ class OfflinePanel(private val views: ViewOfflinePanelBinding, private val shown
         views.offlineLessons.isVisible = views.offlineLessons.isNotEmpty()
     }
 
-    /** The exams ahead by day, like the site's exam timetable: a date tile, the weekday and how far, then each exam. */
     private fun showExams(digest: OfflineDigest, words: Context, dates: Dates) {
         views.offlineExams.isVisible = digest.exams.isNotEmpty()
         views.offlineExamsTitle.text = words.getString(R.string.offline_exams)
-        views.offlineExamDays.removeAllViews()
-        val months = words.resources.getStringArray(R.array.offline_months_short)
-        digest.examDays.forEachIndexed { index, day ->
-            val item = ItemOfflineExamDayBinding.inflate(inflater, views.offlineExamDays, false)
-            item.examDateNumber.text = dates.dayOfMonth(day.date)
-            item.examDateMonth.text = months[dates.month(day.date)]
-            item.examWeekday.text = dates.weekdayName(day.date)
-            item.examWeekday.contentDescription = "${item.examWeekday.text}, ${dates.day(day.date)}"
-            ViewCompat.setAccessibilityHeading(item.examWeekday, true)
-            item.examRelative.text = when (day.inDays) {
-                0L -> words.getString(R.string.widget_today)
-                1L -> words.getString(R.string.widget_tomorrow)
-                else -> words.resources.getQuantityString(R.plurals.offline_in_days, day.inDays.toInt(), day.inDays.toInt())
-            }
-            if (day.inDays == 0L) {
-                // Today's tile is filled, as on the site; the rest stay quiet.
-                item.examDate.fill = colour(R.color.brand_fill)
-                item.examDate.stroke = null
-                item.examDateNumber.setTextColor(Color.WHITE)
-                item.examDateMonth.setTextColor(Color.WHITE)
-                item.examRelative.setTextColor(colour(R.color.brand_strong))
-            }
-            day.exams.forEachIndexed { slot, exam -> item.examSlots.addView(exam(item.examSlots, exam, words, dates, slot > 0)) }
-            if (index > 0) item.root.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = dp(20) }
-            views.offlineExamDays.addView(item.root)
-        }
+        examDays.show(views.offlineExamDays, digest.examDays, words, dates)
     }
-
-    private fun exam(list: ViewGroup, exam: ExamItem, words: Context, dates: Dates, below: Boolean) =
-        ItemOfflineExamBinding.inflate(inflater, list, false).apply {
-            val main = exam.kind == ExamKind.EXAM
-            examTime.text = dates.time(exam.startAt(dates.zone))
-            examKind.text = words.getString(if (main) R.string.exam_kind_exam else R.string.exam_kind_midterm)
-                .replaceFirstChar { it.titlecase(dates.locale) }
-            examKind.background = plate(if (main) R.color.brand_soft else R.color.card_header, 6)
-            examKind.setTextColor(colour(if (main) R.color.brand_strong else R.color.md_on_surface_variant))
-            examSubject.text = exam.subject
-            // A room keeps its number: «ГУК 210» does not break before 210; a long place still wraps between words.
-            examPlace.text = exam.place.replace(ROOM_NUMBER, Typography.nbsp.toString())
-            examPlace.isVisible = exam.place.isNotEmpty()
-            val pin = ContextCompat.getDrawable(context, R.drawable.ic_place)?.mutate()?.apply {
-                setTint(colour(R.color.md_on_surface_variant))
-                setBounds(0, 0, dp(16), dp(16))
-            }
-            examPlace.setCompoundDrawables(pin, null, null, null)
-            if (main) {
-                root.stroke = colour(R.color.brand_line)
-                root.edge = colour(R.color.md_primary)
-            }
-            if (below) root.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = dp(8) }
-        }.root
 
     private fun <T> rows(list: LinearLayout, items: List<T>, view: (T) -> View) {
         list.removeAllViews()
@@ -285,7 +259,16 @@ class OfflinePanel(private val views: ViewOfflinePanelBinding, private val shown
     }
 
     internal companion object {
-        private val ROOM_NUMBER = Regex(" (?=[0-9])")
+        /** The journal's own exam or total tile, which gives way to the exam line and the total chip. */
+        private val EXAM_LABEL = Regex("^(?:Экз|Exam|Емтих|ГЭК|МЕК|GAK)", RegexOption.IGNORE_CASE)
+        private val TOTAL_LABEL = Regex("^(?:Итог|Total)", RegexOption.IGNORE_CASE)
+
+        /** «экзамен», «Midterm» or «консультация». */
+        fun kindName(exam: ExamItem) = when {
+            exam.consult -> R.string.exam_kind_consult
+            exam.kind == ExamKind.EXAM -> R.string.exam_kind_exam
+            else -> R.string.exam_kind_midterm
+        }
         /** Below this width the site's course list puts the chips under the name. */
         private const val NARROW_DP = 360
 

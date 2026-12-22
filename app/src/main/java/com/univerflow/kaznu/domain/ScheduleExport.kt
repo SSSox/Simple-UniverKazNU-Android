@@ -147,7 +147,10 @@ object ScheduleCalendar {
     fun floating(date: Long, minute: Int): String = Timetable.iso(date).replace("-", "") + String.format(Locale.US, "T%02d%02d00", minute / 60, minute % 60)
 
     /** TEXT values: backslash, semicolon, comma and line breaks are escaped. */
-    fun escape(value: String): String = value.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r\n", "\\n").replace("\n", "\\n").replace("\r", "\\n")
+    /** Control characters other than line ends, and invisible format marks (bidi overrides among them): never in a file. */
+    private val HIDDEN = Regex("[\\p{Cc}&&[^\\r\\n]]|\\p{Cf}")
+
+    fun escape(value: String): String = value.replace(HIDDEN, "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r\n", "\\n").replace("\n", "\\n").replace("\r", "\\n")
 
     /** Lines longer than 75 octets go on in lines that start with a space; a character is never split, a surrogate pair neither. */
     fun fold(line: String): List<String> {

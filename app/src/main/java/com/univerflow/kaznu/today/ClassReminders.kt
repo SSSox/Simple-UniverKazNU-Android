@@ -46,8 +46,10 @@ object ClassReminders {
         val alarms = app.getSystemService(AlarmManager::class.java) ?: return
         val settings = AppPreferences(app).reminders
         val lead = settings.lead * MINUTE
-        val shown = state(app).getLong(SHOWN, Long.MIN_VALUE)
+        val shown = ReminderMark.shown(state(app), SHOWN, TimeZone.getDefault())
         val next = if (settings.enabled) TimetableStore.read(app)?.next(System.currentTimeMillis() + MINUTE / 2, TimeZone.getDefault(), lead, shown) else null
+        // Reminders turned off: a reminder already on screen goes too.
+        if (!settings.enabled) StudentNotification.CLASS.withdraw(app)
         if (next == null) { alarms.cancel(alarm(app, 0)); return }
         val at = next.startAt - lead
         val intent = alarm(app, next.startAt)
@@ -74,10 +76,10 @@ object ClassReminders {
         val settings = AppPreferences(app).reminders
         val now = System.currentTimeMillis()
         val zone = TimeZone.getDefault()
-        val shown = state(app).getLong(SHOWN, Long.MIN_VALUE)
+        val shown = ReminderMark.shown(state(app), SHOWN, zone)
         val lesson = if (settings.enabled && start > now && start > shown)
             TimetableStore.read(app)?.times(Timetable.epochDay(start, zone), zone)?.firstOrNull { it.startAt == start } else null
-        if (lesson != null) state(app).edit(commit = true) { putLong(SHOWN, start) }
+        if (lesson != null) ReminderMark.keep(state(app), SHOWN, start, zone)
         if (lesson != null && allowed(app)) {
             StudentNotification.CLASS.post(app) { hidden -> notification(app, lesson, now, hidden) }
         }

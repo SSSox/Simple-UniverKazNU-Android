@@ -24,12 +24,12 @@ object SingleSignOnPolicy {
 
     /** Moodle's own sign-in page, shown after its session ends. */
     fun moodleSignIn(url: String?): Boolean = moodle(url) && runCatching {
-        SIGN_IN_PATH.matches(URI(url!!).rawPath)
+        SIGN_IN_PATH.matches(URI(url!!).path.orEmpty())
     }.getOrDefault(false)
 
     /** Moodle's own Log out: the user ends the Moodle session, so it is not signed in again. */
     fun moodleLogout(url: String?): Boolean = moodle(url) && runCatching {
-        LOGOUT_PATH.matches(URI(url!!).rawPath)
+        LOGOUT_PATH.matches(URI(url!!).path.orEmpty())
     }.getOrDefault(false)
 
     /**
@@ -38,7 +38,8 @@ object SingleSignOnPolicy {
      */
     fun moodleResumable(url: String?): Boolean = moodle(url) && !moodleSignIn(url) && runCatching {
         val uri = URI(url!!)
-        val path = uri.rawPath.orEmpty()
+        // Decoded, so /%6Cogin/logout.php is seen as the logout step it is.
+        val path = uri.path.orEmpty()
         url.length <= 2_000 && !ACCOUNT_PATH.containsMatchIn(path) &&
             !SECRET_QUERY.containsMatchIn(uri.rawQuery.orEmpty())
     }.getOrDefault(false)

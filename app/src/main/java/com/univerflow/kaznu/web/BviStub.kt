@@ -25,7 +25,7 @@ object BviStub {
     fun stubs(url: String, method: String, readingLayout: Boolean, cookies: String?): Boolean {
         if (!readingLayout || !method.equals("GET", true)) return false
         val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
-        if (uri.scheme != "https" || uri.host?.lowercase() != "univer.kaznu.kz" || (uri.port != -1 && uri.port != 443)) return false
+        if (!uri.scheme.equals("https", ignoreCase = true) || uri.host?.lowercase() != "univer.kaznu.kz" || (uri.port != -1 && uri.port != 443)) return false
         if (uri.rawPath?.lowercase() != PATH || uri.rawQuery?.split('&')?.contains(FULL) == true) return false
         return cookies.orEmpty().split(';').none { it.trim().equals("bvi_panelActive=true", ignoreCase = true) }
     }

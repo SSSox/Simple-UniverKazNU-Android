@@ -9,6 +9,7 @@ import com.univerflow.kaznu.web.DownloadTooLarge
 import com.univerflow.kaznu.web.SitePolicy
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.net.HttpURLConnection
 import java.net.URL
@@ -199,4 +200,9 @@ class DownloadProbeTest {
 }
 
 /** Runs a suspending probe body so that `assertThrows` can capture what it throws. */
-private fun runBlockingAwait(block: suspend () -> Unit) = runBlocking { block() }
+private fun runBlockingAwait(block: suspend () -> Unit) = runBlocking { block()
+    @Test fun aDeviceNameWithSpacesBeforeTheExtensionIsStillRenamed() {
+        assertEquals("_CON.txt", com.univerflow.kaznu.web.DownloadFileNames.safe("CON .txt"))
+        assertEquals("a_b.pdf", com.univerflow.kaznu.web.DownloadFileNames.safe("a\u2029b.pdf"))
+    }
+}

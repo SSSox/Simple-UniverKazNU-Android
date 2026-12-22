@@ -75,7 +75,7 @@ class HomeTilesAndMenuInputTest {
         // What the modules would send to the app is kept in window.__pinsSent.
         eval(MobilePageAdapter.withSenders(script, "{app:function(v){(window.__pinsSent=window.__pinsSent||[]).push(v);}}") + "\nwindow.__univerMobileV1.setEnabled(true,'ru');window.__univerStyleV1.apply(true);" +
             "window.passes=0;(function(m){var f=m.apply;m.apply=function(){window.passes++;return f.apply(this,arguments);};})(window.__univerNewsV1);")
-        waitFor("Home tiles", "document.querySelectorAll('.univer-app-quick>.univer-app-tile').length===6")
+        waitFor("Home tiles", "document.querySelectorAll('.univer-app-quick>.univer-app-tile').length===11")
     }
 
     @After fun close() {

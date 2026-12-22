@@ -42,7 +42,9 @@ class ReportFlow(private val activity: AppCompatActivity, private val model: Uni
 
     fun offer(report: GradeReport) {
         if (choice?.isShowing == true || making?.isActive == true) return
-        GradeReportFiles.prune(activity)
+        // Old files go off the main thread; only those older than an hour, so the report about to be made is safe.
+        val app = activity.applicationContext
+        activity.lifecycleScope.launch(Dispatchers.IO) { GradeReportFiles.prune(app) }
         val labels = model.state.value.language.context(activity)
         val items = arrayOf(labels.getString(R.string.report_pdf), labels.getString(R.string.report_png), labels.getString(R.string.report_print))
         choice = MaterialAlertDialogBuilder(activity).setIcon(R.drawable.ic_share)
@@ -71,7 +73,7 @@ class ReportFlow(private val activity: AppCompatActivity, private val model: Uni
                         val drawing = GradeReportDrawing(labels, language, report, DateFormat.getDateInstance(DateFormat.LONG, locale).format(now))
                         val file = GradeReportFiles.create(activity, title, if (output == Output.PNG) "png" else "pdf")
                         target = file
-                        if (output == Output.PNG) drawing.writePng(file) { ensureActive() } else listOf(file).also { drawing.writePdf(file) }
+                        if (output == Output.PNG) drawing.writePng(file) { ensureActive() } else listOf(file).also { drawing.writePdf(file) { ensureActive() } }
                     }
                 } catch (e: CancellationException) {
                     throw e

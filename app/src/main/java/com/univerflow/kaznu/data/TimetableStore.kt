@@ -26,8 +26,7 @@ object TimetableStore {
     private fun file(context: Context) = AtomicFile(File(context.applicationContext.noBackupFilesDir, NAME))
 
     @Synchronized fun read(context: Context): Timetable? = runCatching {
-        val bytes = file(context).readFully()
-        if (bytes.size > MAX_SIZE) return null
+        val bytes = file(context).readAtMost(MAX_SIZE) ?: return null
         PageJson.map(bytes.toString(Charsets.UTF_8), "", MAX_SIZE, maxDepth = 3)?.let(Timetable::restore)
     }.getOrNull()
 

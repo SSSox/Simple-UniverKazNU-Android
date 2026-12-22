@@ -68,10 +68,8 @@ class PageSkeletonQaTest {
             if (shape == PageShape.CALENDAR || shape == PageShape.CONTRACTS) save(shape.name.lowercase() + "-320", bitmap)
             val ground = bitmap.getPixel(0, 0)
             val margin = (8 * density).toInt()
-            // The journal's course chips scroll sideways on the page, so their row runs into the edge on purpose.
-            val sideways = if (shape == PageShape.JOURNAL) (271 * density).toInt()..(315 * density).toInt() else IntRange.EMPTY
             val drawn = (bitmap.width - margin until bitmap.width).any { x ->
-                (0 until bitmap.height).any { y -> y !in sideways && bitmap.getPixel(x, y) != ground }
+                (0 until bitmap.height).any { y -> bitmap.getPixel(x, y) != ground }
             }
             assertFalse(shape.name + " draws into the right margin", drawn)
             bitmap.recycle()
@@ -96,6 +94,7 @@ class PageSkeletonQaTest {
             PageShape.RAISE to "https://univer.kaznu.kz/student/gpaincrease/", PageShape.SCHEDULE to "https://univer.kaznu.kz/student/myschedule/",
             PageShape.JOURNAL to "https://univer.kaznu.kz/student/attendance/full/", PageShape.MATERIALS to "https://univer.kaznu.kz/student/umkd/",
             PageShape.DISTANCE to "https://univer.kaznu.kz/student/discussion/index/",
+            PageShape.RECORD_BOOK to "https://univer.kaznu.kz/student/recbook/",
         )
     }
 }

@@ -301,7 +301,8 @@ internal object Rtf {
             pendingSkip = state.unicodeSkip
         }
 
-        private fun decoder(codepage: Int) = decoders.getOrPut(codepage) {
+        // A file may name any number of code pages: past a few dozen, an unknown one is read as Latin-1 without caching.
+        private fun decoder(codepage: Int) = decoders[codepage] ?: if (decoders.size >= 32) Charsets.ISO_8859_1 else decoders.getOrPut(codepage) {
             runCatching { Charset.forName("windows-$codepage") }.recoverCatching { Charset.forName("cp$codepage") }.getOrDefault(Charsets.ISO_8859_1)
         }
 

@@ -2,6 +2,7 @@ package com.univerflow.kaznu
 
 import com.univerflow.kaznu.domain.StudyFolders
 import org.junit.Assert.*
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class StudyFoldersTest {
@@ -19,5 +20,12 @@ class StudyFoldersTest {
         val name = StudyFolders.name("😀".repeat(50))
         assertTrue(name.length <= 64)
         assertFalse(name.last().isHighSurrogate())
+    }
+
+    @Test fun deviceNamesAndLineSeparatorsNeverMakeAFolder() {
+        assertEquals("_CON", StudyFolders.name("CON"))
+        assertEquals("_com1", StudyFolders.name("com1."))
+        assertEquals("Право гражданское", StudyFolders.name("Право\u2028гражданское"))
+        assertEquals("Univer УМКД/_NUL", StudyFolders.checked(StudyFolders.relative("NUL", null)))
     }
 }

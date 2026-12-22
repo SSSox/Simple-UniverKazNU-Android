@@ -38,7 +38,7 @@ internal object Encodings {
             val units = base.substring(3).chunked(4).map { it.toIntOrNull(16) ?: return null }
             return String(CharArray(units.size) { units[it].toChar() })
         }
-        if (base.startsWith("u") && base.length in 5..7) base.substring(1).toIntOrNull(16)?.let { return String(Character.toChars(it)) }
+        if (base.startsWith("u") && base.length in 5..7) base.substring(1).toIntOrNull(16)?.takeIf { it in 0..Character.MAX_CODE_POINT }?.let { return String(Character.toChars(it)) }
         if (base.startsWith("afii")) base.substring(4).toIntOrNull()?.let { afii(it) }?.let { return it }
         if ('_' in base) {
             val parts = base.split('_').map { glyph(it) }

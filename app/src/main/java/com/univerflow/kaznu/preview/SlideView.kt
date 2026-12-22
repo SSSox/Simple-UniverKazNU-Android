@@ -153,9 +153,12 @@ internal object PptxReader {
                 if (uri == P && local == "sldId" && order.size < SLIDE_LIMIT) attributes.getValue(R, "id")?.let(order::add)
             }
         })
+        // A slide listed twice is drawn once: repeating one large slide up to SLIDE_LIMIT times multiplied its shapes.
+        val drawn = HashSet<String>()
         val slides = order.mapNotNull { id ->
             checkActive()
             val path = relations[id]?.takeIf { !it.external }?.target ?: return@mapNotNull null
+            if (!drawn.add(path)) return@mapNotNull null
             val xml = parts[path] ?: return@mapNotNull null
             val slideRelations = parts[relationsPath(path)]?.let { relations(it, path) } ?: emptyMap()
             val blocks = Shapes(slideRelations, media, notes = false, checkActive).also { SafeXml.parse(xml, it) }.blocks

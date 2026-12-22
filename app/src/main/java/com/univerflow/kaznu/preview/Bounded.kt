@@ -38,6 +38,12 @@ internal class PassedOver(private val checkActive: () -> Unit) {
     private var left = LIMIT
     private val buffer = ByteArray(64 * 1024)
 
+    /** Counts [count] bytes the caller read from an entry itself, so the whole package shares one budget. */
+    fun took(count: Int) {
+        left -= count
+        if (left < 0) throw PreviewLimitException()
+    }
+
     /** Reads [entry], the current entry of a zip stream, to its end. */
     fun rest(entry: InputStream) {
         while (true) {
@@ -63,7 +69,8 @@ internal object SafeXml {
         if (declaresDocumentType(bytes)) throw UnsupportedDocumentException("Document type declarations are not supported")
         val factory = SAXParserFactory.newInstance().apply { isNamespaceAware = true; isValidating = false }
         // These parts never have a DTD; external entities are refused where the platform parser supports it.
-        listOf("http://apache.org/xml/features/disallow-doctype-decl" to true,
+        listOf(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING to true,
+            "http://apache.org/xml/features/disallow-doctype-decl" to true,
             "http://xml.org/sax/features/external-general-entities" to false,
             "http://xml.org/sax/features/external-parameter-entities" to false).forEach { (feature, value) ->
             runCatching { factory.setFeature(feature, value) }
@@ -81,6 +88,9 @@ internal object SafeXml {
      */
     private fun declaresDocumentType(bytes: ByteArray): Boolean {
         if (bytes.size < 2) return false
+        // UTF-32 (with or without its mark) is not read here: such a part is refused rather than let through unchecked.
+        if (bytes.size >= 4 && (bytes[0] == 0.toByte() && bytes[1] == 0.toByte() ||
+                bytes[2] == 0.toByte() && bytes[3] == 0.toByte() && bytes[1] == 0.toByte())) return true
         val first = bytes[0].toInt() and 0xFF
         val second = bytes[1].toInt() and 0xFF
         val utf16Mark = first == 0xFE && second == 0xFF || first == 0xFF && second == 0xFE

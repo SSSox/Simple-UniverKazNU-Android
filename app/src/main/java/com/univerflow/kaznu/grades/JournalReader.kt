@@ -47,6 +47,10 @@ class JournalReader(private val context: Context) {
             allowFileAccess = false
             allowContentAccess = false
             domStorageEnabled = false
+            @Suppress("DEPRECATION")
+            databaseEnabled = false
+            javaScriptCanOpenWindowsAutomatically = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             cacheMode = WebSettings.LOAD_NO_CACHE
         }
         web.webViewClient = object : WebViewClient() {
@@ -56,7 +60,7 @@ class JournalReader(private val context: Context) {
             override fun onPageFinished(view: WebView, url: String?) {
                 if (done || url != BLANK) return
                 val call = "$script\n;JSON.stringify(window.__univerGradeReadV1.read(new DOMParser().parseFromString(" +
-                    JSONObject.quote(html) + ",'text/html'),'/student/attendance/full/'))"
+                    jsLiteral(html) + ",'text/html'),'/student/attendance/full/'))"
                 view.evaluateJavascript(call) { value -> finish(GradesMessage.fromScript(value)) }
             }
 
@@ -74,3 +78,6 @@ class JournalReader(private val context: Context) {
         const val BLANK = "about:blank"
     }
 }
+
+/** A JS string literal of [text]; U+2028/U+2029 escaped too, which JS before ES2019 reads as line ends. */
+internal fun jsLiteral(text: String): String = JSONObject.quote(text).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")

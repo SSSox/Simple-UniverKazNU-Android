@@ -20,7 +20,7 @@ import java.io.File
 
 /**
  * The text of downloaded files for the search in "Downloads". Each file is read once; its text is kept in the
- * app's cache folder (never backed up, re-created when missing) and deleted with the file's entry.
+ * app's cache folder (never backed up, re-created when missing) and deleted with the file's entry and on sign-out.
  */
 class DownloadTextIndex(context: Context) {
     private val resolver = context.applicationContext.contentResolver
@@ -32,7 +32,7 @@ class DownloadTextIndex(context: Context) {
 
     /** The file's text ("" when it has none, such as a scanned PDF), or null when it cannot be read now. */
     suspend fun text(record: DownloadRecord): String? = withContext(Dispatchers.IO) {
-        if (!searchable(record)) return@withContext null
+        if (!searchable(record) || !safeId(record.id)) return@withContext null
         val cached = AtomicFile(File(folder, record.id + ".txt"))
         runCatching { cached.readFully().toString(Charsets.UTF_8) }.getOrNull()?.let { return@withContext it }
         val coroutine = currentCoroutineContext()
@@ -50,7 +50,10 @@ class DownloadTextIndex(context: Context) {
         text
     }
 
-    fun forget(id: String) { runCatching { AtomicFile(File(folder, "$id.txt")).delete() } }
+    fun forget(id: String) { if (safeId(id)) runCatching { AtomicFile(File(folder, "$id.txt")).delete() } }
+
+    /** Every kept text: the documents' full text goes with the session (the list and the files themselves stay). */
+    suspend fun clear() = withContext(Dispatchers.IO) { folder.listFiles()?.forEach { it.delete() }; Unit }
 
     /** Drops the text of entries that left the list in other ways (the history keeps only the newest entries). */
     suspend fun prune(keep: Set<String>) = withContext(Dispatchers.IO) {
@@ -85,5 +88,9 @@ class DownloadTextIndex(context: Context) {
         }
     }
 
-    private companion object { const val PAGE_LIMIT = 500 }
+    internal companion object {
+        const val PAGE_LIMIT = 500
+        /** A record id names a file in the cache folder: never a path (ids are UUIDs today). */
+        fun safeId(id: String) = id.isNotEmpty() && id.length <= 64 && id.all { it.isLetterOrDigit() && it.code < 128 || it == '-' || it == '_' }
+    }
 }

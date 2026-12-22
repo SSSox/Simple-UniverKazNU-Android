@@ -106,7 +106,8 @@ class AuditUiTest {
             load("Новости", "/news/student", """<table class="inner"><tr><th>Дата</th><th>Новость</th></tr><tr class="news"><td><div class="date">11.10.2026</div></td><td><p><b>Опубликовано расписание экзаменов</b></p><p>Проверьте время и аудиторию в разделе расписания. Это синтетический пример новости для проверки интерфейса.</p></td></tr></table>""")
             capture("news-initial")
             assertEquals("Fixture DOM: " + eval("JSON.stringify([location.origin,document.querySelectorAll('tr.news').length,!!window.__univerMobileV1,document.readyState])"), "1", eval("document.querySelectorAll('tr.news').length"))
-            assertEquals("News is visible above the fold", "true", eval("document.querySelector('tr.news').getBoundingClientRect().top+120<innerHeight"))
+            // The 11 study tiles (owner's default since 11 Dec 2026) stand above news, so news starts on the first screen, not 120 px into it.
+            assertEquals("News starts on the first screen: " + eval("JSON.stringify([document.querySelector('tr.news').getBoundingClientRect().top,innerHeight,Array.from(document.querySelectorAll('#l4 td.center>*')).map(function(n){return n.tagName+'.'+n.className+':'+Math.round(n.getBoundingClientRect().height)})])"), "true", eval("document.querySelector('tr.news').getBoundingClientRect().top<innerHeight"))
             assertEquals("No floating navigation", "0", eval("document.querySelectorAll('.univer-app-menu-return').length"))
             assertEquals("All sections stays visible while closed", "true", eval("var m=document.querySelector('.univer-app-menu');!m.open&&m.getBoundingClientRect().height>=48&&m.querySelector('summary').textContent==='Все разделы'"))
             assertEquals("All three site tabs stay visible", "true", eval("var t=Array.from(document.querySelectorAll('#l3 a'));t.length===3&&t.map(n=>n.textContent).join('|')==='Главная|Бакалавр|E-услуги'&&t.every(n=>n.getBoundingClientRect().height>=48)"))
@@ -149,7 +150,9 @@ class AuditUiTest {
             load("Успеваемость", "/student/attendance/full/2026/1", course("Социология", 1) + course("Психология", 2))
             // Positions are measured with the style layer the app always applies.
             eval("window.__univerStyleV1.apply(true);document.querySelectorAll('.univer-app-attendance-courses button')[1].click()")
-            // One chosen course opens its class log under the summary; the toggle still collapses it.
+            // One chosen course opens its class log under the summary; the toggle still collapses it. Its date tables are
+            // folded behind «Таблицы по датам» since 11 Dec 2026, so they are opened first.
+            eval("document.querySelectorAll('.univer-app-attendance-dates-toggle[aria-expanded=false]').forEach(function(b){b.click();})")
             capture("journal-320-summary")
             assertEquals("The chosen course opens its class log", "true", eval("!document.getElementById('matrix1').closest('[hidden]')"))
             // The course chips and class types stay in view, as on the desktop; the whole summary still fits the first screen.

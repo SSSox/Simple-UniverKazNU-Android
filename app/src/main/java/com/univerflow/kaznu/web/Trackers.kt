@@ -13,7 +13,7 @@ object Trackers {
 
     /** [host] is a request's host, as `Uri.host` gives it: the listed domains and their subdomains, nothing that only ends alike. */
     fun blocked(host: String?): Boolean {
-        val name = host?.lowercase()?.removeSuffix(".") ?: return false
+        val name = host?.lowercase()?.trimEnd('.') ?: return false
         return HOSTS.any { name == it || name.endsWith(".$it") }
     }
 

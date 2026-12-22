@@ -15,6 +15,9 @@ fun WebView.configureSecureSettings() {
     settings.apply {
         javaScriptEnabled = true
         domStorageEnabled = true
+        @Suppress("DEPRECATION")
+        databaseEnabled = false
+        setGeolocationEnabled(false)
         useWideViewPort = true
         loadWithOverviewMode = false
         builtInZoomControls = true

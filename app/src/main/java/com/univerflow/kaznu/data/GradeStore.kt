@@ -57,8 +57,12 @@ class GradeStore internal constructor(private val path: File, private val useAto
         val entries = read().filter { it.term != totals.termKey } +
             Entry(totals.termKey, totals.language, totals.values(), totals.courseNames(), totals.workValues())
         // Class labels are the bulk; a file that would be too large to read back keeps the totals alone.
-        val payload = json(entries.takeLast(TERMS)).toString().toByteArray(Charsets.UTF_8).takeIf { it.size <= MAX_SIZE }
-            ?: json(entries.takeLast(TERMS).map { Entry(it.term, it.language, it.values, it.courses) }).toString().toByteArray(Charsets.UTF_8)
+        // Still too large: only this term's totals, and nothing rather than a file no later read accepts.
+        val kept = entries.takeLast(TERMS)
+        val payload = json(kept).toString().toByteArray(Charsets.UTF_8).takeIf { it.size <= MAX_SIZE }
+            ?: json(kept.map { Entry(it.term, it.language, it.values, it.courses) }).toString().toByteArray(Charsets.UTF_8).takeIf { it.size <= MAX_SIZE }
+            ?: json(kept.takeLast(1).map { Entry(it.term, it.language, it.values, it.courses) }).toString().toByteArray(Charsets.UTF_8).takeIf { it.size <= MAX_SIZE }
+            ?: return false
         if (!writeBytes(payload)) return false
         version++
         return true
@@ -71,9 +75,9 @@ class GradeStore internal constructor(private val path: File, private val useAto
     }
 
     private fun readBytes(): ByteArray? = if (useAtomicFile) {
-        file().readFully()
+        file().readAtMost(MAX_SIZE)
     } else {
-        if (!path.isFile || path.length() > MAX_SIZE) null else path.readBytes()
+        path.readAtMost(MAX_SIZE)
     }
 
     private fun writeBytes(bytes: ByteArray): Boolean = if (useAtomicFile) {

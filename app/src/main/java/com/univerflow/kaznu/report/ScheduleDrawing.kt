@@ -49,7 +49,8 @@ class ScheduleDrawing(private val words: Context, private val language: AppLangu
         val columns = weeks.map(::column)
         val height = (columns.maxOf { it.height } + 2 * MARGIN)
         val width = columns.size * COLUMN + (columns.size + 1) * MARGIN
-        val (scale, pixels, cut) = SchedulePicture.canvas(height, MAX_PIXELS, SCALE)
+        val limit = SchedulePicture.heightLimit((width * SCALE).roundToInt(), Runtime.getRuntime().maxMemory(), MAX_PIXELS)
+        val (scale, pixels, cut) = SchedulePicture.canvas(height, limit, SCALE)
         val bitmap = createBitmap((width * scale).roundToInt(), pixels)
         try {
             val canvas = Canvas(bitmap)

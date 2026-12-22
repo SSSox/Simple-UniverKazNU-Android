@@ -9,10 +9,20 @@ import com.univerflow.kaznu.ui.StudentNotification
 
 /** Keeps the widget and the class reminder in step with the saved week, the settings and the phone's clock. */
 object TodaySync {
-    /** A new week, a reminder setting or the language changed. Reads a file: off the main thread. */
-    fun changed(context: Context) {
+    /**
+     * A new week, a reminder setting or the language changed. Reads a file: off the main thread. Scheduling and
+     * [erase] hold one lock, so a schedule that read the week just before a sign-out cannot set its alarm after the
+     * sign-out cancelled it: it either runs first (and is cancelled) or after (and finds nothing saved).
+     */
+    fun changed(context: Context) = synchronized(this) {
         TodayWidget.refresh(context)
         ClassReminders.schedule(context)
+        ExamReminders.schedule(context)
+    }
+
+    /** New exams, midterms or consultations were saved; after the term's classes the widget shows them. Under the same lock as [erase]. */
+    fun examsChanged(context: Context) = synchronized(this) {
+        TodayWidget.refresh(context)
         ExamReminders.schedule(context)
     }
 
@@ -23,11 +33,12 @@ object TodaySync {
     }
 
     /** Sign-out: the week, its alarm and its reminder go, and the widget shows that nothing is saved. */
-    fun erase(context: Context) {
+    fun erase(context: Context) = synchronized(this) {
         TimetableStore.erase(context)
         ClassReminders.cancel(context)
         ExamStore.erase(context)
         ExamReminders.cancel(context)
+        WidgetDays.clear(context)
         TodayWidget.refresh(context)
     }
 

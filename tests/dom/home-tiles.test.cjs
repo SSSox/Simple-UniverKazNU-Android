@@ -123,3 +123,50 @@ test('the study tiles list the same pages, in the same order, as Shortcuts.STUDY
   assert.equal(fromJs.length, 11);
   assert.deepEqual(fromJs, fromKt);
 });
+
+// The assistant window on a phone is a sheet: its header follows a finger down and a long or fast pull closes it through the
+// site's own close button (its hide() handler); a short pull springs back. Back closes an open window the same way.
+test('the assistant sheet closes on a pull down through the site\'s own button, springs back on a short one, and Back closes it', () => {
+  const page = '<div id="kc-root"><div id="kc-box" class="kc-box is-open"><div class="kc-header"><div class="kc-title">KazNU AI Assistant</div>' +
+    '<button id="kc-close" class="kc-close" aria-label="Закрыть" title="Жабу / Закрыть">×</button></div><div class="kc-body"></div></div>' +
+    '<button id="kc-launch" class="kc-launch is-hidden"></button></div>';
+  const w = new JSDOM('<!doctype html><html><body>' + page + '</body></html>', { url: 'https://univer.kaznu.kz/student/myschedule/', runScripts: 'outside-only', pretendToBeVisual: true }).window;
+  try {
+    Object.defineProperty(w, 'innerWidth', { value: 412, configurable: true });
+    w.eval(script);
+    const d = w.document, box = d.getElementById('kc-box'), head = d.querySelector('.kc-header'), close = d.getElementById('kc-close');
+    let hides = 0;
+    // The site's own handler.
+    close.addEventListener('click', () => { hides++; box.classList.remove('is-open'); });
+    box.getBoundingClientRect = () => ({ height: 800, width: 412, top: 0, left: 0, right: 412, bottom: 800 });
+    w.__univerShortcutsV1.apply('en');
+    assert.equal(close.getAttribute('aria-label'), 'Close');
+    assert.equal(close.getAttribute('title'), 'Close');
+    const touch = (type, y, t) => {
+      const e = new w.Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'touches', { value: type === 'touchend' ? [] : [{ clientX: 200, clientY: y }] });
+      Object.defineProperty(e, 'timeStamp', { value: t });
+      head.dispatchEvent(e); return e;
+    };
+    // A short, slow pull: the window follows the finger, then returns.
+    touch('touchstart', 20, 0); touch('touchmove', 40, 100); const moved = touch('touchmove', 80, 400);
+    assert.equal(moved.defaultPrevented, true);
+    assert.match(box.style.transform, /translateY\(40px\)/, "measured from where the pull began");
+    touch('touchend', 80, 700);
+    assert.equal(hides, 0); assert.equal(box.hasAttribute('style'), false);
+    // A long pull closes it through the site's button.
+    touch('touchstart', 20, 1000); touch('touchmove', 40, 1100); touch('touchmove', 340, 1600); touch('touchend', 340, 1700);
+    assert.equal(hides, 1); assert.equal(box.classList.contains('is-open'), false); assert.equal(box.hasAttribute('style'), false);
+    // Back: nothing to close while it is shut, the site's button while it is open.
+    assert.equal(w.__univerShortcutsV1.close(), false);
+    box.classList.add('is-open');
+    assert.equal(w.__univerShortcutsV1.close(), true); assert.equal(hides, 2);
+    // Original gives the site's labels and listeners back.
+    w.__univerShortcutsV1.release();
+    assert.equal(close.getAttribute('aria-label'), 'Закрыть'); assert.equal(close.getAttribute('title'), 'Жабу / Закрыть');
+    assert.equal(close.classList.contains('univer-app-kc-close') || head.classList.contains('univer-app-kc-head'), false);
+    box.classList.add('is-open');
+    touch('touchstart', 20, 2000); touch('touchmove', 40, 2100); touch('touchmove', 400, 2200); touch('touchend', 400, 2300);
+    assert.equal(hides, 2);
+  } finally { w.close(); }
+});

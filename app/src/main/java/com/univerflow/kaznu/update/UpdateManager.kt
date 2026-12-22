@@ -38,8 +38,17 @@ class UpdateManager private constructor(private val context: Context) {
     private val preferences = AppPreferences(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val folder = File(context.cacheDir, "updates")
-    /** Clears what an earlier process left; an attempt waits for it, so the wipe cannot take that attempt's file. */
-    private val cleared = scope.launch { folder.deleteRecursively() }
+    /**
+     * Clears what an earlier process left: its files and any installer session it opened and never finished (a crash
+     * mid-install keeps the staged copy otherwise). An attempt waits for it, so the wipe cannot take its file.
+     */
+    private val cleared = scope.launch {
+        folder.deleteRecursively()
+        runCatching {
+            val installer = context.packageManager.packageInstaller
+            installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
+        }
+    }
     private val mutable = MutableStateFlow(load())
     val state = mutable.asStateFlow()
     private var work: Job? = null
@@ -105,10 +114,12 @@ class UpdateManager private constructor(private val context: Context) {
                 download(version, file)
                 coroutine.ensureActive()
                 mutable.update { it.copy(phase = UpdatePhase.INSTALLING) }
-                if (!UpdatePackage.sameApp(context, file)) { if (coroutine.isActive) fail(UpdateFailure.SIGNATURE); return@launch }
+                // A file the system cannot read as this app's newer version is a signature failure, not a download one.
+                val same = try { UpdatePackage.sameApp(context, file) } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { false }
+                if (!same) { if (coroutine.isActive) fail(UpdateFailure.SIGNATURE); return@launch }
                 // Cancel can be pressed up to here: the file must not reach the installer after it.
                 coroutine.ensureActive()
-                commit(file)
+                commit(file) { coroutine.isActive }
             } catch (cancelled: CancellationException) { throw cancelled }
             // A cancelled attempt reports nothing: the state may already belong to the next one.
             catch (_: ChecksumMismatch) { if (coroutine.isActive) fail(UpdateFailure.VERIFY) }
@@ -130,16 +141,23 @@ class UpdateManager private constructor(private val context: Context) {
         if (actual != expected) throw ChecksumMismatch()
     }
 
-    private fun commit(apk: File) {
+    /** [active] is asked once the session is known: a Cancel pressed while it was being created abandons it. */
+    private fun commit(apk: File, active: () -> Boolean) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
             setSize(apk.length())
-            // After the app has installed itself once, Android 12+ can skip the confirmation.
-            if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            // The student confirms every update in the system installer, including on Android 12+.
+            if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
         }
         val id = try { installer.createSession(params) } catch (e: Exception) { throw InstallFailed(e) }
         session = id
+        // Cancel stops the job before it abandons [session]: either it saw this id, or the job is no longer active here.
+        if (!active()) {
+            runCatching { installer.abandonSession(id) }
+            if (session == id) session = NO_SESSION
+            throw CancellationException("Update cancelled")
+        }
         try {
             installer.openSession(id).use { open ->
                 open.openWrite("base.apk", 0, apk.length()).use { output ->
@@ -158,17 +176,23 @@ class UpdateManager private constructor(private val context: Context) {
         }
     }
 
-    /** What the system installer answered. */
-    fun installResult(status: Int, confirm: Intent?) {
-        when (status) {
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> mutable.update { it.copy(confirm = confirm) }
-            PackageInstaller.STATUS_SUCCESS -> finish(null)
-            PackageInstaller.STATUS_FAILURE_ABORTED -> finish(null)
-            else -> finish(UpdateFailure.INSTALL)
+    /** What the system installer answered about [sessionId]; an answer about an older or abandoned session is ignored. */
+    fun installResult(sessionId: Int, status: Int, confirm: Intent?) {
+        when (installAnswer(session, sessionId, status, confirm != null)) {
+            InstallAnswer.IGNORE -> Unit
+            InstallAnswer.CONFIRM -> mutable.update { it.copy(confirm = confirm) }
+            InstallAnswer.DONE -> finish(null)
+            InstallAnswer.FAILED -> finish(UpdateFailure.INSTALL)
         }
     }
 
     fun confirmOpened() { mutable.update { it.copy(confirm = null) } }
+
+    /** The installer's confirmation screen could not be opened: the session goes and the install fails. */
+    fun confirmFailed() {
+        abandon()
+        finish(UpdateFailure.INSTALL)
+    }
 
     /** The Cancel button of the progress dialog. */
     fun cancel() {
@@ -200,7 +224,7 @@ class UpdateManager private constructor(private val context: Context) {
     private class InstallFailed(cause: Throwable) : Exception(cause)
 
     companion object {
-        private const val NO_SESSION = -1
+        internal const val NO_SESSION = -1
         // Holds the application context, which lives as long as the process.
         @android.annotation.SuppressLint("StaticFieldLeak")
         @Volatile private var instance: UpdateManager? = null
@@ -208,6 +232,19 @@ class UpdateManager private constructor(private val context: Context) {
             instance ?: UpdateManager(context.applicationContext).also { instance = it }
         }
     }
+}
+
+internal enum class InstallAnswer { IGNORE, CONFIRM, DONE, FAILED }
+
+/**
+ * How to take the installer's [status] for session [answered] while [current] is the one in progress. A confirmation
+ * that comes without its screen fails the install instead of leaving the progress dialog waiting for ever.
+ */
+internal fun installAnswer(current: Int, answered: Int, status: Int, hasConfirm: Boolean): InstallAnswer = when {
+    current == UpdateManager.NO_SESSION || answered != current -> InstallAnswer.IGNORE
+    status == PackageInstaller.STATUS_PENDING_USER_ACTION -> if (hasConfirm) InstallAnswer.CONFIRM else InstallAnswer.FAILED
+    status == PackageInstaller.STATUS_SUCCESS || status == PackageInstaller.STATUS_FAILURE_ABORTED -> InstallAnswer.DONE
+    else -> InstallAnswer.FAILED
 }
 
 /** A new file for each download attempt, even when two attempts fetch the same version. */

@@ -70,25 +70,36 @@ internal class CompoundFile(private val source: ByteSource) {
         sectorCount = ((source.size - sectorSize).coerceAtLeast(0) + sectorSize - 1) / sectorSize
         if (sectorCount > Int.MAX_VALUE / 2) throw PreviewLimitException()
         val perSector = sectorSize / 4
-        // The FAT sectors are listed by the 109 header entries, then by the DIFAT sector chain.
-        val fatSectors = mutableListOf<Int>()
+        // The FAT sectors are listed by the 109 header entries, then by the DIFAT sector chain. Only the FAT sectors
+        // that describe sectors the file really has are read: entries past them name sectors that do not exist, and a
+        // header claiming a FAT as large as the file would otherwise take memory in proportion to that claim.
         val fatCount = file.i32(0x2C)
         if (fatCount < 0 || fatCount > sectorCount) throw UnsupportedDocumentException("Bad FAT size")
-        for (index in 0 until 109) { if (fatSectors.size < fatCount) fatSectors += file.i32(0x4C + index * 4) }
+        val wanted = minOf(fatCount.toLong(), (sectorCount + perSector - 1) / perSector).toInt()
+        val fatSectors = ArrayList<Int>(wanted)
+        val listed = HashSet<Int>()
+        fun list(number: Int) {
+            if (!listed.add(number)) throw UnsupportedDocumentException("FAT sector listed twice")
+            fatSectors += number
+        }
+        for (index in 0 until 109) { if (fatSectors.size < wanted) list(file.i32(0x4C + index * 4)) }
         var difat = file.i32(0x44)
         var difatSeen = 0
-        while (fatSectors.size < fatCount && difat >= 0) {
+        while (fatSectors.size < wanted && difat >= 0) {
             if (++difatSeen > sectorCount) throw UnsupportedDocumentException("DIFAT loop")
             val sector = LittleEndian(sector(difat))
-            for (index in 0 until perSector - 1) { if (fatSectors.size < fatCount) fatSectors += sector.i32(index * 4) }
+            for (index in 0 until perSector - 1) { if (fatSectors.size < wanted) list(sector.i32(index * 4)) }
             difat = sector.i32((perSector - 1) * 4)
         }
-        fat = IntArray(fatSectors.size * perSector)
+        fat = IntArray(minOf(fatSectors.size.toLong() * perSector, sectorCount).toInt())
         fatSectors.forEachIndexed { index, number ->
             val sector = LittleEndian(sector(number))
-            for (slot in 0 until perSector) fat[index * perSector + slot] = sector.i32(slot * 4)
+            for (slot in 0 until perSector) {
+                val at = index * perSector + slot
+                if (at < fat.size) fat[at] = sector.i32(slot * 4)
+            }
         }
-        val directory = chain(file.i32(0x30), Long.MAX_VALUE)
+        val directory = chainUpTo(file.i32(0x30), MAX_ENTRIES * 128)
         val table = LittleEndian(directory)
         // Office files hold a few dozen entries; a directory chain as long as the file is not read entry by entry.
         nodes = (0 until minOf(directory.size / 128, MAX_ENTRIES)).map { index ->
@@ -104,7 +115,8 @@ internal class CompoundFile(private val source: ByteSource) {
         val root = nodes.firstOrNull()?.takeIf { it.type == ROOT } ?: throw UnsupportedDocumentException("No root")
         // Small streams live in the mini stream; it holds only streams under the cutoff, so it stays small.
         miniStream = if (root.size > 0) chain(root.start, minOf(root.size, MINI_STREAM_LIMIT)) else ByteArray(0)
-        val miniFatBytes = if (file.i32(0x40) > 0) chain(file.i32(0x3C), Long.MAX_VALUE) else ByteArray(0)
+        // The mini stream holds at most MINI_STREAM_LIMIT / 64 sectors, so a longer mini FAT names nothing readable.
+        val miniFatBytes = if (file.i32(0x40) > 0) chainUpTo(file.i32(0x3C), (MINI_STREAM_LIMIT / MINI_SECTOR * 4).toInt()) else ByteArray(0)
         miniFat = LittleEndian(miniFatBytes).let { bytes -> IntArray(miniFatBytes.size / 4) { bytes.i32(it * 4) } }
         streams = buildMap {
             val pending = ArrayDeque<Int>().apply { add(root.child) }
@@ -144,7 +156,7 @@ internal class CompoundFile(private val source: ByteSource) {
         return object : StreamReader {
             override val size = entry.size
             override fun read(position: Long, length: Int): ByteArray {
-                if (position < 0 || length < 0 || position + length > size) throw UnsupportedDocumentException("Damaged file")
+                if (position < 0 || length < 0 || length > size - position) throw UnsupportedDocumentException("Damaged file")
                 val out = ByteArray(length)
                 var done = 0
                 while (done < length) {
@@ -173,23 +185,38 @@ internal class CompoundFile(private val source: ByteSource) {
         return bytes
     }
 
-    /** Joins a FAT chain; [size] trims the result (Long.MAX_VALUE: the whole chain, as for the directory). */
+    /** The first [size] bytes of a FAT chain, read straight into one array. */
     private fun chain(start: Int, size: Long): ByteArray {
-        if (size != Long.MAX_VALUE && size > source.size) throw UnsupportedDocumentException("Stream too long")
+        if (size > source.size) throw UnsupportedDocumentException("Stream too long")
+        if (size > Int.MAX_VALUE - 8) throw PreviewLimitException()
+        val out = ByteArray(size.toInt())
+        var done = 0
+        var sector = start
+        var steps = 0
+        while (done < out.size) {
+            if (sector == END_OF_CHAIN) throw UnsupportedDocumentException("Short stream")
+            if (sector !in fat.indices || ++steps > sectorCount) throw UnsupportedDocumentException("Bad chain")
+            val need = minOf(sectorSize, out.size - done)
+            if (source.read(offset(sector), out, done, need) < need) throw UnsupportedDocumentException("Short stream")
+            done += need
+            sector = fat[sector]
+        }
+        return out
+    }
+
+    /** A whole FAT chain of unknown length (the directory, the mini FAT), read no further than [cap] bytes. */
+    private fun chainUpTo(start: Int, cap: Int): ByteArray {
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(sectorSize)
         var sector = start
         var steps = 0
-        while (sector != END_OF_CHAIN && output.size() < size) {
+        while (sector != END_OF_CHAIN && output.size() < cap) {
             if (sector !in fat.indices || ++steps > sectorCount) throw UnsupportedDocumentException("Bad chain")
-            if (size == Long.MAX_VALUE && output.size() > STREAM_LIMIT) throw PreviewLimitException()
             val count = source.read(offset(sector), buffer, 0, sectorSize)
-            output.write(buffer, 0, count)
+            output.write(buffer, 0, minOf(count, cap - output.size()))
             sector = fat[sector]
         }
-        val bytes = output.toByteArray()
-        if (size != Long.MAX_VALUE && bytes.size < size) throw UnsupportedDocumentException("Short stream")
-        return if (size == Long.MAX_VALUE) bytes else bytes.copyOf(size.toInt())
+        return output.toByteArray()
     }
 
     private fun miniChain(start: Int, size: Long): ByteArray {
@@ -235,7 +262,7 @@ internal interface StreamReader {
         fun of(bytes: ByteArray) = object : StreamReader {
             override val size = bytes.size.toLong()
             override fun read(position: Long, length: Int): ByteArray {
-                if (position < 0 || length < 0 || position + length > bytes.size) throw UnsupportedDocumentException("Damaged file")
+                if (position < 0 || length < 0 || length > bytes.size - position) throw UnsupportedDocumentException("Damaged file")
                 return bytes.copyOfRange(position.toInt(), position.toInt() + length)
             }
         }

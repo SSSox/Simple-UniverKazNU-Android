@@ -71,6 +71,9 @@ data class StoredSession(
 interface SessionRepository {
     suspend fun load(): StoredSession
     suspend fun saveCredentials(credentials: Credentials)
+    /** Records the session clear and the account's deletion in one write; [deleteCredentials] then removes the records. */
+    suspend fun beginAccountErase() = beginSessionClear()
+    /** Removes the account and its lock. Records that would not go stay marked and go at the next start or sign-in. */
     suspend fun deleteCredentials()
     suspend fun beginSessionClear()
     suspend fun finishSessionClear()
@@ -86,11 +89,11 @@ interface SessionRepository {
     suspend fun lockNow() {}
     suspend fun setAutoLockMs(milliseconds: Long) {}
     suspend fun markLockOfferHandled() {}
-    /** The cipher for the biometric prompt that unlocks the protected account, or null when it cannot be used. */
-    suspend fun biometricUnlockCipher(): javax.crypto.Cipher? = null
-    suspend fun unlockWithBiometric(cipher: javax.crypto.Cipher): UnlockResult = UnlockResult.Unavailable
-    suspend fun biometricEnrollCipher(): javax.crypto.Cipher = throw UnsupportedOperationException()
-    suspend fun finishBiometric(cipher: javax.crypto.Cipher) { throw UnsupportedOperationException() }
+    /** The key for the biometric prompt that unlocks the protected account, or null when it cannot be used. */
+    suspend fun biometricUnlockCipher(): BiometricKey? = null
+    suspend fun unlockWithBiometric(key: BiometricKey): UnlockResult = UnlockResult.Unavailable
+    suspend fun biometricEnrollCipher(): BiometricKey = throw UnsupportedOperationException()
+    suspend fun finishBiometric(key: BiometricKey) { throw UnsupportedOperationException() }
     suspend fun removeBiometric() {}
     suspend fun setAutoLoginPaused(paused: Boolean)
     suspend fun setLanguage(language: AppLanguage)

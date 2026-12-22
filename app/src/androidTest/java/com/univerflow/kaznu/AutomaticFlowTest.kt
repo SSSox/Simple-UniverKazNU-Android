@@ -105,7 +105,8 @@ class AutomaticFlowTest {
                 web.webViewClient = object : WebViewClient() {
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
                         val html = when {
-                            request.url.path == "/" -> boot
+                            // The default start page (Bachelor) behaves like the site's root: in with a session, sign-in without.
+                            request.url.path == "/" || request.url.path?.startsWith("/student/bachelor") == true -> boot
                             request.url.path?.startsWith("/lang/change/") == true -> {
                                 flagRequests.incrementAndGet()
                                 boot
@@ -129,7 +130,7 @@ class AutomaticFlowTest {
             // opens the site itself; without one the app's language goes first, through the site's flag, once.
             var flagFirst = false
             instrumentation.runOnMainSync {
-                flagFirst = SitePolicy.startUrl(android.webkit.CookieManager.getInstance().getCookie(SitePolicy.ORIGIN), AppLanguage.RUSSIAN) != SitePolicy.HOME
+                flagFirst = !SitePolicy.hasSession(android.webkit.CookieManager.getInstance().getCookie(SitePolicy.ORIGIN))
                 loading.beginStartup(); controller.resume(); controller.open()
             }
             awaitCondition { eval("!!document.getElementById('inside')") == "true" }

@@ -24,7 +24,16 @@ data class GradeReport(val term: Term?, val student: String, val courses: List<C
         val excused: Int = 0,
         val exam: Boolean = false,
         val works: List<Work>? = null,
+        val final: Final? = null,
     )
+    /**
+     * A graded exam as Бакалавр read it from the current attestation: the exam score, the course total («Сумма») and the
+     * site's letter ("" when it gave none).
+     */
+    data class Final(val exam: String, val total: String, val letter: String) {
+        /** F and FX are a failed course whatever its points are: 56 with FX is not «удовлетворительно». */
+        val failed: Boolean get() = letter == "F" || letter == "FX"
+    }
     /** One graded class: the teacher's label ("семинар 2") and its score ("15"). */
     data class Work(val label: String, val value: String)
     /** A control period ("РК1") with its maximum and grade as written ("100", "63", "12,5"); either may be empty. */
@@ -83,7 +92,20 @@ data class GradeReport(val term: Term?, val student: String, val courses: List<C
             val exam = if ("exam" in map) map["exam"] as? Boolean ?: return null else false
             // Absent is null; a list that is too long voids the course, a malformed class is only left out.
             val works = if ("works" in map) works(map["works"]) ?: return null else null
-            return Course(name, scores, absences, excused, exam, works)
+            // Absent is null; a malformed exam is only left out, the totals stay.
+            val final = map["final"]?.let(::final)
+            return Course(name, scores, absences, excused, exam, works, final)
+        }
+
+        private val FINAL_SCORE = Regex("^\\d{1,3}(?:[.,]\\d{1,2})?$")
+        private val LETTER = Regex("^(?:[A-D][+-]?|FX?)$")
+
+        internal fun final(value: Any?): Final? {
+            val map = value as? Map<*, *> ?: return null
+            val exam = (map["exam"] as? String)?.takeIf(FINAL_SCORE::matches) ?: return null
+            val total = (map["total"] as? String)?.takeIf(FINAL_SCORE::matches) ?: return null
+            val letter = (map["letter"] as? String)?.takeIf { it.isEmpty() || LETTER.matches(it) } ?: return null
+            return Final(exam, total, letter)
         }
 
         private fun works(value: Any?): List<Work>? {

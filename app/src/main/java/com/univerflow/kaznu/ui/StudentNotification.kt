@@ -28,7 +28,8 @@ internal enum class StudentNotification(private val id: Int) {
             entries.forEach { manager.cancel(it.id) }
         }
 
-        private fun pinProtected(context: Context): Boolean =
+        /** Whether a PIN is set; an unreadable answer counts as set, so details stay hidden. */
+        fun pinProtected(context: Context): Boolean =
             runCatching { LockVault(context).exists() }.getOrDefault(true)
     }
 }

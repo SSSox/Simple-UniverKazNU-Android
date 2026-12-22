@@ -110,7 +110,7 @@ class DownloadLauncher(private val activity: AppCompatActivity, private val mode
     fun save(outState: Bundle) { waiting.pending().takeIf { it.isNotEmpty() }?.let { outState.putParcelableArrayList(LEGACY_LIST, ArrayList(it)) } }
 
     /** Forgets pending requests: the session that asked for them is gone. */
-    fun reset() { waiting.clear(); loginRequests.clear(); sections.clear(); sent.clear() }
+    fun reset() { waiting.clear(); loginRequests.clear(); sections.clear(); sent.clear(); loginAttempts.clear() }
 
     fun download(url: String, userAgent: String, disposition: String?, mime: String?) {
         if (activity.isFinishing || activity.isDestroyed || host.sessionChanging || model.sessionClearPending ||
@@ -132,7 +132,7 @@ class DownloadLauncher(private val activity: AppCompatActivity, private val mode
      * without the "already downloaded" question, and one message reports the result.
      */
     fun downloadAll(section: String, tap: DownloadBatch.Tap, urls: List<String>) {
-        if (host.sessionChanging || model.state.value.paused || model.state.value.locked || urls.isEmpty()) return
+        if (host.sessionChanging || model.state.value.paused || model.state.value.locked || AppLockSession.locked || urls.isEmpty()) return
         // Without the keyed channel the site itself could have sent the message: nothing is downloaded from it.
         if (!host.actionChannel) return
         // Only a UMKD page has the button: a message from any other page asks for nothing, not even storage.
@@ -151,7 +151,7 @@ class DownloadLauncher(private val activity: AppCompatActivity, private val mode
             val asked = request.getStringArrayList(URLS)?.filter(SitePolicy::materialFile).orEmpty()
             val section = request.getString(SECTION).orEmpty()
             fun current(): Boolean = !host.sessionChanging && !model.sessionClearPending && !model.state.value.paused &&
-                !model.state.value.locked && model.state.value.canBrowse && request.getInt("epoch", -1) == host.sessionEpoch
+                !model.state.value.locked && !AppLockSession.locked && model.state.value.canBrowse && request.getInt("epoch", -1) == host.sessionEpoch
             if (asked.isEmpty() || !current()) return@launch
             // A run brought back after a sign-in keeps the files and folders it checked at first: by then the app may show
             // another page. Otherwise the open page is read once: the files are fetched only when it lists every one of them
@@ -236,7 +236,7 @@ class DownloadLauncher(private val activity: AppCompatActivity, private val mode
             model.state.first { it.ready }
             val url = request.getString("url") ?: return@launch
             fun current(): Boolean = !host.sessionChanging && !model.sessionClearPending && !model.state.value.paused &&
-                model.state.value.canBrowse && request.getInt("epoch", -1) == host.sessionEpoch
+                !model.state.value.locked && !AppLockSession.locked && model.state.value.canBrowse && request.getInt("epoch", -1) == host.sessionEpoch
             if (!current() || !SingleSignOnPolicy.downloadAllowed(url)) return@launch
             if (SitePolicy.materialFile(url) && !request.containsKey("folder")) {
                 request.putString("folder", host.materialFolder(url, request.getString("referer")) ?: StudyFolders.ROOT)
@@ -282,7 +282,7 @@ class DownloadLauncher(private val activity: AppCompatActivity, private val mode
     /** The service found [url] already saved as [recordId] (a file from before downloads were keyed): the same question. */
     fun offerPresent(recordId: String, url: String) {
         val record = DownloadRepository.get(activity).records.value.firstOrNull { it.id == recordId } ?: return
-        if (host.sessionChanging || model.state.value.locked || activity.isFinishing || activity.isDestroyed) return
+        if (host.sessionChanging || model.state.value.locked || AppLockSession.locked || activity.isFinishing || activity.isDestroyed) return
         offerDownloaded(record, sent[url] ?: request(url, host.userAgent, null, null))
     }
 

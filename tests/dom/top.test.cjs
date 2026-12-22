@@ -192,15 +192,20 @@ test('the phone keeps the button in its corner at every stop, even over a link, 
   free.w.close(); p.w.close();
 });
 
-test('the phone raises its still button above the bottom edge and only fades it, the free one still slides', () => {
+test('the phone keeps its button in place, rising into it while fading and taking no taps while hidden; still and reduced motion drop the movement', () => {
   const p = page(site);
   p.top.configure(true, 'ru', { edge: 16, lift: 28, height: 48, anchored: true }); p.scroll(2000); p.top.refresh();
   const b = p.button();
   assert.equal(b.style.bottom, '28px'); assert.equal(b.style.right, '16px');
   assert.equal(b.classList.contains('fixed'), true);
   const css = b.getRootNode().querySelector('style').textContent;
-  const rule = css.match(/\.top\.fixed\{([^}]*)\}/)[1];
-  assert.match(rule, /transform:none/); assert.doesNotMatch(rule, /bottom/);
+  const rule = css.match(/\.top\.fixed\{([^}]*)\}/)[1], on = css.match(/\.top\.fixed\.on\{([^}]*)\}/)[1];
+  // Hidden: a little lower and smaller, no taps; shown: in place. Only opacity and transform move, never its position.
+  assert.match(rule, /transform:translateY\(12px\)/); assert.match(rule, /pointer-events:none/);
+  assert.match(on, /transform:none/); assert.match(on, /pointer-events:auto/);
+  assert.doesNotMatch(rule + on, /bottom/);
+  assert.match(css, /\.top\.fixed\.still,\.top\.fixed\.still\.on\{transition:none;transform:none\}/);
+  assert.match(css, /prefers-reduced-motion:reduce\)\{[^}]*\.top\.fixed,\.top\.fixed\.on\{transform:none/);
   // Windows keeps the slide and the climb.
   const free = page(site);
   free.top.configure(true, 'ru', { edge: 16, height: 48 }); free.scroll(2000); free.top.refresh();
@@ -208,29 +213,24 @@ test('the phone raises its still button above the bottom edge and only fades it,
   free.w.close(); p.w.close();
 });
 
-test('beside the site assistant button the phone button stands just left of it, level with it, and returns to the corner while its window is open', () => {
+test('the phone button is a round arrow right above the site assistant button, on its vertical line, and returns to the corner while its window is open', () => {
   const p = page(site + '<button id="kc-launch"></button>');
   const chat = p.d.getElementById('kc-launch');
   // 58 px round button 14 px from the right and bottom edges of the 1000×800 window.
   chat.getBoundingClientRect = () => ({ left: 928, top: 728, width: 58, height: 58, right: 986, bottom: 786 });
   p.top.configure(true, 'ru', { edge: 16, lift: 28, height: 48, anchored: true }); p.scroll(2000); p.top.refresh();
   const b = p.button();
-  assert.equal(b.style.right, '84px', 'next to the assistant button: 1000 - 928 + 12'); assert.ok(!/px$/.test(b.style.left), 'not pinned to the left');
-  assert.equal(b.style.bottom, '19px', 'centred on it: 14 + (58 - 48) / 2');
+  assert.equal(b.style.width, '48px', 'as wide as it is tall: a circle'); assert.equal(b.style.borderRadius, '24px');
+  assert.equal(b.getAttribute('aria-label'), 'Наверх', 'the word stays its accessible name');
+  assert.equal(b.style.right, '19px', 'centred on the assistant: 14 + (58 - 48) / 2'); assert.ok(!/px$/.test(b.style.left), 'not pinned to the left');
+  assert.equal(b.style.bottom, '84px', 'above it: 800 - 728 + 12');
+  const css = p.host().shadowRoot.querySelector('style').textContent;
+  assert.match(css, /\.top\.fixed span\{position:absolute;width:1px;height:1px;overflow:hidden/, 'the word is not drawn');
   chat.classList.add('is-hidden'); p.top.refresh();
   assert.equal(b.style.right, '16px'); assert.equal(b.style.bottom, '28px');
-  p.w.close();
-});
-
-test('on a window too narrow for both buttons in one row the phone button keeps to the left edge, level with the assistant', () => {
-  const p = page(site + '<button id="kc-launch"></button>');
-  const chat = p.d.getElementById('kc-launch');
-  chat.getBoundingClientRect = () => ({ left: 928, top: 728, width: 58, height: 58, right: 986, bottom: 786 });
-  p.top.configure(true, 'ru', { edge: 16, lift: 28, height: 48, anchored: true });
-  const b = p.button();
-  b.getBoundingClientRect = () => ({ left: 0, top: 0, width: 920, height: 48, right: 920, bottom: 48 });
-  p.scroll(2000); p.top.refresh();
-  assert.equal(b.style.left, '16px'); assert.ok(!/px$/.test(b.style.right));
-  assert.equal(b.style.bottom, '19px');
-  p.w.close();
+  // Windows keeps its pill with the word.
+  const free = page(site);
+  free.top.configure(true, 'ru', { edge: 16, height: 48 }); free.scroll(2000); free.top.refresh();
+  assert.equal(free.button().style.width, ''); assert.equal(free.button().hasAttribute('aria-label'), false);
+  free.w.close(); p.w.close();
 });

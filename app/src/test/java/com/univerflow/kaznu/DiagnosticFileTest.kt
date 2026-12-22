@@ -42,4 +42,11 @@ class DiagnosticFileTest {
         assertFalse(line.contains('\n'))
         assertTrue(line.length <= DiagnosticFile.MAX_LINE)
     }
+
+    @Test fun `other schemes, bearer values, json secrets and invisible marks are hidden`() {
+        val line = DiagnosticFile.clean("open content://media/42/name.pdf mailto:student@x.kz Authorization: Bearer abc.def " +
+            "{\"session\": \"s3cr3t\", \"password\":\"hunter2\", csrf=q1} r\u202Etl")
+        for (leak in listOf("media/42", "student@", "abc.def", "s3cr3t", "hunter2", "q1", "\u202E")) assertFalse(leak, line.contains(leak))
+        assertTrue(line, line.contains("content:<hidden>") && line.contains("mailto:<hidden>"))
+    }
 }

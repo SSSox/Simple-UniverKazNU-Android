@@ -1,6 +1,7 @@
 package com.univerflow.kaznu.ui
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -40,10 +41,12 @@ object FileActions {
 
     fun share(activity: Activity, record: DownloadRecord, language: AppLanguage): Boolean {
         val uri = record.uri?.toUri() ?: return false
+        // ClipData carries the read grant through the chooser to the app picked (EXTRA_STREAM alone may lose it).
         val send = Intent(Intent.ACTION_SEND).setType(mime(record)).putExtra(Intent.EXTRA_STREAM, uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(record.fileName, uri) }
         return try {
-            activity.startActivity(Intent.createChooser(send, language.context(activity).getString(R.string.share))); true
+            activity.startActivity(Intent.createChooser(send, language.context(activity).getString(R.string.share))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); true
         } catch (_: ActivityNotFoundException) { false } catch (_: SecurityException) { false }
     }
 

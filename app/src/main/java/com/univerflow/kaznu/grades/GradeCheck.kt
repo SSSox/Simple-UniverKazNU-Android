@@ -35,7 +35,9 @@ class GradeCheck(
     private val renewCookies: (JournalPage.Found) -> Unit = { page ->
         val cookies = CookieManager.getInstance()
         if (cookies.getCookie(JournalFetch.ADDRESS) == page.requestCookie) {
-            page.renewedCookies.forEach { cookies.setCookie(JournalFetch.ADDRESS, it) }
+            // Against the site root: a Set-Cookie without Path would otherwise land on the journal's folder only,
+            // beside the session cookie the WebView sends everywhere, instead of renewing it.
+            page.renewedCookies.forEach { cookies.setCookie(JournalFetch.ORIGIN_ROOT, it) }
             cookies.flush()
         }
     },
@@ -48,6 +50,8 @@ class GradeCheck(
         val version = store.version
         if (!allowed()) return Outcome.SKIPPED
         val page = fetch()
+        // The switch may have been turned off (or the student signed out) while the journal was read.
+        if (!allowed()) return Outcome.SKIPPED
         // Sign-out invalidates the generation on this lane before it clears WebView cookies. A cookie update is
         // either finished before invalidation, or discarded. Keep this block free of suspension points.
         val stale = withContext(GradeAlerts.lane) {

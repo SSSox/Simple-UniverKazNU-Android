@@ -10,6 +10,7 @@ import androidx.core.content.IntentCompat
 class UpdateInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-        UpdateManager.get(context).installResult(status, IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java))
+        val session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+        UpdateManager.get(context).installResult(session, status, IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java))
     }
 }

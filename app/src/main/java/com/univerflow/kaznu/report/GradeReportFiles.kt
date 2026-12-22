@@ -9,6 +9,7 @@ import android.print.PrintManager
 import androidx.core.content.FileProvider
 import com.univerflow.kaznu.ui.FileActions
 import java.io.File
+import java.util.UUID
 
 /**
  * The made report files: kept in the app's cache (never in public storage), shared through the FileProvider with a
@@ -22,15 +23,24 @@ object GradeReportFiles {
 
     fun folder(context: Context) = File(context.cacheDir, FOLDER)
 
-    /** A new file named "[title].[extension]" in its own folder, so two reports a minute apart never overwrite each other. */
+    /** The kinds of file a report is made as. */
+    private val EXTENSIONS = setOf("pdf", "png", "ics")
+
+    /**
+     * A new file named "[title].[extension]" in its own folder, so two reports never overwrite each other: the folder
+     * carries a random part too, since two made within one millisecond would share the time alone.
+     */
     fun create(context: Context, title: String, extension: String, now: Long = System.currentTimeMillis()): File {
+        require(extension in EXTENSIONS) { "Unexpected report type" }
         prune(context, now)
         val name = safeName(title).ifEmpty { "report" } + "." + extension
-        val folder = File(folder(context), now.toString(36)).apply { mkdirs() }
+        val folder = File(folder(context), now.toString(36) + "-" + UUID.randomUUID().toString().take(8)).apply { mkdirs() }
         return File(folder, name)
     }
 
-    fun safeName(title: String) = title.replace(UNSAFE, " ").replace(SPACES, " ").trim().take(80).trim()
+    /** At most 80 characters, never cut inside a character made of two UTF-16 units. */
+    fun safeName(title: String) = title.replace(UNSAFE, " ").replace(SPACES, " ").trim().take(80)
+        .let { if (it.isNotEmpty() && it.last().isHighSurrogate()) it.dropLast(1) else it }.trim()
 
     /** Older reports: a pending share needs its file, an hour is ample for that. */
     fun prune(context: Context, now: Long = System.currentTimeMillis()) {

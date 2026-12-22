@@ -14,6 +14,9 @@ import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.univerflow.kaznu.domain.AppLanguage
+import com.univerflow.kaznu.domain.ExamItem
+import com.univerflow.kaznu.domain.ExamKind
+import com.univerflow.kaznu.domain.ExamPlan
 import com.univerflow.kaznu.domain.Timetable
 import com.univerflow.kaznu.domain.TimetableLesson
 import com.univerflow.kaznu.domain.TodayPlan
@@ -63,16 +66,17 @@ class WidgetQaTest {
     }
 
     private fun render(name: String, timetable: Timetable?, now: Long, dark: Boolean = false, hidden: Boolean = false, heightDp: Int = TALL,
-        language: AppLanguage = AppLanguage.RUSSIAN, picked: Long? = null, check: (View, List<View>) -> Unit = { _, _ -> }) {
+        language: AppLanguage = AppLanguage.RUSSIAN, picked: Long? = null, exams: ExamPlan? = null, widthDp: Int = 300,
+        check: (View, List<View>) -> Unit = { _, _ -> }) {
         instrumentation.runOnMainSync {
             val context = themed(dark)
             val density = context.resources.displayMetrics.density
-            val width = (300 * density).toInt()
+            val width = (widthDp * density).toInt()
             val height = (heightDp * density).toInt()
             val parent = FrameLayout(context)
-            val view = TodayWidget.draw(context, timetable, now, zone, language, 0, picked).apply(context, parent)
+            val view = TodayWidget.draw(context, timetable, exams, now, zone, language, 0, picked).apply(context, parent)
             // What the launcher does with TodayWidgetService's rows.
-            val rows = TodayWidget.rows(context, timetable?.let { TodayPlan.list(it, now, zone, picked) }, hidden, language, zone, now).map { it.apply(context, parent) }
+            val rows = TodayWidget.rows(context, TodayWidget.content(timetable, exams, now, zone, picked), hidden, language, zone, now).map { it.apply(context, parent) }
             view.findViewById<ListView>(R.id.widget_list).adapter = object : BaseAdapter() {
                 override fun getCount() = rows.size
                 override fun getItem(position: Int) = rows[position]
@@ -216,7 +220,7 @@ class WidgetQaTest {
         val evening = Timetable.at(wednesday, 18 * 60, zone)
         val published = mutableListOf<Pair<Int, android.widget.RemoteViews>>()
         val context = instrumentation.targetContext
-        val factory = com.univerflow.kaznu.today.TodayWidgetService.Rows(context, 7, read = { week }, clock = { evening },
+        val factory = com.univerflow.kaznu.today.TodayWidgetService.Rows(context, 7, read = { week }, readExams = { null }, clock = { evening },
             zoneOf = { zone }, pickedOf = { _, _ -> null }, publish = { id, views -> published += id to views })
         factory.onDataSetChanged()
         assertEquals(1, published.size)
@@ -229,6 +233,52 @@ class WidgetQaTest {
         }
         // The rows: «Завтра» over Thursday's one class, then the later days.
         assertEquals(TodayPlan.list(week, evening, zone)?.rows?.size, factory.count)
+    }
+
+    // The same classes with course dates through Saturday 21 November, and the session after them.
+    private val dated = week.copy(lessons = week.lessons.map { it.copy(from = monday - 77, until = monday + 5) })
+    private fun item(day: Long, time: String, subject: String, consult: Boolean = false) =
+        ExamItem(ExamKind.EXAM, subject, day, time.minutes(), "ФИТ · 116 а", consult)
+    private val session = ExamPlan(Timetable.at(monday, 9 * 60, zone), listOf(
+        item(wednesday + 6, "15:00", "Психология", consult = true), item(wednesday + 7, "08:30", "Психология"),
+        item(wednesday + 8, "11:00", "Введение в информационную безопасность и защиту данных"), item(wednesday + 12, "17:00", "Политология")))
+
+    @Test
+    fun onceTheTermsClassesAreOverItShowsOnlyTheSessionAndThenSaysSo() {
+        // Tuesday 24 November, the day of the consultation: no classes from the dated week, only the session ahead.
+        val tuesday = Timetable.at(wednesday + 6, 12 * 60, zone)
+        listOf(false, true).forEach { dark ->
+            render(if (dark) "session-dark" else "session-light", dated, tuesday, dark = dark, exams = session) { view, rows ->
+                assertEquals(words().getString(R.string.widget_session), view.text(R.id.widget_title))
+                assertFalse(view.shown(R.id.widget_previous)); assertFalse(view.shown(R.id.widget_next))
+                assertFalse(view.shown(R.id.widget_note))
+                assertEquals(listOf("Психология", "Психология", "Введение в информационную безопасность и защиту данных", "Политология"), rows.subjects())
+                // Drawn like a class: today's heading first, then time, subject, «place · kind»; nothing under way yet.
+                assertEquals("Сегодня", rows[0].text(R.id.widget_day))
+                assertEquals("15:00", rows[1].text(R.id.widget_start))
+                assertEquals("ФИТ · 116 а · консультация", rows[1].text(R.id.widget_detail))
+                assertFalse(rows[1].shown(R.id.widget_now))
+                assertEquals(4, rows.count { it.findViewById<TextView>(R.id.widget_day) != null })
+            }
+        }
+        render("session-narrow", dated, tuesday, exams = session, widthDp = 220, heightDp = HOME)
+        render("session-pin", dated, tuesday, exams = session, hidden = true) { _, rows ->
+            assertEquals(listOf("Консультация", "Экзамен", "Экзамен", "Экзамен"), rows.subjects())
+            assertTrue(rows.mapNotNull { it.findViewById<View>(R.id.widget_detail) }.none { it.visibility == View.VISIBLE })
+        }
+        // After the last exam: no rows, and the widget says it plainly.
+        val after = Timetable.at(wednesday + 20, 12 * 60, zone)
+        listOf(false, true).forEach { dark ->
+            render(if (dark) "break-dark" else "break-light", dated, after, dark = dark, exams = session) { view, rows ->
+                assertEquals(words().getString(R.string.term_break), view.text(R.id.widget_note))
+                assertTrue(rows.isEmpty())
+                assertFalse(view.shown(R.id.widget_next))
+            }
+        }
+        // Still within the course dates: the classes as before.
+        render("term-end", dated, Timetable.at(wednesday, 10 * 60 + 20, zone), exams = session) { _, rows ->
+            assertTrue(rows.subjects().contains("Английский язык"))
+        }
     }
 
     private companion object {

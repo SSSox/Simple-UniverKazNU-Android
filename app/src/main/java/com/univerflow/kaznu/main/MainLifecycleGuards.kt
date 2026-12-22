@@ -77,6 +77,16 @@ internal class PendingLinkReturn {
 /** [PEND]: the renderer is being recovered; the link is kept and handed back again once the page is up. */
 internal enum class LinkReturnAction { IGNORE, LOAD_MAIN, ROUTE, PEND }
 
+/** When the window must be secure (no screenshots, no recent-apps picture) whatever else is on screen. */
+internal object WindowSecurity {
+    /**
+     * The PIN pad (being set up, changed, removed or asked for), a locked app, saved data on screen, or a PIN-protected
+     * app that is not in front. A PIN-protected app in front and unlocked shows the site, which the student may capture.
+     */
+    fun forced(pinShown: Boolean, locked: Boolean, lockEnabled: Boolean, inForeground: Boolean, savedDataShown: Boolean) =
+        pinShown || locked || (lockEnabled && !inForeground) || savedDataShown
+}
+
 /**
  * Availability and routing guards for asynchronous main-screen callbacks ([captureNewWindow], [linkReturned],
  * document viewer navigation) so late callbacks never touch a destroyed, locked or unavailable Activity/WebView
@@ -134,5 +144,21 @@ internal object MainNavigationGate {
             !LinkPolicy.handBack(url)) return LinkReturnAction.IGNORE
         if (rendererUnavailable) return LinkReturnAction.PEND
         return if (loadsInMainWebView(url)) LinkReturnAction.LOAD_MAIN else LinkReturnAction.ROUTE
+    }
+}
+
+/** What the screen does once a credentials save ends. */
+internal enum class AfterSave { NOTHING, RECREATE, RESUME_DOCUMENT, RESUME_PAGE }
+
+internal object SaveEnd {
+    /**
+     * A sign-out or an interrupted clear that started meanwhile owns the session: nothing resumes beside it. Otherwise a
+     * lost renderer rebuilds the screen, and the document viewer or the page automation picks up again.
+     */
+    fun next(sessionChanging: Boolean, clearPending: Boolean, rendererUnavailable: Boolean, documentOpen: Boolean) = when {
+        sessionChanging || clearPending -> AfterSave.NOTHING
+        rendererUnavailable -> AfterSave.RECREATE
+        documentOpen -> AfterSave.RESUME_DOCUMENT
+        else -> AfterSave.RESUME_PAGE
     }
 }

@@ -48,6 +48,40 @@ class LockVaultTest {
     @Before fun before() = clean()
     @After fun after() = clean()
 
+    @Test fun erasingTheAccountAlsoEmptiesTheSitesNotices() = runBlocking {
+        val repository = repository()
+        repository.saveCredentials(account)
+        repository.setNotices(listOf(com.univerflow.kaznu.domain.SiteNotice("qa", com.univerflow.kaznu.domain.NoticeKind.entries.first(),
+            "Fixture notice", "https://univer.kaznu.kz/student/")))
+        assertEquals(1, AppPreferences(context, prefsName).notices.size)
+        repository.deleteCredentials()
+        assertTrue("notices go with the account, inside the resumable erase", AppPreferences(context, prefsName).notices.isEmpty())
+        assertFalse(AppPreferences(context, prefsName).accountErasePending)
+    }
+
+    /** A sign-out whose records would not all go leaves its mark; the next account must outlive the restart that reads it. */
+    @Test fun anAccountSavedAfterAnUnfinishedSignOutIsNotErasedAtTheNextStart() = runBlocking {
+        val first = repository()
+        first.saveCredentials(account)
+        first.enableLock(account, "493827".toCharArray())
+        AppPreferences(context, prefsName).beginAccountErase() // the process ended, or a step failed, right here
+        first.saveCredentials(Credentials("other-user", "other-pass"))
+        assertFalse(AppPreferences(context, prefsName).accountErasePending)
+        assertFalse("The old account's lock went with it", lockVault().exists())
+        assertEquals("other-user", repository().load().credentials?.login)
+    }
+
+    @Test fun anInterruptedSignOutIsFinishedAtTheNextStart() = runBlocking {
+        repository().run { saveCredentials(account); enableLock(account, "493827".toCharArray()); beginAccountErase() }
+        val loaded = repository().load()
+        assertNull(loaded.credentials)
+        assertFalse(loaded.lock.enabled)
+        assertTrue("The site session is still to be wiped", loaded.sessionClearPending)
+        assertTrue(loaded.paused)
+        assertFalse(lockVault().exists())
+        assertFalse(AppPreferences(context, prefsName).accountErasePending)
+    }
+
     @Test fun protectedRecordOpensOnlyWithThePinAndHoldsNoPlainText() {
         val vault = lockVault()
         vault.create(account, "493827".toCharArray())

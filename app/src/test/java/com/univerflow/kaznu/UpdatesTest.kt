@@ -4,6 +4,9 @@ import com.univerflow.kaznu.domain.Updates
 import com.univerflow.kaznu.update.UpdateClient
 import com.univerflow.kaznu.update.UpdatePackage
 import com.univerflow.kaznu.update.attemptFile
+import com.univerflow.kaznu.update.InstallAnswer
+import com.univerflow.kaznu.update.installAnswer
+import android.content.pm.PackageInstaller
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -44,6 +47,22 @@ class UpdatesTest {
         assertFalse(Updates.newer("2.4", "unknown"))
     }
 
+    @Test fun signedOrEmptyVersionPartsAreNotNumbers() {
+        assertFalse(Updates.newer("2.+9", "2.6"))
+        assertFalse(Updates.newer("2.6.-1", "2.5"))
+        assertFalse(Updates.newer("2..7", "2.6"))
+        assertTrue(Updates.newer("2.7", "2.6.0"))
+    }
+
+    @Test fun theInstallerAnswerCountsOnlyForTheSessionInProgress() {
+        assertEquals(InstallAnswer.IGNORE, installAnswer(7, 6, PackageInstaller.STATUS_SUCCESS, false))
+        assertEquals(InstallAnswer.IGNORE, installAnswer(-1, 6, PackageInstaller.STATUS_FAILURE, false))
+        assertEquals(InstallAnswer.CONFIRM, installAnswer(7, 7, PackageInstaller.STATUS_PENDING_USER_ACTION, true))
+        assertEquals(InstallAnswer.FAILED, installAnswer(7, 7, PackageInstaller.STATUS_PENDING_USER_ACTION, false))
+        assertEquals(InstallAnswer.DONE, installAnswer(7, 7, PackageInstaller.STATUS_SUCCESS, false))
+        assertEquals(InstallAnswer.FAILED, installAnswer(7, 7, PackageInstaller.STATUS_FAILURE, false))
+    }
+
     @Test fun theVersionComesOnlyFromThisRepositorysReleaseTag() {
         assertEquals("2.3.1", Updates.version("$repository/releases/tag/v2.3.1"))
         assertNull("no release yet", Updates.version("$repository/releases"))
@@ -58,6 +77,9 @@ class UpdatesTest {
         assertFalse(Updates.allowedHost("http://github.com/x"))
         assertFalse(Updates.allowedHost("https://github.com.evil.test/x"))
         assertFalse(Updates.allowedHost("https://evilgithubusercontent.com/x"))
+        assertTrue(Updates.allowedHost("https://objects.githubusercontent.com/file"))
+        assertFalse("raw files and gists are not release files", Updates.allowedHost("https://raw.githubusercontent.com/x/y/main/a.apk"))
+        assertFalse(Updates.allowedHost("https://gist.githubusercontent.com/x"))
         assertFalse(Updates.allowedHost("https://user@github.com/x"))
         assertFalse(Updates.allowedHost("https://github.com:8443/x"))
     }
@@ -68,6 +90,9 @@ class UpdatesTest {
         assertEquals(hash.lowercase(), Updates.checksum(hash))
         assertNull(Updates.checksum("not a hash"))
         assertNull(Updates.checksum(""))
+        assertEquals(hash.lowercase(), Updates.checksum("$hash *Simple-UniverKazNU.apk"))
+        assertNull("a hash of another file", Updates.checksum("$hash  Other.apk\n"))
+        assertNull("two lines", Updates.checksum("$hash  Simple-UniverKazNU.apk\n$hash  Other.apk"))
     }
 
     @Test fun everyLaunchChecksAndALaterReturnChecksAfterHalfAnHour() {

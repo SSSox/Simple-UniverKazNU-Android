@@ -278,8 +278,8 @@ class WindowsParityQaTest {
                 bridge = ShortcutBridge(web, channel!!) { received.add(it) }
             }
             load(news, "/news/student", "home")
-            // Fixed tiles (4 study routes, Moodle, Е-услуги) and the two pins, in order, with tab icons.
-            assertEquals("8", eval("document.querySelectorAll('.univer-app-quick>.univer-app-tile').length"))
+            // The study set's 11 fixed tiles (default since 11 Dec 2026, Shortcuts.STUDY_TILES) and the two pins, with tab icons.
+            assertEquals("13", eval("document.querySelectorAll('.univer-app-quick>.univer-app-tile').length"))
             assertEquals("3", eval("document.querySelectorAll('#l3 a.univer-app-tab-icon').length"))
             assertEquals("true", eval("!!document.getElementById('univer-style')&&getComputedStyle(document.body).fontFamily.indexOf('Roboto')>=0"))
             overflow("home"); capture("parity-home-412")

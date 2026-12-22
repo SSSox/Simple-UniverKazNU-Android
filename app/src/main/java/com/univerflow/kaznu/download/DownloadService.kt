@@ -26,6 +26,7 @@ import com.univerflow.kaznu.domain.DownloadKeys
 import com.univerflow.kaznu.domain.DownloadRecord
 import com.univerflow.kaznu.domain.DownloadState
 import com.univerflow.kaznu.ui.FileActions
+import com.univerflow.kaznu.ui.StudentNotification
 import com.univerflow.kaznu.ui.FileViewerActivity
 import com.univerflow.kaznu.web.DownloadAccessDenied
 import com.univerflow.kaznu.web.DownloadFileNames
@@ -96,7 +97,20 @@ class DownloadService : Service() {
         // Read first: the first foreground notification already uses the app's language.
         intent?.getStringExtra("language")?.let { language = AppLanguage.fromCode(it) }
         // Android ends the app if a service started for the foreground stops without entering it, even to refuse the work.
-        enterForeground()
+        if (!enterForeground()) {
+            // The file never starts: the list and the page say so instead of the tap doing nothing.
+            val refusedUrl = intent?.getStringExtra("url")
+            if (SingleSignOnPolicy.downloadAllowed(refusedUrl) && intent?.getIntExtra("epoch", -1) == epoch) {
+                val recordId = intent.getStringExtra("id") ?: UUID.randomUUID().toString()
+                val now = System.currentTimeMillis()
+                history.upsert(DownloadRecord(recordId, started = now, state = DownloadState.FAILED,
+                    failure = DownloadFailure.INTERRUPTED, finished = now,
+                    source = intent.getStringExtra("source").orEmpty().take(200), key = DownloadKeys.of(refusedUrl!!)))
+                publishEvent(failureMessage(DownloadFailure.INTERRUPTED), recordId = recordId, batch = intent.getStringExtra("batch")?.takeIf { it.length <= 64 })
+            }
+            if (transfers.isEmpty()) stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
         val url = intent?.getStringExtra("url")
         if (!SingleSignOnPolicy.downloadAllowed(url) || intent?.getIntExtra("epoch", -1) != epoch) {
             if (transfers.isEmpty()) leaveForeground(startId)
@@ -123,11 +137,20 @@ class DownloadService : Service() {
         if (transfers.isEmpty()) stopSelfResult(startId)
     }
 
-    private fun enterForeground() {
-        if (foreground) return
-        ServiceCompat.startForeground(this, ACTIVE_NOTIFICATION, notification(R.string.download_preparing).build(),
-            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0)
+    /** False when Android refuses the foreground (a start it no longer allows from the background, a used-up quota). */
+    private fun enterForeground(): Boolean {
+        if (foreground) return true
+        try {
+            ServiceCompat.startForeground(this, ACTIVE_NOTIFICATION, notification(R.string.download_preparing).build(),
+                if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0)
+        } catch (refused: RuntimeException) {
+            // ForegroundServiceStartNotAllowedException (Android 12+) and the dataSync time limit (Android 15+) arrive as
+            // runtime exceptions: the work is not started and the service ends instead of taking the app down.
+            if (refused is SecurityException) throw refused
+            return false
+        }
         foreground = true
+        return true
     }
 
     private fun leaveForeground(startId: Int) {
@@ -154,7 +177,10 @@ class DownloadService : Service() {
                     else withContext(Dispatchers.IO) { transfer(request, recordId, connection) }
                 }
             } catch (cancelled: CancellationException) {
-                history.update(recordId) { it.copy(state = DownloadState.CANCELED, finished = System.currentTimeMillis()) }
+                // Stopped by Android (the foreground time limit) rather than by the student: retrying it makes sense.
+                history.update(recordId) { if (closing && request.epoch == epoch) it.copy(state = DownloadState.FAILED,
+                    failure = DownloadFailure.INTERRUPTED, finished = System.currentTimeMillis())
+                    else it.copy(state = DownloadState.CANCELED, finished = System.currentTimeMillis()) }
                 throw cancelled
             } catch (failure: Exception) {
                 // A cancel that closed a stalled connection ends the call with an I/O error, not a CancellationException.
@@ -196,6 +222,8 @@ class DownloadService : Service() {
             val mime = identity.mime
             if (!request.again && alreadySaved(request, recordId, filename, metadata.length)) return@use
             history.update(recordId) { it.copy(fileName = filename, mime = mime, total = metadata.length) }
+            // With a PIN the file's name (often a course or topic) stays off the notification, as other details do.
+            val hidden = StudentNotification.pinProtected(this@DownloadService)
             var lastNotice = 0L
             var lastRecord = 0L
             var written = 0L
@@ -209,7 +237,7 @@ class DownloadService : Service() {
                     }
                     if (now - lastNotice >= 750) {
                         lastNotice = now
-                        notify(ACTIVE_NOTIFICATION, notification(R.string.download_started).setContentText(filename).setProgress(100,
+                        notify(ACTIVE_NOTIFICATION, notification(R.string.download_started).apply { if (!hidden) setContentText(filename) }.setProgress(100,
                             if (length > 0) ((bytes.toDouble() / length) * 100).toInt().coerceIn(0, 100) else 0, length <= 0).build())
                     }
                 }
@@ -220,6 +248,10 @@ class DownloadService : Service() {
                 val uri = target.publish(final.name, final.mime)
                 val place = FileActions.place(this@DownloadService, uri)
                 withContext(Dispatchers.Main) {
+                    // A sign-out between the last check and publishing: the file it asked to cancel does not stay behind.
+                    if (request.epoch != epoch) withContext(NonCancellable + Dispatchers.IO) {
+                        runCatching { contentResolver.delete(uri, null, null) }
+                    }
                     if (request.epoch == epoch) {
                         history.update(recordId) { it.copy(state = DownloadState.COMPLETED, uri = uri.toString(), fileName = final.name, mime = final.mime, place = place,
                             received = written, total = written, finished = System.currentTimeMillis()) }
@@ -263,7 +295,8 @@ class DownloadService : Service() {
             is DownloadNeedsLogin -> DownloadFailure.LOGIN
             is DownloadAccessDenied -> DownloadFailure.ACCESS_DENIED
             is DownloadTooLarge -> DownloadFailure.TOO_LARGE
-            else -> DownloadFailure.NETWORK
+            // The connection closed because Android stopped the service: an interruption, not a network fault.
+            else -> if (closing) DownloadFailure.INTERRUPTED else DownloadFailure.NETWORK
         }
         val canceled = request.epoch != epoch
         // One sign-in for a whole «Скачать все»: the batch's later refusals leave no record or message.
@@ -287,10 +320,17 @@ class DownloadService : Service() {
     private fun completed(filename: String, recordId: String) {
         val open = FileViewerActivity.intent(this, recordId, language).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pending = PendingIntent.getActivity(this, ++notificationId, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        notify(++notificationId, notification(R.string.download_complete).setContentTitle(filename)
-            .setOngoing(false).setAutoCancel(true).setContentIntent(pending).build())
+        val builder = notification(R.string.download_complete)
+        if (!StudentNotification.pinProtected(this)) builder.setContentTitle(filename)
+        notify(++notificationId, builder.setOngoing(false).setAutoCancel(true).setContentIntent(pending).build())
     }
-    override fun onTimeout(startId: Int, fgsType: Int) { cancelTransfers(); stopSelf() }
+    /** Android 15+ ends a dataSync service's time: leave the foreground and stop within the few seconds it allows. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        cancelTransfers()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        foreground = false
+        stopSelf()
+    }
     private fun cancelTransfers() {
         closing = true
         scope.cancel()

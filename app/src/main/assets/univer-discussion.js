@@ -325,11 +325,11 @@
         if (signal) {
             if (signal.aborted) cancel(); else signal.addEventListener('abort', cancel);
         }
-        return fetch(path, {credentials:'same-origin', cache:'no-store', signal:abort.signal}).then(function (response) {
+        return fetch(path, {credentials:'same-origin', cache:'no-store', redirect:'error', signal:abort.signal}).then(function (response) {
             var url = new URL(response.url || path, location.href);
             // A login page, Univer's 213 "sign in" answer or any redirect is not data: the discipline is reported as not checked.
             if (response.status !== 200 || url.origin !== location.origin || !/^\/student\/discussion\//.test(url.pathname)) throw new Error('unexpected page');
-            return response.text();
+            return dom.boundedText(response, 4 * 1024 * 1024);
         }).then(function (html) {
             var doc = new DOMParser().parseFromString(html, 'text/html');
             if (doc.querySelector('#login_frm') || !doc.querySelector('table.mt')) throw new Error('not a course page');
@@ -686,10 +686,21 @@
         if (value.length <= 420) return [details];
         details.dataset.folded = 'true';
         var more = el('button', 'univer-app-task-more', text().more); more.type = 'button'; more.setAttribute('aria-expanded', 'false');
-        more.addEventListener('click', function () {
-            var folded = details.dataset.folded === 'true';
-            var change = function () { details.dataset.folded = String(!folded); setText(more, folded ? text().less : text().more); more.setAttribute('aria-expanded', String(folded)); };
-            window.__univerMobileV1 ? window.__univerMobileV1.mutate(change) : change();
+        var closing = null, short = 0;
+        var write = function (change) { window.__univerMobileV1 ? window.__univerMobileV1.mutate(change) : change(); };
+        more.addEventListener('click', function (event) {
+            var folded = details.dataset.folded === 'true', open = folded || !!closing, motion = event.detail > 0 ? window.__univerMotionUI : null;
+            var before = details.getBoundingClientRect().height, name = function () { setText(more, open ? text().less : text().more); more.setAttribute('aria-expanded', String(open)); };
+            var fold = function () { details.dataset.folded = String(!open); };
+            if (open) {
+                if (folded) short = before;
+                closing = null; motion?.stop(details); write(function () { name(); fold(); }); motion?.resize(details, before);
+                return;
+            }
+            // The whole text stays until the edge has closed over it.
+            var run = closing = {}, done = function () { if (closing !== run) return; closing = null; write(fold); };
+            write(name);
+            if (motion?.shut && short > 0) motion.shut(details, short, done, {follow:details}); else done();
         });
         return [details, more];
     }

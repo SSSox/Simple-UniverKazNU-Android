@@ -12,6 +12,7 @@
         <menu>
             <group android:id="@+id/nav_study" android:checkableBehavior="single">
                 <item android:id="@+id/nav_schedule" android:icon="@drawable/ic_calendar" android:title="@string/nav_schedule" />
+                <item android:id="@+id/nav_exams" android:icon="@drawable/ic_exams" android:title="@string/nav_exams" />
                 <item android:id="@+id/nav_journal" android:icon="@drawable/ic_grades" android:title="@string/nav_journal" />
                 <item android:id="@+id/nav_grade_dates" android:icon="@drawable/ic_calendar" android:title="@string/nav_grade_dates" android:checkable="false" />
                 <item android:id="@+id/nav_attestation" android:icon="@drawable/ic_attestation" android:title="@string/nav_attestation" />

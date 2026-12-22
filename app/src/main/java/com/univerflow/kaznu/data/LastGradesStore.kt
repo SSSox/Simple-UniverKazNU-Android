@@ -21,8 +21,7 @@ class LastGradesStore(private val path: File) {
 
     /** Null when nothing is saved, or the file is too large, torn or out of shape. */
     @Synchronized fun read(): LastGrades? = runCatching {
-        if (path.length() > MAX_SIZE) return null
-        val bytes = path.readBytes()
+        val bytes = path.readAtMost(MAX_SIZE) ?: return null
         PageJson.map(bytes.toString(Charsets.UTF_8), "", MAX_SIZE, maxDepth = 3)?.let(LastGrades::restore)
     }.getOrNull()
 
@@ -32,7 +31,7 @@ class LastGradesStore(private val path: File) {
         val bytes = json(grades).toString().toByteArray(Charsets.UTF_8)
         if (bytes.size > MAX_SIZE) return false
         return try {
-            temp.writeBytes(bytes)
+            temp.writeDurably(bytes)
             // rename(2) replaces the old file in one step.
             temp.renameTo(path)
         } catch (_: Exception) {
@@ -40,6 +39,9 @@ class LastGradesStore(private val path: File) {
             false
         }
     }
+
+    /** Writes [change] of what is saved now in one step, so a reading in between cannot be lost. */
+    @Synchronized fun update(since: Int, change: (LastGrades?) -> LastGrades): Boolean = write(change(read()), since)
 
     @Synchronized fun erase() {
         generation++
@@ -50,7 +52,11 @@ class LastGradesStore(private val path: File) {
     private fun json(grades: LastGrades) = JSONObject().put("v", 1).put("term", grades.termKey).put("lang", grades.language)
         .put("saved", grades.saved).put("rows", JSONArray(grades.rows.map {
             JSONObject().put("course", it.course).put("label", it.label).put("value", it.value).put("max", it.max)
-        }))
+        })).apply {
+            if (grades.finals.isNotEmpty()) put("finals", JSONArray(grades.finals.map { (course, f) ->
+                JSONObject().put("course", course).put("exam", f.exam).put("total", f.total).put("letter", f.letter)
+            }))
+        }
 
     companion object {
         private const val NAME = "last-grades.json"

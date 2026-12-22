@@ -185,7 +185,9 @@ object PreviewHtml {
         ".paper pre{margin:0 0 8px;padding:10px 12px;overflow:auto;background:var(--head);border-radius:8px;white-space:pre-wrap;" +
         "font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}" +
         ".paper hr{border:0;border-top:1px solid var(--line);margin:12px 0}.paper dt{font-weight:600}.paper dd{margin:0 0 8px 20px}" +
-        ".paper .alt{color:var(--muted);font-style:italic}.paper summary{cursor:pointer}"
+        ".paper .alt{color:var(--muted);font-style:italic}.paper summary{cursor:pointer}" +
+        // A phone's column is too narrow for lines stretched to both edges: the words end up far apart.
+        "@media screen and (max-width:600px){.paper [style*=\"text-align:justify\"]{text-align:start!important}}"
     private const val SHEET_CSS = "body{padding:12px 8px}" +
         ".sheets{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.sheets a{display:inline-block;padding:8px 14px;border-radius:18px;" +
         "background:var(--chip);color:var(--ink);text-decoration:none;font-size:14px;line-height:1.25}" +

@@ -108,7 +108,7 @@ class SettingsForms(private val activity: AppCompatActivity, private val model: 
     /** Re-labels the open sheet after a state change. */
     fun refresh() { sheetForm?.let { update(it, first = false) } }
 
-    fun dismiss() { sheet?.dismiss() }
+    fun dismiss() { sheet?.dismiss(); firstForm?.password?.text?.clear() }
 
     /** A failure of the open sheet's last action, shown inside it. */
     fun sheetError(id: Int) { sheetForm?.let { feedback(it, id) } }
@@ -127,9 +127,10 @@ class SettingsForms(private val activity: AppCompatActivity, private val model: 
             view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, missingBottomInset(needed, applied))
             insets
         }
+        // Secure before the first frame: added in the show listener, the sheet's first frames could still be captured.
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         dialog.setContentView(form.root)
         dialog.setOnShowListener {
-            dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
             dialog.behavior.skipCollapsed = true
         }
@@ -256,7 +257,8 @@ class SettingsForms(private val activity: AppCompatActivity, private val model: 
             when {
                 !checked -> lock.removeBiometric()
                 !BiometricUi.available(activity) -> { host.message(R.string.bio_unavailable); updateSecurity(form, first = false) }
-                else -> lock.enrollBiometric { updateSecurity(form, first = false) }
+                // The prompt answers later: a sheet closed (or replaced) meanwhile has no switch to update.
+                else -> lock.enrollBiometric { if (form === sheetForm && !activity.isDestroyed) updateSecurity(form, first = false) }
             }
         }
     }

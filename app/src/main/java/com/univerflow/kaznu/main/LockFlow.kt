@@ -1,5 +1,6 @@
 package com.univerflow.kaznu.main
 
+import com.univerflow.kaznu.data.CipherKey
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -10,6 +11,7 @@ import com.univerflow.kaznu.R
 import com.univerflow.kaznu.UniverViewModel
 import com.univerflow.kaznu.domain.UnlockResult
 import com.univerflow.kaznu.ui.BiometricUi
+import com.univerflow.kaznu.ui.AppLockSession
 import com.univerflow.kaznu.ui.LockUi
 import com.univerflow.kaznu.ui.attempt
 import com.univerflow.kaznu.ui.launchCatching
@@ -68,7 +70,8 @@ class LockFlow(private val activity: AppCompatActivity, private val model: Unive
     fun save(outState: Bundle) { outState.putBoolean(OFFER_SHOWN, offerShown) }
 
     /** The window is secure (no screenshots, no recent-apps picture) wherever an account or a PIN could show. */
-    fun forceSecure() = lockUi.isShowing || (model.state.value.lock.enabled && !inForeground) || host.savedDataShown
+    fun forceSecure() = WindowSecurity.forced(pinShown = lockUi.isShowing, locked = model.state.value.locked || AppLockSession.locked,
+        lockEnabled = model.state.value.lock.enabled, inForeground = inForeground, savedDataShown = host.savedDataShown)
 
     fun applyWindowSecurity() {
         val state = model.state.value
@@ -130,10 +133,10 @@ class LockFlow(private val activity: AppCompatActivity, private val model: Unive
                 biometricPrompting = false; return@launch
             }
             if (cipher == null) { biometricPrompting = false; host.message(R.string.bio_changed); return@launch }
-            BiometricUi.prompt(activity, cipher, host.text(R.string.bio_prompt_title), host.text(R.string.bio_prompt_subtitle), host.text(R.string.bio_use_pin),
+            BiometricUi.prompt(activity, CipherKey.of(cipher), host.text(R.string.bio_prompt_title), host.text(R.string.bio_prompt_subtitle), host.text(R.string.bio_use_pin),
                 onSuccess = { opened ->
                     activity.lifecycleScope.launch {
-                        val result = try { model.unlockWithBiometric(opened) } catch (cancelled: CancellationException) { biometricPrompting = false; throw cancelled }
+                        val result = try { model.unlockWithBiometric(CipherKey(opened)) } catch (cancelled: CancellationException) { biometricPrompting = false; throw cancelled }
                         catch (_: Exception) { UnlockResult.Unavailable }
                         biometricPrompting = false
                         if (activity.isFinishing || activity.isDestroyed) return@launch
@@ -191,20 +194,27 @@ class LockFlow(private val activity: AppCompatActivity, private val model: Unive
 
     /** Asks for the fingerprint or face that will open the PIN-protected key; [done] runs whatever the outcome. */
     fun enrollBiometric(done: () -> Unit) {
+        // One enrolment at a time: a second tap would make a new biometric key while the first prompt still uses the old.
+        if (biometricEnrolling) { done(); return }
+        biometricEnrolling = true
+        val finish = { biometricEnrolling = false; done() }
         activity.lifecycleScope.launch {
-            val cipher = attempt<javax.crypto.Cipher?>(null) { model.biometricEnrollCipher() }
-                ?: run { host.message(R.string.bio_unavailable); done(); return@launch }
-            BiometricUi.prompt(activity, cipher, host.text(R.string.bio_prompt_title), host.text(R.string.bio_prompt_enroll_subtitle), host.text(R.string.cancel),
+            val cipher = attempt<com.univerflow.kaznu.domain.BiometricKey?>(null) { model.biometricEnrollCipher() }
+                ?: run { host.message(R.string.bio_unavailable); finish(); return@launch }
+            if (activity.isFinishing || activity.isDestroyed) { finish(); return@launch }
+            BiometricUi.prompt(activity, CipherKey.of(cipher), host.text(R.string.bio_prompt_title), host.text(R.string.bio_prompt_enroll_subtitle), host.text(R.string.cancel),
                 onSuccess = { ready ->
                     activity.lifecycleScope.launch {
-                        val enrolled = attempt(false) { model.finishBiometric(ready); true }
+                        val enrolled = attempt(false) { model.finishBiometric(CipherKey(ready)); true }
                         host.message(if (enrolled) R.string.bio_enabled_msg else R.string.storage_error)
-                        done()
+                        finish()
                     }
                 },
-                onFailure = { done() })
+                onFailure = { finish() })
         }
     }
+
+    private var biometricEnrolling = false
 
     fun removeBiometric() { activity.launchCatching({ host.message(R.string.storage_error) }) { model.removeBiometric() } }
 

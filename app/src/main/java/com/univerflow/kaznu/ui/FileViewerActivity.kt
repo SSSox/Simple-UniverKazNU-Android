@@ -23,6 +23,7 @@ import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.univerflow.kaznu.R
+import com.univerflow.kaznu.web.SitePolicy
 import com.univerflow.kaznu.domain.AppLanguage
 import com.univerflow.kaznu.data.AppPreferences
 import com.univerflow.kaznu.data.DownloadRepository
@@ -576,7 +577,7 @@ class FileViewerActivity : AppCompatActivity() {
         if (request.isForMainFrame && request.hasGesture()) {
             if (url.scheme == "https" && url.host == FILES_HOST)
                 TABLE_PATH.matchEntire(url.path.orEmpty())?.let { match -> runOnUiThread { openTable(match.groupValues[1].toInt()) } }
-            else if (url.scheme in setOf("http", "https", "mailto")) runOnUiThread { openLink(url) }
+            else if (url.scheme in setOf("http", "https", "mailto") && SitePolicy.external(url.toString())) runOnUiThread { openLink(url) }
         }
         return true
     }
@@ -646,7 +647,8 @@ class FileViewerActivity : AppCompatActivity() {
         private const val EXTRA_LANGUAGE = "language"
         private const val EXTRA_QUERY = "query"
         private const val FILES_HOST = "univer-files.local"
-        private const val MEDIA_FOLDER = "viewer-media"
+        /** Pictures taken out of open documents; also erased at sign-out. */
+        const val MEDIA_FOLDER = "viewer-media"
         private const val STALE_MEDIA = 6 * 60 * 60 * 1000L
         private val WORD_VIEW = setOf("doc", "dot", "docx", "docm", "dotx", "dotm", "rtf")
         private val SHEET_VIEW = setOf("xls", "xlt", "xlsx", "xlsm", "xltx", "xltm")

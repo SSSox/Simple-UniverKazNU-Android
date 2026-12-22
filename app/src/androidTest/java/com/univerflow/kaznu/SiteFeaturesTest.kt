@@ -154,13 +154,19 @@ class SiteFeaturesTest {
         // Each toggle redraws its course summary, so query the next collapsed one after every click.
         eval("for(var i=0;i<2;i++)document.querySelector('.univer-app-attendance-details-toggle[aria-expanded=false]').click()")
         assertEquals("\"Лекция\"", eval("document.querySelector('.univer-app-lesson-label strong').textContent"))
+        // Since 11 Dec the date tables sit folded behind «Таблицы по датам»; open them so only the filters hide tables.
+        eval("document.querySelectorAll('.univer-app-attendance-dates-toggle[aria-expanded=false]').forEach(function(b){b.click();})")
         fun visible(id: String) = eval("!document.getElementById('$id').closest('[hidden]')")
+        fun course(name: String) = eval("Array.from(document.querySelectorAll('.univer-app-attendance-courses button')).find(b=>b.textContent==='$name').click()")
+        // Without a course only the summary shows; the filter belongs to the open course.
+        assertEquals("false", visible("lecture")); assertEquals("false", visible("psychology"))
+        course("Социология")
         eval("document.querySelector('.univer-app-attendance-filters button[data-kind=lecture]').click()")
-        assertEquals("true", visible("lecture")); assertEquals("false", visible("seminar")); assertEquals("true", visible("psychology"))
+        assertEquals("true", visible("lecture")); assertEquals("false", visible("seminar")); assertEquals("false", visible("psychology"))
         assertEquals("Matrices keep their cells", "true", eval("window.shape()===window.before"))
-        eval("Array.from(document.querySelectorAll('.univer-app-attendance-courses button')).find(b=>b.textContent==='Психология').click()")
+        course("Психология")
         assertEquals("false", visible("lecture")); assertEquals("true", visible("psychology"))
-        eval("document.querySelector('.univer-app-attendance-courses button[data-course=all]').click()")
+        course("Социология")
         eval("document.querySelector('.univer-app-attendance-filters button[data-kind=all]').click()")
         assertEquals("true", visible("seminar"))
         waitFor("Course title links to its materials", "document.querySelector('a.univer-app-attendance-course[href=\"/student/umkd/77/2026/1\"]')")
@@ -183,6 +189,8 @@ class SiteFeaturesTest {
         // The app's style makes the chips one row that scrolls sideways; without it they wrap and nothing scrolls.
         eval("window.__univerStyleV1.apply(true)")
         waitFor("Course chips", "document.querySelectorAll('.univer-app-attendance-courses button').length===7")
+        // The journal opens as a summary; the chips stand over an open course.
+        eval("document.querySelector('.univer-app-attendance-overview-name').click()")
         waitFor("The row is wider than the phone", "(function(l){return l.scrollWidth>l.clientWidth+40;})(document.querySelector('.univer-app-attendance-course-list'))")
         eval("Array.from(document.querySelectorAll('.univer-app-attendance-courses button')).find(b=>b.textContent==='История Казахстана').click()")
         waitFor("A new choice is brought into sight", "document.querySelector('.univer-app-attendance-course-list').scrollLeft>0")

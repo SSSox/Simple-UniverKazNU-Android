@@ -62,4 +62,11 @@ class CalendarEventTest {
         assertEquals(false, of(message("interval" to 1))!!.partial)
         for (change in listOf("interval" to 3, "interval" to 0, "interval" to "2", "partial" to "yes", "partial" to 1)) assertNull(change.toString(), of(message(change)))
     }
+
+    @Test fun hiddenMarksNeverReachTheCalendar() {
+        val event = of(message("title" to "Право\u202Eкиж\u0007", "place" to "\u200Bауд. 101"))!!
+        assertEquals("Правокиж", event.title)
+        assertEquals("ауд. 101", event.place)
+        assertEquals("Ле;к\\,ция\\nдва", com.univerflow.kaznu.domain.ScheduleCalendar.escape("Ле\u202E;к,ция\u0000\nдва").replace("\\;", ";"))
+    }
 }

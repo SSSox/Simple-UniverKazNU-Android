@@ -14,9 +14,13 @@ import java.util.Locale
 object DiagnosticFile {
     const val MAX_LINE = 300
 
-    private val control = Regex("[\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]+")
+    private val control = Regex("[\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\p{Cf}]+")
     private val url = Regex("\\b(?:https?|file|ftp)://[^\\s\"'<>]+", RegexOption.IGNORE_CASE)
-    private val cookie = Regex("\\b(?:set-)?cookie\\s*[:=]\\s*\\S.*|[A-Za-z0-9_.\\-]*(?:session|token|auth|sid)[A-Za-z0-9_.\\-]*\\s*=\\s*[^;\\s]+", RegexOption.IGNORE_CASE)
+    // Other schemes carry their data in the address itself: only the scheme stays.
+    private val otherUri = Regex("\\b(content|data|mailto|intent|javascript|tel|sms):[^\\s\"'<>]+", RegexOption.IGNORE_CASE)
+    private val bearer = Regex("\\b(?:Bearer|Basic)\\s+[^\\s\"',;]+", RegexOption.IGNORE_CASE)
+    // «name=value», «name: value» and JSON's «"name": "value"» for names that hold secrets.
+    private val cookie = Regex("\\b(?:set-)?cookie\\s*[:=]\\s*\\S.*|[A-Za-z0-9_.\\-]*(?:session|token|auth|sid|jwt|csrf|xsrf|passw|secret|apikey|api_key)[A-Za-z0-9_.\\-]*[\"']?\\s*[:=]\\s*[\"']?[^;,\\s\"']+", RegexOption.IGNORE_CASE)
     private val mail = Regex("[\\p{L}\\p{N}._%+-]+@[\\p{L}\\p{N}.-]+\\.\\p{L}{2,}")
     private val phone = Regex("\\+?\\d[\\d\\s()\\-]{7,}\\d")
     private val number = Regex("\\d{6,}")
@@ -28,8 +32,11 @@ object DiagnosticFile {
     /** One line with nothing that could name the student. */
     fun clean(text: String): String {
         var line = control.replace(text, " ")
-        if (line.length > 4 * MAX_LINE) line = line.substring(0, 4 * MAX_LINE)
+        // A cut is made at a space, so no half of a token or number is left too short to be recognised.
+        if (line.length > 4 * MAX_LINE) line = line.substring(0, 4 * MAX_LINE).substringBeforeLast(' ', "")
         line = url.replace(line) { address(it.value) }
+        line = otherUri.replace(line) { it.groupValues[1].lowercase() + ":<hidden>" }
+        line = bearer.replace(line, "<hidden>")
         line = cookie.replace(line, "<hidden>")
         line = mail.replace(line, "<e-mail>")
         line = token.replace(line) { if (it.value.any(Char::isDigit) || it.value.length >= 32) "<token>" else it.value }

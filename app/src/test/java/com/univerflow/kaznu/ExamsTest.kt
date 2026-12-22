@@ -70,6 +70,19 @@ class ExamsTest {
         assertNull(ExamPlan.restore(map + ("items" to listOf(item("bad")))))
     }
 
+    @Test fun aConsultationIsKeptAndShownButNeverReminded() {
+        val parsed = ExamPlan.batch(mapOf("v" to 1, "kind" to "exam", "items" to listOf(
+            item("2026-12-14T15:00", "Алгебра") + ("consult" to true), item("2026-12-15T13:00"))), now, zone)!!
+        assertEquals(listOf(true, false), parsed.second.map { it.consult })
+        assertNull("consult is a flag", ExamPlan.batch(mapOf("v" to 1, "kind" to "exam", "items" to listOf(item("2026-12-15T13:00") + ("consult" to "yes"))), now, zone))
+        val saved = ExamPlan.restore(mapOf("v" to 1, "saved" to 1L, "items" to listOf(item("2026-12-14T15:00") + ("consult" to true), item("2026-12-15T13:00"))))!!
+        assertEquals("an old copy without the flag reads as exams", listOf(true, false), saved.items.map { it.consult })
+        val first = saved.next(now, zone, 30 * minute)!!
+        assertEquals("the evening before the exam, not before the consultation", at(12, 14, 19), first.at)
+        assertFalse(first.item.consult)
+        assertTrue(saved.due(at(12, 14, 19), now, zone, 30 * minute).none { it.item.consult })
+    }
+
     private fun plan(vararg starts: Pair<String, String>) = ExamPlan.restore(mapOf("v" to 1, "saved" to 1L,
         "items" to starts.map { item(it.first, it.second) }))!!
 

@@ -78,6 +78,9 @@ class PageClient(private val host: Host) : WebViewClient() {
     /** Until when (elapsed realtime) the online test's redirect may follow the student's tap; main thread only. */
     private var onlineTestUntil = 0L
 
+    /** A sign-out ends a pending «Онлайн тест» tap: the next account's redirect must not leave through it. */
+    fun sessionEnded() { onlineTestUntil = 0L }
+
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         // WebView omits shouldOverrideUrlLoading for POST: it must not send a form to another origin.
         if (request.isForMainFrame && !SitePolicy.trusted(request.url.toString()))

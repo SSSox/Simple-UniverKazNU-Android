@@ -30,8 +30,10 @@
     // The level the student (or a parent) aims at, chosen on the grades page: 'pass' (Удовлетворительно, 50 %), 'good'
     // (70 %) or 'top' (90 %); null is none. Kept in the site's localStorage, so it goes with the account on logout.
     var GOAL_KEY = 'univer.app.grade-goal.v1', GOALS = {pass:50, good:70, top:90}, aim = null, aimRead = false, aimHeard = [];
+    // Own keys only: 'constructor' or 'toString' must not pass for a goal.
+    function isGoal(name) { return typeof name === 'string' && Object.prototype.hasOwnProperty.call(GOALS, name); }
     function goal() {
-        if (!aimRead) { aimRead = true; try { var kept = localStorage.getItem(GOAL_KEY); if (GOALS[kept]) aim = kept; } catch (_) {} }
+        if (!aimRead) { aimRead = true; try { var kept = localStorage.getItem(GOAL_KEY); if (isGoal(kept)) aim = kept; } catch (_) {} }
         return aim;
     }
     window.__univerDomV1 = {
@@ -39,7 +41,7 @@
         goal: goal,
         /** Chooses the goal ('pass', 'good', 'top' or null) and tells every listener. */
         setGoal: function (name) {
-            var next = GOALS[name] ? name : null;
+            var next = isGoal(name) ? name : null;
             if (next === goal()) return;
             aim = next;
             try { if (aim) localStorage.setItem(GOAL_KEY, aim); else localStorage.removeItem(GOAL_KEY); } catch (_) {}
@@ -74,7 +76,7 @@
             var number = function (raw) { var text = String(raw ?? '').trim().replace(',', '.'); return /^-?\d+(?:\.\d+)?$/.test(text) ? Number(text) : NaN; };
             var points = number(value), top = number(max);
             if (!isFinite(points) || !(top > 0)) return null;
-            var percent = Math.max(0, Math.min(100, points / top * 100)), aimed = GOALS[goal] || null;
+            var percent = Math.max(0, Math.min(100, points / top * 100)), aimed = isGoal(goal) ? GOALS[goal] : null;
             var mark = aimed ? (percent < aimed ? aimed : undefined) : [50, 70, 90].find(function (at) { return percent < at; });
             return {
                 band: percent >= 90 ? 'top' : percent >= 70 ? 'good' : percent >= 50 ? 'pass' : 'low',

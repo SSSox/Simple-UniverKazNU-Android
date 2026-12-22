@@ -153,6 +153,36 @@ class UniverViewModelTest {
         observer.cancel()
     }
 
+    /** The session clear and the account's deletion mark are one write: no window where only the first is on disk. */
+    @Test fun removingTheAccountRecordsTheSessionClearAndTheDeletionInOneWrite() = runTest(dispatcher) {
+        val repository = FakeRepository()
+        val model = model(repository)
+        advanceUntilIdle()
+        model.save("fixture-user", "fixture-password")
+        repository.calls.clear()
+        model.endSession(delete = true)
+        assertEquals(listOf("mark", "delete"), repository.calls)
+        assertTrue(model.sessionClearPending)
+        model.endSession(delete = false)
+        assertEquals(listOf("mark", "delete", "begin"), repository.calls)
+    }
+
+    /** A record that would not go must not leave the student signed in: the session is still wiped and the password forgotten. */
+    @Test fun aSignOutWhoseRecordsCannotBeDeletedStillSignsOutAndReportsIt() = runTest(dispatcher) {
+        val repository = FakeRepository().apply { onDelete = { throw java.io.IOException("fixture") } }
+        val model = model(repository)
+        advanceUntilIdle()
+        model.save("fixture-user", "fixture-password")
+        model.sessionCleared()
+        val failure = runCatching { model.endSession(delete = true) }.exceptionOrNull()
+        assertTrue("The screen is told, to say so", failure is java.io.IOException)
+        assertNull(model.credentials)
+        assertFalse(model.state.value.hasCredentials)
+        assertTrue(model.state.value.paused)
+        assertTrue(model.state.value.storageError)
+        assertTrue("The site session is wiped all the same", model.sessionClearPending)
+    }
+
     /** Removing the account goes through the same accepted transaction as a logout, so the site session is wiped too. */
     @Test fun credentialRemovalSerializesAfterASaveAndKeepsOtherSettings() = runTest(dispatcher) {
         val gate = CompletableDeferred<Unit>()
@@ -521,8 +551,11 @@ class UniverViewModelTest {
             onSave()
             saved = saved.copy(credentials = credentials, paused = false, manualLogin = false)
         }
-        override suspend fun deleteCredentials() { saved = saved.copy(credentials = null, paused = true) }
-        override suspend fun beginSessionClear() { onPause(); saved = saved.copy(paused = true, sessionClearPending = true, manualLogin = false) }
+        val calls = mutableListOf<String>()
+        var onDelete: suspend () -> Unit = { }
+        override suspend fun beginAccountErase() { calls += "mark"; onPause(); saved = saved.copy(paused = true, sessionClearPending = true, manualLogin = false) }
+        override suspend fun deleteCredentials() { calls += "delete"; onDelete(); saved = saved.copy(credentials = null) }
+        override suspend fun beginSessionClear() { calls += "begin"; onPause(); saved = saved.copy(paused = true, sessionClearPending = true, manualLogin = false) }
         override suspend fun setManualLogin(enabled: Boolean) { saved = saved.copy(manualLogin = enabled, paused = if (enabled) false else saved.paused) }
         var onFinishClear: suspend () -> Unit = { }
         override suspend fun finishSessionClear() { onFinishClear(); saved = saved.copy(sessionClearPending = false) }

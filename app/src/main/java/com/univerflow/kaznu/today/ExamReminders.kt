@@ -48,8 +48,9 @@ object ExamReminders {
         val app = context.applicationContext
         val alarms = app.getSystemService(AlarmManager::class.java) ?: return
         val settings = AppPreferences(app).reminders
-        val shown = state(app).getLong(SHOWN, Long.MIN_VALUE)
+        val shown = ReminderMark.shown(state(app), SHOWN, TimeZone.getDefault())
         val next = if (settings.enabled) ExamStore.read(app)?.next(System.currentTimeMillis() + MINUTE / 2, TimeZone.getDefault(), settings.lead * MINUTE, shown) else null
+        if (!settings.enabled) StudentNotification.EXAM.withdraw(app)
         if (next == null) { alarms.cancel(alarm(app, 0)); return }
         val intent = alarm(app, next.at)
         runCatching {
@@ -75,9 +76,9 @@ object ExamReminders {
         val settings = AppPreferences(app).reminders
         val now = System.currentTimeMillis()
         val zone = TimeZone.getDefault()
-        val shown = state(app).getLong(SHOWN, Long.MIN_VALUE)
+        val shown = ReminderMark.shown(state(app), SHOWN, TimeZone.getDefault())
         val due = if (settings.enabled && at > shown) ExamStore.read(app)?.due(at, now, zone, settings.lead * MINUTE).orEmpty() else emptyList()
-        if (due.isNotEmpty()) state(app).edit(commit = true) { putLong(SHOWN, at) }
+        if (due.isNotEmpty()) ReminderMark.keep(state(app), SHOWN, at, TimeZone.getDefault())
         if (due.isNotEmpty() && allowed(app)) {
             // The permission can be taken away between the check and the call.
             StudentNotification.EXAM.post(app) { hidden -> notification(app, due, now, hidden) }

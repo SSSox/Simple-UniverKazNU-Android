@@ -156,6 +156,8 @@ class UniverViewModel(
     suspend fun save(login: String, password: String) = sessionChange {
         val next = Credentials(login.trim(), password)
         require(next.login.isNotEmpty() && next.password.isNotEmpty())
+        // A locked vault refuses the write: refuse before the session clear is recorded, not after.
+        check(!mutableState.value.locked) { "Locked" }
         val previous = credentials
         val changed = previous == null || previous.login != next.login || previous.password != next.password
         if (changed) {
@@ -208,17 +210,23 @@ class UniverViewModel(
     suspend fun endSession(delete: Boolean) = sessionChange {
         guard.stop()
         singleSignOnGuard.stop()
-        repository.beginSessionClear()
+        // Removing the account records the session clear in the same write that marks the records for deletion, so a
+        // process killed between the two can never keep the saved password while the session is being wiped.
+        if (delete) repository.beginAccountErase() else repository.beginSessionClear()
         sessionClearPending = true
         resumeTarget.url = null; resumeTarget.pending = false
         mutableState.update { it.copy(paused = true, manualLogin = false) }
         clearNotices()
         if (delete) {
-            repository.deleteCredentials()
+            // Signed out whatever the files do: the site session is wiped and the password leaves memory all the same.
+            val failure = try { repository.deleteCredentials(); null }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { error }
             credentials = null
             // The PIN protected only this account: it goes with it.
-            mutableState.update { it.copy(hasCredentials = false, paused = true, storageError = false, locked = false,
+            mutableState.update { it.copy(hasCredentials = false, paused = true, storageError = failure != null, locked = false,
                 lock = LockSettings(offerHandled = it.lock.offerHandled, autoLockMs = it.lock.autoLockMs)) }
+            failure?.let { throw it }
         }
     }
 
@@ -414,13 +422,13 @@ class UniverViewModel(
         settle { handle(result) }
     }
 
-    suspend fun unlockWithBiometric(cipher: javax.crypto.Cipher): UnlockResult = verification {
-        val result = repository.unlockWithBiometric(cipher)
+    suspend fun unlockWithBiometric(key: com.univerflow.kaznu.domain.BiometricKey): UnlockResult = verification {
+        val result = repository.unlockWithBiometric(key)
         settle { handle(result) }
     }
 
     /** The cipher for the biometric prompt, or null when biometrics cannot unlock (not enabled, or the phone's biometrics changed). */
-    suspend fun biometricUnlockCipher(): javax.crypto.Cipher? = sessionChange {
+    suspend fun biometricUnlockCipher(): com.univerflow.kaznu.domain.BiometricKey? = sessionChange {
         val cipher = repository.biometricUnlockCipher()
         if (cipher == null && mutableState.value.lock.biometric) mutableState.update { it.copy(lock = it.lock.copy(biometric = false)) }
         cipher
@@ -469,8 +477,8 @@ class UniverViewModel(
     }
 
     suspend fun biometricEnrollCipher() = sessionChange { repository.biometricEnrollCipher() }
-    suspend fun finishBiometric(cipher: javax.crypto.Cipher) = sessionChange {
-        repository.finishBiometric(cipher)
+    suspend fun finishBiometric(key: com.univerflow.kaznu.domain.BiometricKey) = sessionChange {
+        repository.finishBiometric(key)
         mutableState.update { it.copy(lock = it.lock.copy(biometric = true)) }
     }
     suspend fun removeBiometric() = sessionChange {

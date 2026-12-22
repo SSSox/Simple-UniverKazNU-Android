@@ -107,6 +107,8 @@ object DownloadTypes {
             null
         }
         } catch (_: IOException) { null }
+        // ZipInputStream's answer to an entry name that is not valid in its charset.
+        catch (_: IllegalArgumentException) { null }
     }
 
     private fun inspectOle(open: () -> InputStream, checkActive: () -> Unit): String? = try {

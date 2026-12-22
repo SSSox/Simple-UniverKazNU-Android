@@ -77,6 +77,23 @@ class ReportQaTest {
         assertEquals("РК1 и РК2 дают по 30% итога, экзамен — 40%. Без экзамена: 33,3 из 100.", words.getString(R.string.report_exam_rule, "33,3"))
     }
 
+    @Test fun aGradedExamPutsTheExamAndTheCourseTotalOnThePaperInsteadOfThePlan() {
+        // Социология after its exam: РК1, РК2, then the exam and «Итог по предмету 73 B», no «Сколько нужно» block.
+        val final = GradeReport.Final("86", "73", "B")
+        val graded = demo.copy(courses = demo.courses.take(2).mapIndexed { index, course ->
+            if (index == 0) course.copy(exam = true, final = final) else course
+        })
+        for (language in AppLanguage.entries) {
+            val drawing = drawing(graded, language)
+            assertEquals("two more rows than the midterms alone", drawing(demo.copy(courses = demo.courses.take(2)), language).blocks.size + 2, drawing.blocks.size)
+            drawing.writePng(File(qa, "report-final-" + language.siteCode + ".png"))
+        }
+        // The journal's message carries the final; a malformed one is left out and the totals stay.
+        val message = GradeReport.MESSAGE_PREFIX + """{"v":1,"term":{"year":2026,"term":1},"student":"","courses":[{"name":"Социология","scores":[{"label":"РК1","max":"100","value":"87"},{"label":"РК2","max":"100","value":"50"}],"absences":0,"excused":0,"exam":false,"final":{"exam":"86","total":"73","letter":"B"}}],"goal":null}"""
+        assertEquals(final, ReportMessage.parse(message)!!.courses.single().final)
+        assertNull(ReportMessage.parse(message.replace("\"letter\":\"B\"", "\"letter\":\"Q\""))!!.courses.single().final)
+    }
+
     @Test fun aChosenGoalAndTheAbsencesAreOnThePaper() {
         val goal = demo.copy(goal = Band.TOP, courses = demo.courses.mapIndexed { index, course -> course.copy(absences = if (index == 0) 4 else 0) })
         for (language in AppLanguage.entries) {

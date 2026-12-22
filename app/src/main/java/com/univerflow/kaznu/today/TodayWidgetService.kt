@@ -7,14 +7,15 @@ import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import androidx.core.net.toUri
 import com.univerflow.kaznu.data.AppPreferences
+import com.univerflow.kaznu.data.ExamStore
 import com.univerflow.kaznu.data.LockVault
 import com.univerflow.kaznu.data.TimetableStore
+import com.univerflow.kaznu.domain.ExamPlan
 import com.univerflow.kaznu.domain.Timetable
-import com.univerflow.kaznu.domain.TodayPlan
 import java.util.TimeZone
 
 /**
- * The rows of [TodayWidget]'s scrolling list, from the saved week only. Bound by the launcher (BIND_REMOTEVIEWS, not
+ * The rows of [TodayWidget]'s scrolling list, from the saved week and, once its classes are over, the saved exams. Bound by the launcher (BIND_REMOTEVIEWS, not
  * exported); [RemoteViewsFactory.onDataSetChanged] runs off the main thread, so the file is read there.
  */
 class TodayWidgetService : RemoteViewsService() {
@@ -26,6 +27,7 @@ class TodayWidgetService : RemoteViewsService() {
         private val context: Context,
         private val id: Int,
         private val read: () -> Timetable? = { TimetableStore.read(context) },
+        private val readExams: () -> ExamPlan? = { ExamStore.read(context) },
         private val clock: () -> Long = System::currentTimeMillis,
         private val zoneOf: () -> TimeZone = TimeZone::getDefault,
         private val pickedOf: (Long, TimeZone) -> Long? = { now, zone -> WidgetDays.picked(context, id, now, zone) },
@@ -39,17 +41,17 @@ class TodayWidgetService : RemoteViewsService() {
             val now = clock()
             val zone = zoneOf()
             val timetable = read()
+            val exams = readExams()
             val picked = pickedOf(now, zone)
-            val list = timetable?.let { TodayPlan.list(it, now, zone, picked) }
             val hidden = runCatching { LockVault(context).exists() }.getOrDefault(true)
             val language = AppPreferences(context).language
-            rows = TodayWidget.rows(context, list, hidden, language, zone, now)
+            rows = TodayWidget.rows(context, TodayWidget.content(timetable, exams, now, zone, picked), hidden, language, zone, now)
             // The launcher asks for rows whenever it binds the list again (after the app's process ended, on waking), at
             // a time of its own, while a heading drawn earlier may never have reached the screen (an update sent with the
             // screen off is deferred). So the heading is drawn for the same moment as the rows: «Сегодня» never stands
             // over tomorrow's classes. The same adapter intent does not make the launcher ask for rows again.
             if (id != AppWidgetManager.INVALID_APPWIDGET_ID) runCatching {
-                publish(id, TodayWidget.draw(context, timetable, now, zone, language, id, picked))
+                publish(id, TodayWidget.draw(context, timetable, exams, now, zone, language, id, picked))
             }
         }
 

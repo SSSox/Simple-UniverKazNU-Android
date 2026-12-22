@@ -79,6 +79,13 @@ test('a call the renderer runs after its deadline enters nothing, even if the pa
   w.close();
 });
 
+test('a deadline further ahead than the window (the clock was set back after the check) is refused', async () => {
+  const w = await page(['PHPSESSID=abc']);
+  assert.equal(call(w, handoff('PHPSESSID=abc', Date.now() + 60000)), 'expired');
+  assert.deepEqual(w.sent, []);
+  w.close();
+});
+
 test('a call without a deadline is refused', async () => {
   const w = await page(['PHPSESSID=abc']);
   assert.equal(call(w, 'undefined'), 'expired');

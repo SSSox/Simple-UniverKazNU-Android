@@ -244,10 +244,11 @@ data class TodayPlan(val date: Long, val today: Boolean, val lessons: List<Lesso
     }
 }
 
-/** One row of the widget's list: a day's heading (never today's), or a class ([current]: under way now). */
+/** One row of the widget's list: a day's heading (never today's), a class ([current]: under way now), or in a session a consultation or exam. */
 sealed interface WidgetRow {
     data class Day(val date: Long) : WidgetRow
     data class Lesson(val time: LessonTime, val current: Boolean) : WidgetRow
+    data class Exam(val item: ExamItem) : WidgetRow
 }
 
 /**

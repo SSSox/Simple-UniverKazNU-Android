@@ -10,6 +10,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebStorageCompat
 import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.delay
 import com.univerflow.kaznu.ui.withDeadline
@@ -30,11 +31,16 @@ object SiteData {
      * then erases DOM storage, the cache, TLS decisions and every cookie;
      * awaits the provider's deletion callback, or verifies DOM storage at the app's origins on older providers,
      * then removes and flushes cookies. [page] can be null after renderer loss; [context] is still required.
-     * A step that gets no answer in its time fails the erase (it is not a cancellation), so the caller reports it and
-     * the pending clear stays for the next attempt.
+     * A step that fails or gets no answer in its time does not stop the later ones (a page stuck on unload must not leave
+     * the cookies behind); the first failure is thrown at the end (it is not a cancellation), so the caller reports it
+     * and the pending clear stays for the next attempt.
      */
     suspend fun erase(page: WebView?, context: Context? = page?.context) {
-        if (page != null) {
+        var failure: Exception? = null
+        suspend fun step(block: suspend () -> Unit) {
+            try { block() } catch (cancelled: CancellationException) { throw cancelled } catch (error: Exception) { if (failure == null) failure = error }
+        }
+        if (page != null) step {
             page.stopLoading()
             page.loadUrl("about:blank")
             // loadUrl is asynchronous. The old document's pagehide/unload handlers can still write storage until
@@ -42,33 +48,42 @@ object SiteData {
             withDeadline(5_000) {
                 while (page.evaluate("location.href==='about:blank'&&document.readyState==='complete'") != "true") delay(40)
             }
-            page.clearHistory()
         }
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
-            withDeadline(15_000) {
-                suspendCancellableCoroutine<Unit> { continuation ->
-                    WebStorageCompat.deleteBrowsingData(WebStorage.getInstance()) { if (continuation.isActive) continuation.resume(Unit) }
+        page?.clearHistory()
+        step {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
+                withDeadline(15_000) {
+                    suspendCancellableCoroutine<Unit> { continuation ->
+                        WebStorageCompat.deleteBrowsingData(WebStorage.getInstance()) { if (continuation.isActive) continuation.resume(Unit) }
+                    }
                 }
-            }
-        } else {
-            // The framework API has no completion callback. Older providers can leave a live renderer's DOM cache
-            // readable after deleteAllData returns. Clear and verify the app's exact origins in inert local documents.
-            clearLegacyDomStorage(checkNotNull(context))
-            WebStorage.getInstance().deleteAllData()
-        }
-        if (page != null) {
-            page.clearCache(true)
-            page.clearSslPreferences()
-        }
-        withDeadline(10_000) {
-            suspendCancellableCoroutine { continuation ->
-                CookieManager.getInstance().removeAllCookies {
-                    CookieManager.getInstance().flush()
-                    if (continuation.isActive) continuation.resume(Unit)
-                }
+            } else {
+                // The framework API has no completion callback. Older providers can leave a live renderer's DOM cache
+                // readable after deleteAllData returns. Clear and verify the app's exact origins in inert local documents.
+                try { clearLegacyDomStorage(checkNotNull(context)) } finally { WebStorage.getInstance().deleteAllData() }
             }
         }
-        LinkProfile.clear()
+        // The HTTP cache and TLS decisions belong to the app's whole WebView profile, so after renderer loss a
+        // throwaway WebView clears them (it loads nothing).
+        step {
+            val owner = page ?: context?.let { WebView(it) }
+            try {
+                owner?.clearCache(true)
+                owner?.clearSslPreferences()
+            } finally { if (page == null) owner?.destroy() }
+        }
+        step {
+            withDeadline(10_000) {
+                suspendCancellableCoroutine { continuation ->
+                    CookieManager.getInstance().removeAllCookies {
+                        CookieManager.getInstance().flush()
+                        if (continuation.isActive) continuation.resume(Unit)
+                    }
+                }
+            }
+        }
+        step { LinkProfile.clear() }
+        failure?.let { throw it }
     }
 
     private suspend fun clearLegacyDomStorage(context: Context) {

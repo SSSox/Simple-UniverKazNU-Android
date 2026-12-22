@@ -183,4 +183,21 @@ class GradeWatchTest {
         assertFalse(store.keep(firstGrade, gen))
         assertNull(store.base(firstGrade))
     }
+
+    @Test fun aReadingTooLargeToStoreLeavesTheKeptBaseReadable() {
+        val store = GradeStore(folder.newFile("grades-huge.json"), useAtomicFile = false)
+        val autumn = totals(GradeReport.Term(2026, 1), course("Социология", "РК1" to "60"))
+        assertTrue(store.keep(autumn, store.generation))
+        val name = "Дисциплина ".repeat(10)
+        val huge = totals(GradeReport.Term(2026, 2), *Array(3000) { course("$name$it", "РК1" to "50") })
+        assertFalse(store.keep(huge, store.generation))
+        assertNotNull("the autumn base must still read back", store.baseSnapshot(autumn))
+    }
+
+    @Test fun aWindowStartedBeforeARebootIsOver() {
+        assertEquals(5_000L, GradeWindow.start(5_000L, leftBoot = 7, boot = 7))
+        assertEquals(0L, GradeWindow.start(5_000L, leftBoot = 7, boot = 8))
+        assertEquals(0L, GradeWindow.start(5_000L, leftBoot = -1, boot = -1))
+        assertNull(GradeWindow.next(Outcome.UNCHANGED, GradeWindow.start(5_000L, 7, 8), 6_000L, allowed = true))
+    }
 }

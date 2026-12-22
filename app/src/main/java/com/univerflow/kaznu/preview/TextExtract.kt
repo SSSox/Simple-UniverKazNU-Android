@@ -19,6 +19,11 @@ object TextExtract {
     const val FILE_LIMIT = PdfText.FILE_LIMIT
     private const val PART_LIMIT = 16 * 1024 * 1024
     private const val ENTRY_LIMIT = 4_000
+    /**
+     * XML bytes parsed for one package. Parts that come in reverse order each push the ones before out, so without a
+     * total a package of thousands of large slides would be parsed slide by slide for gigabytes.
+     */
+    private const val PARSED_LIMIT = 64L * 1024 * 1024
 
     private val EXTENSIONS = setOf("pdf", "doc", "dot", "docx", "docm", "dotx", "dotm", "rtf", "odt", "ott", "ppt", "pps", "pot", "pptx", "ppsx",
         "pptm", "ppsm", "potx", "potm", "odp", "xls", "xlt", "xlsx", "xlsm", "xltx", "xltm", "ods", "csv", "txt", "text", "md", "htm", "html", "xml", "json", "log")
@@ -62,6 +67,7 @@ object TextExtract {
         var openDocument: ByteArray? = null
         var workbook = false
         var entries = 0
+        var parsed = 0L
         val passed = PassedOver(checkActive)
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             while (true) {
@@ -71,13 +77,16 @@ object TextExtract {
                 val name = entry.name.replace('\\', '/')
                 val order = order(name)
                 when {
-                    name == "content.xml" -> openDocument = Bounded.read(zip, PART_LIMIT, checkActive)
+                    name == "content.xml" -> openDocument = Bounded.read(zip, PART_LIMIT, checkActive).also { passed.took(it.size) }
                     name == "xl/workbook.xml" -> workbook = true
                     // A workbook (Excel writes xl/workbook.xml first) is read by XlsxReader below; its shared strings
                     // are not parsed here as well. A part placed after text that already fills the limit would add
                     // nothing: it is not read.
-                    order != null -> if (!workbook && (kept < LIMIT || byOrder.compare(order, parts.lastKey()) <= 0)) {
-                        val part = readPart(Bounded.read(zip, PART_LIMIT, checkActive))
+                    order != null -> if (!workbook && parsed < PARSED_LIMIT && (kept < LIMIT || byOrder.compare(order, parts.lastKey()) <= 0)) {
+                        val xml = Bounded.read(zip, PART_LIMIT, checkActive)
+                        parsed += xml.size
+                        passed.took(xml.size)
+                        val part = readPart(xml)
                         parts.put(order, part)?.let { kept -= it.length }
                         kept += part.length
                         // The last parts drop out once the ones before them reach the limit on their own.

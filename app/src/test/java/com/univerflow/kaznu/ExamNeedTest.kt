@@ -56,6 +56,8 @@ class ExamNeedTest {
         assertNull(ExamNeed.of(course(true, "РК1" to "87", "РК2" to "0")))
         assertNull(ExamNeed.of(course(true, "РК1" to "87")))
         assertNull(ExamNeed.of(course(true, "РК1" to "87", "РК2" to "50", "Экз" to "60")))
+        // A graded exam (read from the attestation) ends the plan, whatever the message says.
+        assertNull(ExamNeed.of(course(true, "РК1" to "87", "РК2" to "50").copy(final = GradeReport.Final("86", "73", "B"))))
         assertNull(ExamNeed.of(GradeReport.Course("X", listOf(GradeReport.Score("РК1", "25", "20"), GradeReport.Score("РК2", "25", "20")), exam = true)))
         // The message: a boolean or nothing; anything else voids the course.
         assertTrue(GradeReport.course(mapOf("name" to "X", "scores" to emptyList<Any>(), "exam" to true))!!.exam)

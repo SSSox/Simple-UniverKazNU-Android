@@ -40,6 +40,26 @@ class CredentialVaultTest {
             assertNull(vault.read())
         } finally { vault.delete() }
     }
+    @Test fun aRecordWrittenByEarlierVersionsStillOpens() {
+        val vault = CredentialVault(context, alias)
+        try {
+            vault.delete()
+            vault.save(Credentials("seed", "seed")) // creates the Keystore key
+            val key = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(alias, null) as javax.crypto.SecretKey
+            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").apply { init(javax.crypto.Cipher.ENCRYPT_MODE, key) }
+            cipher.updateAAD(alias.toByteArray(Charsets.UTF_8))
+            // Earlier versions wrote the plaintext with org.json, which escapes "/" as "\/".
+            val old = org.json.JSONObject().put("login", "old/user").put("password", "p/a\"s\\ ё").toString().toByteArray(Charsets.UTF_8)
+            val data = cipher.doFinal(old)
+            val envelope = org.json.JSONObject().put("version", 1)
+                .put("iv", android.util.Base64.encodeToString(cipher.iv, android.util.Base64.NO_WRAP))
+                .put("data", android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP)).toString()
+            File(context.noBackupFilesDir, "$alias.enc").writeText(envelope)
+            val read = vault.read()!!
+            assertEquals("old/user", read.login); assertEquals("p/a\"s\\ ё", read.password)
+        } finally { vault.delete() }
+    }
+
     @Test fun corruptCiphertextFailsClosed() {
         val vault = CredentialVault(context, alias)
         try {

@@ -177,6 +177,18 @@ test('the site\'s sign-out link removes the record; other links leave it', async
   } finally { p.close(); }
 });
 
+test('the site\'s sign-out link also removes grade, UMKD and syllabus marks of the account', () => {
+  const p = visit({hold: true});
+  const keys = ['univer.mobile.syllabus.v1', 'univer.app.grades-seen.v1', 'univer.app.grades-visit.v1', 'univer.app.umkd-seen.v1', 'univer.app.umkd-visit.v1', 'univer.app.grade-goal.v1'];
+  try {
+    p.w.document.addEventListener('click', event => event.preventDefault());
+    for (const key of keys) p.w.localStorage.setItem(key, '{}');
+    p.w.localStorage.setItem('univer.app.account.v1', 'a1');
+    p.node('#out').click();
+    for (const key of keys) assert.equal(p.w.localStorage.getItem(key), null, key);
+  } finally { p.close(); }
+});
+
 // What the schedule page keeps of the week's independent work (univer-syllabus.js) for the week of 9 November.
 const WORK = {course: 'Политология', href: '/student/umkd/7001/2026/1', name: 'СРО 1', topic: 'Эссе о разделении властей', score: 15.5};
 const withWork = (list, options) => {
@@ -250,4 +262,15 @@ test('a long list of the week\'s work shows three items and a button that opens 
   } finally { p.close(); }
   const three = visit({storage: withWork(list(3)), hold: true});
   try { assert.equal(three.node('.univer-app-overview-work .univer-app-overview-more'), null, 'three fit without a button'); } finally { three.close(); }
+});
+
+test('a request says its day in words, the year only when it is another one', async () => {
+  const storage = await record({path: '/ssc/'}), said = date => {
+    const kept = JSON.parse(storage); kept.requests.list[0].date = date;
+    const p = visit({path: '/ssc/', storage: JSON.stringify(kept), hold: true});
+    try { return p.node('a.univer-app-overview-request b+span').textContent; } finally { p.close(); }
+  };
+  assert.equal(said('05.11.2026 10:00:00'), '5 ноября, 10:00');
+  assert.equal(said('05.11.2024 10:00:00'), '5 ноября 2024, 10:00');
+  assert.equal(said('на рассмотрении'), 'на рассмотрении');
 });

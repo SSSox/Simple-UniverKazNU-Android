@@ -41,6 +41,17 @@ var __univerWeekPair = null;
     Object.assign(WORDS.en, {classesToday:'Classes today', studyWeek:'Study week'});
     Object.assign(WORDS.kz, {classesToday:'Бүгінгі сабақтар', studyWeek:'Оқу аптасы'});
     Object.assign(WORDS.ru, {classesToday:'Пар сегодня', studyWeek:'Учебная неделя'});
+    // The day panel once the term's classes are over: the exams and consultations ahead.
+    Object.assign(WORDS.en, {session:'Exam session', exams:'Exam timetable', classesOver:'Classes are over', noTerm:'No classes until the next semester', examsAhead:'Exams ahead', nextExam:'Next exam', nextConsult:'Next consultation', underWay:'Exam under way', consult:'Consultation',
+        months:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']});
+    Object.assign(WORDS.kz, {session:'Сессия', exams:'Емтихан кестесі', classesOver:'Сабақтар аяқталды', noTerm:'Келесі семестрге дейін сабақ жоқ', examsAhead:'Алдағы емтихандар', nextExam:'Жақын емтихан', nextConsult:'Жақын кеңес', underWay:'Емтихан жүріп жатыр', consult:'Кеңес',
+        months:['қаң','ақп','нау','сәу','мам','мау','шіл','там','қыр','қаз','қар','жел']});
+    Object.assign(WORDS.ru, {session:'Сессия', exams:'Расписание экзаменов', classesOver:'Занятия закончились', noTerm:'Пар нет до следующего семестра', examsAhead:'Экзаменов впереди', nextExam:'Ближайший экзамен', nextConsult:'Ближайшая консультация', underWay:'Идёт экзамен', consult:'Консультация',
+        months:['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек']});
+    // A course's exam and total once the exam is graded.
+    Object.assign(WORDS.en, {exam:'Exam', total:'Total', letter:'grade', outOf100:'of 100'});
+    Object.assign(WORDS.kz, {exam:'Емтихан', total:'Жиыны', letter:'баға', outOf100:'100-ден'});
+    Object.assign(WORDS.ru, {exam:'Экзамен', total:'Итог', letter:'оценка', outOf100:'из 100'});
     function text() { return language === 'en' ? WORDS.en : language === 'kz' ? WORDS.kz : WORDS.ru; }
     // The schedule page's countdown words: "через 2 ч 15 мин", "ещё 25 мин".
     function duration(m) {
@@ -67,7 +78,7 @@ var __univerWeekPair = null;
             var response = await fetch(url, {credentials:'same-origin', cache:'no-store', signal:abort.signal});
             var final = new URL(response.url, location.origin);
             if (response.status !== 200 || final.origin !== location.origin || /^\/user\/login/i.test(final.pathname)) throw new Error('Unavailable');
-            var html = await response.text(); if (html.length > MAX_HTML) throw new Error('Oversized');
+            var html = await dom.boundedText(response, MAX_HTML);
             var doc = new DOMParser().parseFromString(html, 'text/html');
             if (doc.querySelector('#login_frm')) throw new Error('Session expired');
             return doc;
@@ -81,7 +92,7 @@ var __univerWeekPair = null;
     var KEY = 'univer.app.overview.v2', LIMIT = 200000, WEEK = 7 * 86400000, HOUR = 3600000, AGE = 14 * 86400000, RECENT = 10;
     function account() { try { return localStorage.getItem('univer.app.account.v1') || ''; } catch (_) { return ''; } }
     // The other per-account records the page scripts keep go with it.
-    var PERSONAL = [KEY, 'univer.app.syllabus-own.v1', 'univer.app.syllabus-weeks.v1', 'univer.app.syllabus-plans.v1', 'univer.app.discussion-tasks.v1', 'univer.mobile.discussion-tasks.v1', 'univer.app.survey-count.v1', 'univer.app.teachers.v1'];
+    var PERSONAL = [KEY, 'univer.app.syllabus-own.v1', 'univer.app.syllabus-weeks.v1', 'univer.app.syllabus-plans.v1', 'univer.app.discussion-tasks.v1', 'univer.mobile.discussion-tasks.v1', 'univer.app.survey-count.v1', 'univer.app.teachers.v1', 'univer.mobile.syllabus.v1', 'univer.app.grades-seen.v1', 'univer.app.grades-visit.v1', 'univer.app.umkd-seen.v1', 'univer.app.umkd-visit.v1', 'univer.app.grade-goal.v1'];
     function forget() { PERSONAL.forEach(function (key) { try { localStorage.removeItem(key); } catch (_) { } }); }
     function kept() {
         var who = account(); if (!who) return null;
@@ -125,8 +136,12 @@ var __univerWeekPair = null;
     function isCourses(part) {
         return Date.now() - part.at < AGE && Array.isArray(part.list) && part.list.length <= 80 && part.list.every(function (c) {
             return c && words(c.name) && words(c.token, 2000) && Array.isArray(c.scores) && c.scores.length <= 8 &&
-                c.scores.every(function (s) { return s && words(s.label, 40) && words(s.max, 40) && words(s.value, 40); });
+                c.scores.every(function (s) { return s && words(s.label, 40) && words(s.max, 40) && words(s.value, 40); }) && isFinal(c.final);
         });
+    }
+    // A graded exam: its score, the course total and the site's letter ('' when the site gave none).
+    function isFinal(final) {
+        return final === undefined || !!final && typeof final === 'object' && SCORE.test(final.exam) && SCORE.test(final.total) && (final.letter === '' || LETTER.test(final.letter));
     }
     // The newest graded classes of the journal: course, date, the teacher's label and the score, never the topic (it is
     // looked up in the syllabus when drawn).
@@ -202,7 +217,19 @@ var __univerWeekPair = null;
         return lessons.sort(function (a, b) { return a.start - b.start; });
     }
     // Today's column of the weekly table, rowspans resolved, the same reading as the schedule page itself.
-    function lessonsToday(doc, now) { return lessonsOn(doc, now.getDay() === 0 ? -1 : now.getDay()); }
+    // After the last week the site opens the first one again: a week that does not hold today has no classes today.
+    function lessonsToday(doc, now) { return holds(shownWeek(doc), now) ? lessonsOn(doc, now.getDay() === 0 ? -1 : now.getDay()) : []; }
+    // The weeks of the page's week list, in order: their option, Monday and the day after the last one.
+    function weeksOf(doc) {
+        var select = doc.getElementById('weekSelect'); if (!select) return [];
+        return Array.from(select.options).map(function (option) {
+            var range = weekRange(option.value + ' ' + option.textContent), last = range && range[range.length - 1];
+            return range && {option:option, start:mondayOf(range[0]), end:new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1), shown:option.selected || option.hasAttribute('selected')};
+        }).filter(Boolean);
+    }
+    // The week the page shows; null when it does not name one, and such a page is taken as this week's.
+    function shownWeek(doc) { var weeks = weeksOf(doc); return weeks.find(function (w) { return w.shown; }) || weeks[0] || null; }
+    function holds(week, now) { return !week || now >= week.start && now < week.end; }
     function weekRange(value) {
         var dates = (value || '').match(/\d{1,2}\.\d{1,2}\.\d{4}/g) || [];
         return dates.length >= 2 ? dates.map(function (d) { var p = d.split('.'); return new Date(+p[2], +p[1] - 1, +p[0]); }) : null;
@@ -227,6 +254,12 @@ var __univerWeekPair = null;
     // On a day without classes: the next day with classes later this week, or the first one of the following week.
     // The following week is the site's own week link (the week selector's option address), read like the current one.
     async function nextClasses(doc, now) {
+        var shown = shownWeek(doc);
+        if (!holds(shown, now)) {
+            var ahead = weeksOf(doc).find(function (w) { return w.end > now; }); if (!ahead) return null;
+            var page = ahead.option === shown.option ? doc : await once('schedule:' + ahead.option.value, ahead.option.value);
+            return ahead.start > now ? firstClassDay(page, 1, ahead.start, 1) : firstClassDay(page, now.getDay() === 0 ? 7 : now.getDay() + 1, now, now.getDay());
+        }
         var later = firstClassDay(doc, now.getDay() === 0 ? 7 : now.getDay() + 1, now, now.getDay());
         if (later) return later;
         var next = followingWeek(doc); if (!next) return null;
@@ -325,7 +358,7 @@ var __univerWeekPair = null;
             var response = await fetch(url.href, {credentials:'same-origin', cache:'no-store', redirect:'error', signal:abort.signal});
             var final = new URL(response.url, location.origin);
             if (response.status !== 200 || final.origin !== location.origin || final.pathname !== url.pathname) throw new Error('Unavailable');
-            var html = await response.text(); if (html.length > MAX_HTML) throw new Error('Oversized');
+            var html = await dom.boundedText(response, MAX_HTML);
             return sameWeek(new DOMParser().parseFromString(html, 'text/html'), range);
         } finally { clearTimeout(timeout); }
     }
@@ -494,11 +527,16 @@ var __univerWeekPair = null;
     // The grades panel shows the journal's totals, so the app keeps them as seen: a background check does not announce
     // them again. The journal page itself is read by the app; this is the one copy the app cannot read.
     var sentGrades = '';
-    function saveGrades(doc) {
+    // [finals]: the panel's list, whose graded exams go along (exam, total, letter), so the offline screen shows them too.
+    function saveGrades(doc, finals) {
         var reader = window.__univerGradeReadV1;
         if (typeof __univerNative !== 'function' || !reader) return;
         var totals = reader.read(doc, '/student/attendance/full/');
         if (!totals || !totals.courses.some(function (course) { return course.scores.length; })) return;
+        (finals || []).forEach(function (c) {
+            var key = nameKey(c.name), course = c.final && totals.courses.find(function (t) { return nameKey(t.name) === key; });
+            if (course) course.final = {exam:c.final.exam, total:c.final.total, letter:c.final.letter};
+        });
         var message = 'univer-grades:' + JSON.stringify(totals);
         if (message === sentGrades) return;
         sentGrades = message; __univerNative(message);
@@ -506,9 +544,102 @@ var __univerWeekPair = null;
 
     /* Grades and requests. */
     function scores(value) {
-        var found = [], pattern = /((?:РК|RK|МБ|АБ)\s*[12]|(?:Экз|Exam|Емтихан|Итог|Total)\p{L}*)\s*(?:\(\s*(\d+(?:[.,]\d+)?)\s*\))?\s*:\s*(-?\d+(?:[.,]\d+)?)?/giu, match;
+        var found = [], pattern = /((?:РК|RK|МБ|АБ)\s*[12]|(?:Экз|Exam|Емтих|ГЭК|МЕК|GAK|Итог|Total)\p{L}*)\s*(?:\(\s*(\d+(?:[.,]\d+)?)\s*\))?\s*:\s*(-?\d+(?:[.,]\d+)?)?/giu, match;
         while ((match = pattern.exec(value))) found.push({label:match[1].replace(/\s+/g, ''), max:match[2] || '', value:match[3] || ''});
         return found;
+    }
+    /* The exam and the course total. The journal's heading names the total formula «([РК1 + РК2 + Экз] (100))» (a state
+       exam ГЭК/МЕК/GAK in its place counts the same); the site's own «Сумма» on /student/attestation/ is
+       round(0.3·РК1 + 0.3·РК2 + 0.4·экзамен), and its letter column is the site's own scale. So once both midterms are
+       in, the attestation is read (one GET per visit) and a course whose exam column is above 0 shows the exam, the
+       «Сумма» and the letter. Without that page, an exam score the journal itself lists gets the formula's total and no
+       letter. Before the exam nothing changes. */
+    var SCORE = /^\d{1,3}(?:[.,]\d{1,2})?$/, LETTER = /^(?:[A-D][+-]?|FX?)$/;
+    var EXAM_FORMULA = /\(\[\s*(?:РК|АБ|RK)\s*1\s*\+\s*(?:РК|АБ|RK)\s*2\s*\+\s*(?:Экз|Емтих|Exam|ГЭК|МЕК|GAK)\s*\]\s*\(\s*100\s*\)\s*\)/i;
+    function isExamLabel(label) { return /^(?:Экз|Exam|Емтих|ГЭК|МЕК|GAK)/i.test(label); }
+    function isTotalLabel(label) { return /^(?:Итог|Total)/i.test(label); }
+    function amount(value) { var t = String(value == null ? '' : value).replace(/\*/g, '').trim().replace(',', '.'); return /^\d+(?:\.\d+)?$/.test(t) ? Number(t) : NaN; }
+    function shownScore(n) { return String(Math.round(n * 100) / 100).replace('.', language === 'en' ? '.' : ','); }
+    function midterm(scores, digit) {
+        var end = digit === 1 ? /1$/ : /2$/, found = scores.find(function (s) { return end.test(s.label) && !isExamLabel(s.label) && !isTotalLabel(s.label); });
+        var value = found ? amount(found.value) : NaN;
+        return value > 0 && value <= 100 && (!found.max || amount(found.max) === 100) ? value : NaN;
+    }
+    function bothMidterms(course) { return midterm(course.scores, 1) > 0 && midterm(course.scores, 2) > 0; }
+    // The site's total formula, kept in ten-thousandths so no float error moves the rounding.
+    function formulaTotal(a, b, exam) { return Math.round(Math.round(3000 * a + 3000 * b + 4000 * exam) / 10000); }
+    function nameKey(value) { return String(value || '').normalize('NFC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''); }
+    // The attestation's course rows by their column headings: Дисциплина, РК1, РК2, ПА* (the exam), Сумма, Букв.
+    function attestationRows(doc) {
+        var kinds = [['name', /дисципл|пән|discipline|course/i], ['letter', /^(букв|әріп|letter)/i], ['total', /^(сумма|жиыны|барлығы|total|sum)/i],
+            ['exam', /^(па|экз|қб|емт|гэк|мек|gak|final|exam)/i], ['first', /\D1\*?$/], ['second', /\D2\*?$/]], found = [];
+        Array.from(doc.querySelectorAll('#l4 table, table')).some(function (table) {
+            if (table.querySelector('table')) return false;
+            var rows = Array.from(table.rows), head = rows.find(function (r) { return r.cells.length > 2 && Array.from(r.cells).every(function (c) { return c.tagName === 'TH'; }); });
+            if (!head) return false;
+            var at = {};
+            Array.from(head.cells).forEach(function (cell, i) { var label = clean(cell), kind = kinds.find(function (k) { return at[k[0]] === undefined && k[1].test(label); }); if (kind) at[kind[0]] = i; });
+            if (at.name === undefined || at.exam === undefined) return false;
+            rows.slice(rows.indexOf(head) + 1).forEach(function (r) {
+                if (r.cells.length !== head.cells.length || r.querySelector('th')) return;
+                var cell = function (key) { return at[key] === undefined ? '' : clean(r.cells[at[key]]).replace(/\*/g, ''); };
+                if (cell('name')) found.push({key:nameKey(cell('name')), exam:amount(cell('exam')), total:amount(cell('total')), letter:cell('letter').toUpperCase(), first:amount(cell('first')), second:amount(cell('second'))});
+            });
+            return true;
+        });
+        return found;
+    }
+    // The attestation row of a journal course: the same name, else one name holding the other with the same midterms
+    // («Физика» inside «Физика II» is another course unless its РК1 and РК2 agree).
+    function rowOf(course, rows) {
+        var key = nameKey(course.name), a = midterm(course.scores, 1), b = midterm(course.scores, 2); if (key.length < 3) return null;
+        return rows.find(function (r) { return r.key === key; }) ||
+            rows.find(function (r) { return Math.min(r.key.length, key.length) >= 6 && (r.key.indexOf(key) >= 0 || key.indexOf(r.key) >= 0) && a > 0 && b > 0 && r.first === a && r.second === b; }) || null;
+    }
+    // The journal can still hold 0 for a midterm the attestation already lists (Иностранный язык, seen live): the graded
+    // course then shows the attestation's figure. [source]: {first, second} of that page or of the last visit.
+    function withMidterms(scores, source) {
+        return scores.map(function (s) {
+            var digit = isExamLabel(s.label) || isTotalLabel(s.label) ? '' : (s.label.match(/[12]$/) || [''])[0], known = digit === '1' ? source.first : digit === '2' ? source.second : NaN;
+            return known > 0 && known <= 100 && !(amount(s.value) > 0) ? {label:s.label, max:s.max, value:shownScore(known)} : s;
+        });
+    }
+    function finalOf(course, rows) {
+        var a = midterm(course.scores, 1), b = midterm(course.scores, 2), row = rows ? rowOf(course, rows) : null;
+        if (row && row.exam > 0 && row.exam <= 100) {
+            var first = row.first > 0 ? row.first : a, second = row.second > 0 ? row.second : b;
+            var total = row.total >= 0 && row.total <= 100 ? row.total : course.formula && first > 0 && second > 0 ? formulaTotal(first, second, row.exam) : NaN;
+            if (isFinite(total)) return {exam:shownScore(row.exam), total:shownScore(total), letter:LETTER.test(row.letter) ? row.letter : ''};
+        }
+        var listed = course.scores.find(function (s) { return isExamLabel(s.label); }), exam = listed ? amount(listed.value) : NaN;
+        if (course.formula && exam > 0 && exam <= 100 && a > 0 && b > 0) return {exam:shownScore(exam), total:shownScore(formulaTotal(a, b, exam)), letter:''};
+        return null;
+    }
+    // The grades panel's list: the journal's totals, with the exam and total of every course whose exam is graded. A
+    // failed attestation read keeps what the last visit had for that course.
+    async function gradeList(doc) {
+        // The totals go to the app at once; a second message follows only when an exam is graded.
+        saveGrades(doc);
+        var list = await withFinals(courseScores(doc));
+        saveGrades(doc, list);
+        return list;
+    }
+    // [courses] ({name, token, scores, formula}) with the exam of each course whose exam is graded (see above).
+    async function withFinals(courses) {
+        var rows = null;
+        if (courses.some(bothMidterms)) {
+            try { rows = attestationRows(await once('attestation', '/student/attestation/')); }
+            catch (_) {
+                var old = saved('grades', isCourses);
+                rows = null;
+                if (old) courses.forEach(function (c) { var was = old.list.find(function (o) { return o.token === c.token && o.final; }); if (was) { c.kept = was.final; c.was = {first:midterm(was.scores, 1), second:midterm(was.scores, 2)}; } });
+            }
+        }
+        return courses.map(function (c) {
+            var final = finalOf(c, rows) || c.kept, out = {name:c.name, token:c.token, scores:c.scores};
+            if (final) { out.final = final; out.scores = withMidterms(c.scores, rows && rowOf(c, rows) || c.was || {}); }
+            return out;
+        });
     }
     // Course headings carry the teaching dates; the bold "РК1 (100): 51 …" cell after each is its total.
     function courseScores(doc) {
@@ -516,7 +647,7 @@ var __univerWeekPair = null;
         doc.querySelectorAll('#l4 .ct').forEach(function (cell) {
             var value = clean(cell);
             if (/\d{2}\.\d{2}\.\d{4}\s*[-–]\s*\d{2}\.\d{2}\.\d{4}/.test(value)) {
-                current = {name:(value.match(/^(.*?)\s*(?:\(\[|\d{2}\.\d{2}\.\d{4})/)?.[1] || value).trim(), token:value.normalize('NFC').toLocaleLowerCase(), scores:[]}; courses.push(current);
+                current = {name:(value.match(/^(.*?)\s*(?:\(\[|\d{2}\.\d{2}\.\d{4})/)?.[1] || value).trim(), token:value.normalize('NFC').toLocaleLowerCase(), scores:[], formula:EXAM_FORMULA.test(value)}; courses.push(current);
             } else if (current && !current.scores.length && cell.querySelector('b,strong') && /(?:РК|RK|МБ|АБ)\s*[12]/i.test(value)) current.scores = scores(value);
         });
         return courses.filter(function (c) { return c.name; });
@@ -607,8 +738,7 @@ var __univerWeekPair = null;
             try { render(box.body, old.list); shown = JSON.stringify(old.list); }
             catch (_) { shown = ''; box.body.textContent = ''; box.body.appendChild(pending()); }
         }
-        once(load || name, url).then(function (doc) {
-            var list = parse(doc);
+        once(load || name, url).then(function (doc) { return parse(doc); }).then(function (list) {
             keep(name, {list:list}, valid);
             if (epoch === generation && JSON.stringify(list) !== shown) settled(box.body, function () { render(box.body, list); });
         }, function () { if (epoch !== generation) return; if (shown) stale(box.body, old.at); else fail(box.body); });
@@ -676,16 +806,50 @@ var __univerWeekPair = null;
     // The line above the list already counts down to the class under way or the next one; its row is only highlighted,
     // so the time is never said twice. A finished class keeps its quiet "Прошла".
     function stateBadge(lesson, state) { return el('span', 'univer-app-overview-state', text()[state]); }
-    function renderToday(body, lessons, upcoming) {
+    // The exams and consultations still ahead, from the exam page (one GET per visit). Each stays for three hours after
+    // its start, as in the widget (domain/TermPlan.kt).
+    var EXAM_TIME = 3 * HOUR;
+    async function comingExams(now) {
+        var reader = window.__univerScreensV1; if (!reader || !reader.examItems) return null;
+        return reader.examItems(await once('exams', '/student/myexam/schedule/')).filter(function (item) { return item.name && item.at.getTime() + EXAM_TIME > now.getTime(); }).slice(0, 30)
+            .map(function (item) { return {at:item.at.getTime(), name:item.name, place:item.place, consult:item.kind === 'consult'}; });
+    }
+    // The panel's heading and link lead where its content comes from: the timetable, or the exams once only they are left.
+    function leadTo(body, exams) {
+        var head = body.parentElement && body.parentElement.querySelector('.univer-app-overview-head'); if (!head) return;
+        var link = head.querySelector('a'), href = exams ? '/student/myexam/schedule/' : '/student/myschedule/', t = text();
+        write(head.querySelector('h2'), exams ? t.session : t.schedule); write(link, exams ? t.exams : t.allSchedule);
+        if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+    }
+    function renderExams(body, coming, now) {
+        var t = text(), next = coming.find(function (e) { return !e.consult; }) || coming[0], live = next.at <= now.getTime(), at = new Date(next.at);
+        var up = el('div', 'univer-app-overview-upnext'); up.dataset.state = live ? 'now' : 'next'; up.setAttribute('role', 'status');
+        up.appendChild(live ? el('b', '', next.consult ? t.consult : t.underWay) : counter(el('b'), (next.consult ? t.nextConsult : t.nextExam) + ' ', 'until', next.at));
+        var near = dayCaption(at, now), day = near === dayName(at) ? dayMonth(at) : near.slice(0, near.indexOf(',')).toLocaleLowerCase();
+        up.appendChild(el('span', '', [next.name, day + ', ' + clock(minuteOf(at)), next.place].filter(Boolean).join(' · ')));
+        var list = el('ol', 'univer-app-overview-lessons');
+        coming.forEach(function (item) {
+            var date = new Date(item.at), li = el('li', 'univer-app-overview-lesson univer-app-overview-exam'), time = el('time', ''), main = el('div', 'univer-app-overview-lesson-main');
+            time.append(el('b', '', date.getDate() + ' ' + t.months[date.getMonth()]), el('span', '', clock(minuteOf(date))));
+            time.setAttribute('aria-label', dayMonth(date) + ', ' + clock(minuteOf(date)));
+            var line = el('span', ''), kind = el('span', 'univer-app-overview-exam-kind', item.consult ? t.consult : t.exam); if (!item.consult) kind.dataset.kind = 'exam';
+            line.appendChild(kind); if (item.place) line.append(' · ' + item.place);
+            main.append(el('b', '', item.name), line);
+            li.append(time, main); list.appendChild(li);
+        });
+        body.appendChild(up); appendList(body, list, 4);
+    }
+    function renderToday(body, lessons, upcoming, coming) {
         body.textContent = '';
+        leadTo(body, !!(coming && coming.length));
         var now = new Date(), at = minuteOf(now), day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
         var caption = el('p', 'univer-app-overview-caption', dayCaption(now, now));
         if (noneLeft(lessons, at)) {
             // Today, over or free, is one grey plate, so the next day's classes below never read as today's.
             var finished = lessons && lessons.length, past = el('div', 'univer-app-overview-past');
-            past.append(caption, el('p', 'univer-app-overview-empty', finished ? text().finished : text().noClasses));
+            past.append(caption, el('p', 'univer-app-overview-empty', finished ? text().finished : coming ? (coming.length ? text().classesOver : text().noTerm) : text().noClasses));
             body.appendChild(past);
-            if (!upcoming) return;
+            if (!upcoming) { if (coming && coming.length) renderExams(body, coming, now); return; }
             // After today's classes (or on a day off) the first classes of the next day follow, with their day.
             body.appendChild(el('p', 'univer-app-overview-next-day', text().nextClasses + ' · ' + dayCaption(upcoming.date, now)));
             lessons = upcoming.lessons; at = -1; day = new Date(upcoming.date.getFullYear(), upcoming.date.getMonth(), upcoming.date.getDate()).getTime();
@@ -709,9 +873,9 @@ var __univerWeekPair = null;
         appendList(body, list, 4);
     }
     // Draws the panel again, keeping its list expanded and its focus when it had them.
-    function repaintToday(body, lessons, upcoming, instant) {
+    function repaintToday(body, lessons, upcoming, instant, coming) {
         var expanded = body.querySelector('button[aria-expanded=true]'), focused = body.contains(document.activeElement);
-        if (instant) renderToday(body, lessons, upcoming); else settled(body, function () { renderToday(body, lessons, upcoming); });
+        if (instant) renderToday(body, lessons, upcoming, coming); else settled(body, function () { renderToday(body, lessons, upcoming, coming); });
         var more = body.querySelector('button');
         if (expanded && more) more.click();
         if (focused && more) more.focus();
@@ -733,12 +897,12 @@ var __univerWeekPair = null;
     // [seen] hears every reading: the day's classes and, once the site's page is read, that page.
     function todayPanel(body, epoch, tick, seen) {
         var signature = '', updating = false, loadedDay = new Date().toDateString(), scheduleDoc = null, keptDoc = null, keptMark = '', live = false;
-        function show(lessons, upcoming, now, instant, doc) {
+        function show(lessons, upcoming, now, instant, doc, coming) {
             var at = minuteOf(now);
-            if (seen) seen(lessons, doc || null, now);
-            var key = now.toDateString() + JSON.stringify([lessons, upcoming, (lessons || []).map(function (l) { return at < l.start ? 'next' : at < l.end ? 'now' : 'done'; })]);
+            if (seen) seen(lessons, doc || null, now, coming);
+            var key = now.toDateString() + JSON.stringify([lessons, upcoming, coming, coming && coming.map(function (e) { return e.at <= now.getTime(); }), (lessons || []).map(function (l) { return at < l.start ? 'next' : at < l.end ? 'now' : 'done'; })]);
             if (key === signature) { tickCounts(body); return; }
-            signature = key; repaintToday(body, lessons, upcoming, instant);
+            signature = key; repaintToday(body, lessons, upcoming, instant, coming);
         }
         function keepWeek(doc, now, upcoming) {
             var week = weekOf(doc, now, upcoming); if (!week) return;
@@ -773,10 +937,14 @@ var __univerWeekPair = null;
                         try { scheduleDoc = await once('schedule-day:' + now.toDateString(), '/student/myschedule/'); loadedDay = now.toDateString(); saveWeek(scheduleDoc); }
                         catch (_) { if (epoch === generation && signature !== 'unavailable') { signature = 'unavailable'; fail(body); } return; }
                     }
-                    var lessons = lessonsToday(scheduleDoc, now), upcoming = null;
-                    if (noneLeft(lessons, minuteOf(now))) { try { upcoming = await nextClasses(scheduleDoc, now); } catch (_) { upcoming = null; } }
+                    var lessons = lessonsToday(scheduleDoc, now), upcoming = null, coming = null;
+                    if (noneLeft(lessons, minuteOf(now))) {
+                        // No class is left in the page's week list: what is ahead is the exams. A week that could not be read is not that.
+                        try { upcoming = await nextClasses(scheduleDoc, now); if (!upcoming && shownWeek(scheduleDoc)) coming = await comingExams(now); }
+                        catch (_) { coming = null; }
+                    }
                     keepWeek(scheduleDoc, now, upcoming);
-                    if (epoch === generation) { show(lessons, upcoming, now, false, scheduleDoc); live = true; }
+                    if (epoch === generation) { show(lessons, upcoming, now, false, scheduleDoc, coming); live = true; }
                 } finally { updating = false; }
             }
         };
@@ -806,8 +974,29 @@ var __univerWeekPair = null;
     }
     function courseItem(course) {
         var li = el('li', ''), name = courseLink(course.name, course.token), chips = el('span', 'univer-app-overview-scores');
-        course.scores.forEach(function (score) { chips.appendChild(scoreChip(score)); });
-        li.append(name, chips);
+        var final = course.final;
+        if (!final) {
+            course.scores.forEach(function (score) { chips.appendChild(scoreChip(score)); });
+            li.append(name, chips);
+            return li;
+        }
+        // Once the exam is graded the course total is what counts: it takes the midterms' place on the right, and the
+        // midterms and the exam go into one quiet line under the course name.
+        var t = text(), total = scoreChip({label:t.total, max:'100', value:final.total}), main = el('div', 'univer-app-overview-course-main');
+        total.classList.add('univer-app-overview-score-total');
+        // F and FX are a failed course whatever its points are: 56 with FX is not «удовлетворительно».
+        if (/^FX?$/.test(final.letter)) [total, total.querySelector('.univer-app-overview-score-bar')].forEach(function (node) { if (node) node.dataset.band = 'low'; });
+        if (final.letter) {
+            var badge = el('span', 'univer-app-overview-score-letter', final.letter); badge.setAttribute('aria-hidden', 'true');
+            total.querySelector('.univer-app-overview-score-value').after(badge);
+        }
+        total.setAttribute('aria-label', t.total + ': ' + final.total + ' ' + t.outOf100 + (final.letter ? ', ' + t.letter + ' ' + final.letter : ''));
+        var parts = course.scores.filter(function (score) { return !isExamLabel(score.label) && !isTotalLabel(score.label); })
+            .map(function (score) { return score.label + ' ' + (score.value || t.none); }).concat([t.exam + ' ' + final.exam]);
+        main.append(name, el('span', 'univer-app-overview-course-parts', parts.join(' · ')));
+        chips.appendChild(total);
+        li.classList.add('univer-app-overview-course-final');
+        li.append(main, chips);
         return li;
     }
     // The newest grades, each with the topic and maximum of its class in the student's own syllabus when the journal page
@@ -836,11 +1025,16 @@ var __univerWeekPair = null;
         graded.forEach(function (course) { list.appendChild(courseItem(course)); });
         appendList(body, list, 5);
     }
+    // "13.10.2026 17:24" of the site's table reads "13 октября, 17:24", as on the requests page; another shape stays as it is.
+    function sentAt(text) {
+        var m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}:\d{2})/.exec(text || ''); if (!m) return text;
+        return dayMonth(new Date(+m[3], m[2] - 1, +m[1])) + (+m[3] === new Date().getFullYear() ? '' : ' ' + m[3]) + ', ' + m[4];
+    }
     // Each request opens the site's own request page.
     function requestItem(item) {
         var li = el('li', ''), link = el('a', 'univer-app-overview-request'), main = el('span', 'univer-app-overview-lesson-main'), status = el('span', 'univer-app-status', item.status);
-        link.href = item.href; link.setAttribute('aria-label', text().open + ': ' + item.service + ', ' + item.date + ', ' + item.status);
-        main.append(el('b', '', item.service), el('span', '', item.date));
+        link.href = item.href; link.setAttribute('aria-label', text().open + ': ' + item.service + ', ' + sentAt(item.date) + ', ' + item.status);
+        main.append(el('b', '', item.service), el('span', '', sentAt(item.date)));
         var t = tone(item.status); if (t) status.setAttribute('data-univer-tone', t);
         link.append(main, status); li.appendChild(link);
         return li;
@@ -948,9 +1142,10 @@ var __univerWeekPair = null;
         var card = studentCard();
         var weekWork = work(recent.box), epoch = generation, ticker = todayPanel(today.body, epoch, function (now) {
             if (weekWork && now.getTime() >= weekWork.end) { weekWork.box.remove(); weekWork = null; }
-        }, function (lessons, doc, now) {
+        }, function (lessons, doc, now, coming) {
             if (!card) return;
-            write(card.count, text().classesToday + ': ' + (lessons || []).length);
+            var ahead = coming ? coming.filter(function (e) { return !e.consult; }).length : 0;
+            write(card.count, ahead ? text().examsAhead + ': ' + ahead : coming ? text().classesOver : text().classesToday + ': ' + (lessons || []).length);
             // The week is said only by the site's page read in this visit; a panel drawn from the last visit leaves it out.
             if (doc) { var week = studyWeek(doc, now); write(card.week, week ? text().studyWeek + ': ' + week : ''); }
         });
@@ -961,7 +1156,7 @@ var __univerWeekPair = null;
             // A grid built again in the same generation (the site replaced the old one) keeps a single ticker.
             if (epoch === generation) { clearInterval(scheduleTimer); scheduleTimer = setInterval(ticker.update, REFRESH); }
         }).catch(function () { if (epoch === generation) fail(today.body); });
-        listed(grades, 'grades', '/student/attendance/full/', isCourses, function (doc) { saveGrades(doc); return courseScores(doc); }, renderGrades);
+        listed(grades, 'grades', '/student/attendance/full/', isCourses, gradeList, renderGrades);
         listed(recent, 'recent', '/student/attendance/full/', isRecent, recentWorks, renderRecent, 'grades');
     }
     function desk() {
@@ -987,6 +1182,14 @@ var __univerWeekPair = null;
             if (['ru', 'kz', 'en'].indexOf(lang) < 0 || !part || !Array.isArray(part.list)) return;
             var list = part.list.map(function (w) { return w && {course:w.course, href:w.href, name:w.name, topic:w.topic, score:w.score}; });
             keep('work', {start:part.start, end:part.end, list:list}, isWork, lang);
+        },
+        // The journal's courses with their graded exams, for the journal page (univer-attendance.js): the same reading
+        // and attestation request as Бакалавр's panel. Resolves to a list in the courses' order.
+        finals: function (courses) {
+            if (!Array.isArray(courses)) return Promise.resolve([]);
+            return withFinals(courses.map(function (c) {
+                return {name:String(c.name || ''), token:String(c.token || ''), scores:Array.isArray(c.scores) ? c.scores : [], formula:!!c.formula};
+            })).catch(function () { return []; });
         },
         // Test hooks: the same readers on a supplied document.
         // A site page read once per visit (GET, same origin), shared with the tab-page helpers.

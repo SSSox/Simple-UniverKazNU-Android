@@ -86,11 +86,12 @@ class GradeReportDrawing(private val words: Context, private val language: AppLa
     }
 
     /** Writes the A4 pages and returns how many there are. */
-    fun writePdf(file: File): Int {
+    fun writePdf(file: File, active: () -> Unit = {}): Int {
         val laid = pages()
         val document = PdfDocument()
         try {
             laid.forEachIndexed { index, page ->
+                active()
                 val sheet = document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH.toInt(), PAGE_HEIGHT.toInt(), index + 1).create())
                 sheet.canvas.drawColor(Color.WHITE)
                 page.placed.forEach { (block, top) -> place(sheet.canvas, block, top) }
@@ -114,7 +115,8 @@ class GradeReportDrawing(private val words: Context, private val language: AppLa
         return laid.mapIndexed { index, page ->
             beforePage()
             val target = if (laid.size == 1) file else File(file.parentFile, "${file.nameWithoutExtension}-${index + 1}.${file.extension}")
-            val bitmap = createBitmap((PAGE_WIDTH * SCALE).roundToInt(), ((page.bottom + MARGIN) * SCALE).roundToInt())
+            // A single block taller than a page is cut where the PDF page cuts it, so one page never becomes a giant bitmap.
+            val bitmap = createBitmap((PAGE_WIDTH * SCALE).roundToInt(), (minOf(page.bottom + MARGIN, PAGE_HEIGHT) * SCALE).roundToInt())
             try {
                 val canvas = Canvas(bitmap)
                 canvas.drawColor(Color.WHITE)
@@ -201,7 +203,13 @@ class GradeReportDrawing(private val words: Context, private val language: AppLa
     /** The course's name with its first period, then each further period on its own: a page turns only between them. */
     private fun course(course: GradeReport.Course): List<Block> {
         val name = layout(course.name, paint(13f, INK, bold = true), width)
-        val rows = (if (course.scores.isEmpty()) listOf(emptyRow(words.getString(R.string.report_no_grades))) else course.scores.map(::scoreRow)) +
+        // After the exam the midterms stay, then the exam and the site's total with its letter (no «ещё N до…»: both are final).
+        val final = course.final
+        val scores = if (final == null) course.scores else course.scores.filter { PERIOD.matches(it.label) }
+        val finals = if (final == null) emptyList() else listOf(
+            scoreRow(GradeReport.Score(words.getString(R.string.offline_exam), "100", final.exam), closed = true),
+            scoreRow(GradeReport.Score(words.getString(R.string.report_course_total), "100", final.total), closed = true, letter = final.letter, failed = final.failed))
+        val rows = (if (scores.isEmpty() && finals.isEmpty()) listOf(emptyRow(words.getString(R.string.report_no_grades))) else scores.map { scoreRow(it) } + finals) +
             listOfNotNull(exam(course), absences(course.absences, course.excused))
         val first = rows.first()
         val top = name.height + 6f
@@ -263,16 +271,18 @@ class GradeReportDrawing(private val words: Context, private val language: AppLa
     private fun number(raw: String) = ScoreBand.display(raw, language)
 
     /** One control period: "РК1 Хорошо … 87 из 100", the bar with its marks, then how far the next mark is. */
-    private fun scoreRow(score: GradeReport.Score): Block {
+    private fun scoreRow(score: GradeReport.Score, closed: Boolean = false, letter: String = "", failed: Boolean = false): Block {
         val standing = ScoreBand.of(score.value, score.max, report.goal) ?: return emptyRow(
             if (score.value.isEmpty()) words.getString(R.string.report_no_grade) else amount(score), label(score))
         val pad = 10f
-        val band = colour(standing.band)
-        val ink = ink(standing.band)
+        val shade = if (failed) Band.LOW else standing.band
+        val band = colour(shade)
+        val ink = ink(shade)
         val left = SpannableStringBuilder(label(score)).append("   ")
         val start = left.length
-        left.append(words.getString(bandName(standing.band)))
+        left.append(words.getString(if (failed) R.string.report_failed else bandName(standing.band)))
         left.setSpan(ForegroundColorSpan(ink), start, left.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (letter.isNotEmpty()) left.append("   ").append(letter)
         val amount = amount(score)
         val bold = paint(11f, INK, bold = true)
         val head = layout(left, bold, width - 2 * pad - bold.measureText(amount) - 8f)
@@ -283,14 +293,14 @@ class GradeReportDrawing(private val words: Context, private val language: AppLa
         val small = paint(8f, MUTED)
         val labels = standing.marks.map { ScoreBand.format(it, language) }
         // How far the next mark is sits under the bar's start, left of the 50 mark, when it fits there; else on its own line.
-        val inline = nextPaint.measureText(nextText) <= (width - 2 * pad) * ScoreBand.MARKS[0] / 100f - small.measureText(labels[0]) / 2 - 8f
+        val inline = closed || nextPaint.measureText(nextText) <= (width - 2 * pad) * ScoreBand.MARKS[0] / 100f - small.measureText(labels[0]) / 2 - 8f
         val barTop = pad + head.height + 6f
-        val baseline = barTop + BAR + 3f + maxOf(-small.ascent(), if (inline) -nextPaint.ascent() else 0f)
+        val baseline = barTop + BAR + 3f + maxOf(-small.ascent(), if (inline && !closed) -nextPaint.ascent() else 0f)
         val next = if (inline) null else layout(nextText, nextPaint, width - 2 * pad)
         val nextTop = baseline + small.descent() + 3f
-        val height = if (next == null) baseline + nextPaint.descent() + pad else nextTop + next.height + pad
+        val height = if (next == null) baseline + (if (closed) small.descent() else nextPaint.descent()) + pad else nextTop + next.height + pad
         return Block(height, ROW_GAP) { canvas ->
-            canvas.drawRoundRect(RectF(0f, 0f, width, height), 8f, 8f, fill(soft(standing.band)))
+            canvas.drawRoundRect(RectF(0f, 0f, width, height), 8f, 8f, fill(soft(shade)))
             canvas.text(head, pad, pad)
             canvas.drawText(amount, width - pad - bold.measureText(amount), pad - bold.ascent(), bold)
             val track = RectF(pad, barTop, width - pad, barTop + BAR)
@@ -303,7 +313,11 @@ class GradeReportDrawing(private val words: Context, private val language: AppLa
                 canvas.drawRect(x - 0.6f, track.top, x + 0.6f, track.bottom, fill(if (standing.percent >= mark) Color.WHITE else LINE_STRONG))
                 canvas.drawText(labels[index], x - small.measureText(labels[index]) / 2, baseline, small)
             }
-            if (next == null) canvas.drawText(nextText, pad, baseline, nextPaint) else canvas.text(next, pad, nextTop)
+            when {
+                closed -> Unit
+                next == null -> canvas.drawText(nextText, pad, baseline, nextPaint)
+                else -> canvas.text(next, pad, nextTop)
+            }
         }
     }
 
@@ -351,6 +365,7 @@ class GradeReportDrawing(private val words: Context, private val language: AppLa
         private const val GAP = 14f
         private const val ROW_GAP = 6f
         private const val BAR = 7f
+        private val PERIOD = Regex("^(?:РК|RK|МБ|АБ)[12]$", RegexOption.IGNORE_CASE)
         /** Image pixels per PDF point: a page is 1190 px wide, at most about 8 MB of bitmap at a time. */
         const val SCALE = 2f
         // The page's light palette (univer-style.js --u-* and --u-band-* tokens): paper is always light.

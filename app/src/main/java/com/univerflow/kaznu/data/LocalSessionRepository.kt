@@ -25,7 +25,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import javax.crypto.Cipher
+import com.univerflow.kaznu.domain.BiometricKey
 
 /**
  * The one storage boundary for the encrypted records and preferences. With a PIN the account lives only in
@@ -45,8 +45,16 @@ class LocalSessionRepository(
 
     override suspend fun load(): StoredSession = access {
         var storageError = false
-        val locked = lockVault?.exists() == true
-        val credentials = if (locked || preferences.manualLogin) null else try { vault.read() }
+        // A logout or account removal killed before it deleted every record finishes now, before anything is read.
+        if (preferences.accountErasePending) {
+            try { eraseRecords() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { storageError = true }
+        }
+        // Records that still would not go belong to an account the student left: they are neither read nor asked a PIN for.
+        val leaving = preferences.accountErasePending
+        val locked = !leaving && lockVault?.exists() == true
+        // An unprotected copy an interrupted PIN setup left behind stays until the protected one opens (PIN or
+        // biometric unlock removes it): a lock record a crash left unreadable must not take the only working copy.
+        val credentials = if (leaving || locked || preferences.manualLogin) null else try { vault.read() }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { storageError = true; null }
         val lock = LockSettings(locked, locked && lockVault?.biometricEnrolled() == true,
@@ -58,22 +66,34 @@ class LocalSessionRepository(
     }
 
     override suspend fun saveCredentials(credentials: Credentials) = access {
+        finishErase()
         if (lockVault?.exists() == true) lockVault.saveCredentials(credentials) else vault.save(credentials)
         preferences.accountSaved()
     }
 
+    override suspend fun beginAccountErase() = access { preferences.beginAccountErase() }
     override suspend fun deleteCredentials() = access { eraseAccount() }
     override suspend fun beginSessionClear() = access { preferences.beginSessionClear() }
     override suspend fun finishSessionClear() = access { preferences.finishSessionClear() }
-    override suspend fun setManualLogin(enabled: Boolean) = access { preferences.manualLogin = enabled }
+    override suspend fun setManualLogin(enabled: Boolean) = access {
+        if (enabled) finishErase()
+        preferences.manualLogin = enabled
+    }
 
     /** Removes the account everywhere, the lock with it: a PIN without an account protects nothing. */
     private fun eraseAccount() {
-        preferences.beginSessionClear()
-        vault.delete()
-        lockVault?.delete()
-        lockPreferences?.resetKeepingOffer()
-        preferences.autoLoginPaused = true
+        preferences.beginAccountErase()
+        eraseRecords()
+    }
+
+    /** What an earlier sign-out left goes before the next sign-in: its mark would erase the new account at the next start. */
+    private fun finishErase() { if (preferences.accountErasePending) eraseRecords() }
+
+    /** Every step runs even when one before it fails, and the durable mark stays until all succeeded, so [load] tries again. */
+    private fun eraseRecords() {
+        // The site's notices belong to the account too: a failed write here is retried by the mark, even after a restart.
+        runAll({ vault.delete() }, { lockVault?.delete() }, { lockPreferences?.resetKeepingOffer() }, { preferences.notices = emptyList() })
+        preferences.finishAccountErase()
     }
 
     // App lock.
@@ -82,10 +102,14 @@ class LocalSessionRepository(
         val lock = lockVault ?: throw UnsupportedOperationException()
         require(PinPolicy.weakness(pin) == null)
         lock.create(credentials, pin)
-        // Only now that the protected copy opens, the unprotected one and its key are removed.
-        vault.delete()
         lockPreferences?.clearAttempts()
-        Unit
+        // Only now that the protected copy opens, the unprotected one and its key are removed. The lock is on either
+        // way: a failed delete is retried at the next start and unlock instead of reporting a PIN that is in fact set.
+        dropPlainCopy()
+    }
+
+    private fun dropPlainCopy() {
+        try { vault.delete() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }
     }
 
     /** One guess. The counter rules live in [guessPin], which the unit test drives without Keystore. */
@@ -94,7 +118,7 @@ class LocalSessionRepository(
         val prefs = lockPreferences ?: return UnlockResult.Unavailable
         return guessPin(PreferenceAttempts(prefs, elapsed), { lock.unlockWithPin(pin) }, { credentials ->
             // An unprotected copy left by an interrupted migration goes first: [onRight] may write a fresh one.
-            try { vault.delete() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }
+            dropPlainCopy()
             onRight(credentials)
         }, ::eraseAccount)
     }
@@ -120,17 +144,18 @@ class LocalSessionRepository(
     override suspend fun setAutoLockMs(milliseconds: Long) = access { lockPreferences?.autoLockMs = milliseconds }
     override suspend fun markLockOfferHandled() = access { lockPreferences?.offerHandled = true }
 
-    override suspend fun biometricUnlockCipher(): Cipher? = access {
-        try { lockVault?.takeIf { it.biometricEnrolled() }?.biometricUnlockCipher() }
+    override suspend fun biometricUnlockCipher(): BiometricKey? = access {
+        try { lockVault?.takeIf { it.biometricEnrolled() }?.biometricUnlockCipher()?.let(::CipherKey) }
         catch (_: KeyPermanentlyInvalidatedException) { lockVault?.removeBiometric(); null }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }
     }
 
-    override suspend fun unlockWithBiometric(cipher: Cipher): UnlockResult = access {
+    override suspend fun unlockWithBiometric(key: BiometricKey): UnlockResult = access {
         val lock = lockVault ?: return@access UnlockResult.Unavailable
         try {
-            val credentials = lock.unlockWithBiometric(cipher)
+            val credentials = lock.unlockWithBiometric(CipherKey.of(key))
+            dropPlainCopy()
             lockPreferences?.clearAttempts()
             UnlockResult.Success(credentials)
         } catch (_: KeyPermanentlyInvalidatedException) { lock.removeBiometric(); UnlockResult.BiometricInvalid }
@@ -138,8 +163,8 @@ class LocalSessionRepository(
         catch (_: Exception) { UnlockResult.Unavailable }
     }
 
-    override suspend fun biometricEnrollCipher(): Cipher = access { (lockVault ?: throw UnsupportedOperationException()).biometricEnrollCipher() }
-    override suspend fun finishBiometric(cipher: Cipher) = access { (lockVault ?: throw UnsupportedOperationException()).finishBiometric(cipher) }
+    override suspend fun biometricEnrollCipher(): BiometricKey = access { CipherKey((lockVault ?: throw UnsupportedOperationException()).biometricEnrollCipher()) }
+    override suspend fun finishBiometric(key: BiometricKey) = access { (lockVault ?: throw UnsupportedOperationException()).finishBiometric(CipherKey.of(key)) }
     override suspend fun removeBiometric() = access { lockVault?.removeBiometric() ?: Unit }
 
     override suspend fun setAutoLoginPaused(paused: Boolean) = access { preferences.autoLoginPaused = paused }
@@ -154,6 +179,15 @@ class LocalSessionRepository(
     override suspend fun setStartPage(page: StartPage) = access { preferences.startPage = page }
     override suspend fun setShortcuts(shortcuts: HomeShortcuts) = access { preferences.shortcuts = shortcuts }
     override suspend fun setNotices(notices: List<SiteNotice>) = access { preferences.notices = notices }
+}
+
+/** Runs every one of [steps]; the first failure is thrown once all have run (a cancellation at once). */
+internal fun runAll(vararg steps: () -> Unit) {
+    var failure: Exception? = null
+    for (step in steps) {
+        try { step() } catch (cancelled: CancellationException) { throw cancelled } catch (error: Exception) { if (failure == null) failure = error }
+    }
+    failure?.let { throw it }
 }
 
 /** The wrong-PIN counter. No Android types, so a unit test can spend and return an attempt. */
@@ -183,6 +217,8 @@ internal fun guessPin(
     afterOpen: (Credentials) -> Unit,
     onWipe: () -> Unit,
 ): UnlockResult {
+    // The last allowed guess was counted but the app ended before its answer: the wipe it owed happens now.
+    if (PinLockout.shouldWipe(ledger.failures)) { onWipe(); return UnlockResult.Wiped }
     val wait = ledger.remainingWait()
     if (wait > 0) return UnlockResult.WaitRequired(wait)
     val failures = ledger.failures + 1

@@ -5,7 +5,14 @@ package com.univerflow.kaznu.domain
  * in, the moment they were saved and each non-empty grade with its course's name. Pure Kotlin; the file is
  * [com.univerflow.kaznu.data.LastGradesStore].
  */
-data class LastGrades(val termKey: String, val language: String, val saved: Long, val rows: List<Row>) {
+data class LastGrades(
+    val termKey: String,
+    val language: String,
+    val saved: Long,
+    val rows: List<Row>,
+    /** Each course's graded exam (exam, total, letter) by course name, as Бакалавр read it; none before the exams. */
+    val finals: Map<String, GradeReport.Final> = emptyMap(),
+) {
     /** One grade: "Социология", "РК2", "71" of "100". */
     data class Row(val course: String, val label: String, val value: String, val max: String) {
         /** "85", or "12/25" for a grade not out of 100. */
@@ -16,7 +23,21 @@ data class LastGrades(val termKey: String, val language: String, val saved: Long
     fun byCourse(): List<Pair<String, List<Row>>> = rows.groupBy { it.course }.toList()
 
     fun toMap(): Map<String, Any?> = mapOf("v" to 1, "term" to termKey, "lang" to language, "saved" to saved,
-        "rows" to rows.map { mapOf("course" to it.course, "label" to it.label, "value" to it.value, "max" to it.max) })
+        "rows" to rows.map { mapOf("course" to it.course, "label" to it.label, "value" to it.value, "max" to it.max) }) +
+        (if (finals.isEmpty()) emptyMap() else mapOf("finals" to finals.map { (course, f) ->
+            mapOf("course" to course, "exam" to f.exam, "total" to f.total, "letter" to f.letter)
+        }))
+
+    /**
+     * This reading with the exams [previous] knew for courses it still lists, when it brings none of its own: the journal
+     * page sends its totals without the attestation, and an exam once graded does not go away within a term.
+     */
+    fun keeping(previous: LastGrades?): LastGrades {
+        if (previous == null || previous.termKey != termKey || previous.language != language || previous.finals.isEmpty()) return this
+        val courses = rows.mapTo(HashSet()) { it.course }
+        val kept = previous.finals.filterKeys { it in courses && it !in finals }
+        return if (kept.isEmpty()) this else copy(finals = finals + kept)
+    }
 
     companion object {
         const val MAX_ROWS = 480
@@ -28,7 +49,8 @@ data class LastGrades(val termKey: String, val language: String, val saved: Long
                 course.scores.filter { it.value.isNotEmpty() }
                     .map { Row(course.name.take(MAX_TEXT), it.label.take(MAX_TEXT), it.value.take(MAX_TEXT), it.max.take(MAX_TEXT)) }
             }.take(MAX_ROWS)
-            return if (rows.isEmpty() || saved <= 0) null else LastGrades(totals.termKey.take(MAX_TEXT), totals.language, saved, rows)
+            val finals = totals.courses.mapNotNull { course -> course.final?.let { course.name.take(MAX_TEXT) to it } }.toMap()
+            return if (rows.isEmpty() || saved <= 0) null else LastGrades(totals.termKey.take(MAX_TEXT), totals.language, saved, rows, finals)
         }
 
         /** A saved copy; anything out of shape, empty or over the bounds is null. */
@@ -46,7 +68,13 @@ data class LastGrades(val termKey: String, val language: String, val saved: Long
                 val value = text("value")?.ifEmpty { null } ?: return null
                 Row(course, text("label") ?: return null, value, text("max") ?: return null)
             }
-            return LastGrades(term, language, saved, rows)
+            // Optional (older copies have none); a malformed exam is left out, the totals stay.
+            val finals = (map["finals"] as? List<*>).orEmpty().take(GradeReport.MAX_COURSES).mapNotNull { item ->
+                val row = item as? Map<*, *> ?: return@mapNotNull null
+                val course = (row["course"] as? String)?.takeIf { it.isNotEmpty() && it.length <= MAX_TEXT } ?: return@mapNotNull null
+                GradeReport.final(row)?.let { course to it }
+            }.toMap()
+            return LastGrades(term, language, saved, rows, finals)
         }
     }
 }

@@ -38,7 +38,7 @@
     /* A label in the app language; unknown text comes back unchanged. */
     function say(text) {
         var key = String(text).replace(/\s+/g, ' ').trim();
-        if (EXACT[key]) return pick(EXACT[key]);
+        if (Object.prototype.hasOwnProperty.call(EXACT, key)) return pick(EXACT[key]);
         var m = /^Қате \/ Ошибка: (.*)$/.exec(key);
         if (m) return ERROR_WORD[LANG] + ': ' + m[1];
         return text;

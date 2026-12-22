@@ -69,14 +69,29 @@ class LockCoreTest {
         assertFalse(String(bytes, Charsets.UTF_8).contains("493827"))
     }
 
+    @Test fun aSoftwareOnlyOuterKeyGetsTheStandaloneRounds() {
+        assertEquals(LockCrypto.ITERATIONS, LockCrypto.iterationsFor(secureHardware = true))
+        assertEquals(LockCrypto.SOFTWARE_KEY_ITERATIONS, LockCrypto.iterationsFor(secureHardware = false))
+        // A key whose hardware cannot be read counts as software.
+        val unknown = object : OuterWrapper by SoftwareOuter() { override fun secureHardware(): Boolean = error("no KeyInfo") }
+        val (record, key) = LockedVaultCore(unknown).create(account, pin("493827"))
+        key.fill(0)
+        assertEquals(LockCrypto.SOFTWARE_KEY_ITERATIONS, record.iterations)
+        assertEquals(record.iterations, LockRecord.decode(record.encode()).iterations)
+    }
+
     @Test fun recordSurvivesEncodingAndRejectsDamage() {
         val core = LockedVaultCore(SoftwareOuter())
         val (record, _) = core.create(account, pin("493827"), iterations)
-        val again = LockRecord.decode(record.encode())
+        val again = LockRecord.decode(record.encode(), minIterations = iterations)
         assertEquals(account.login, core.unlockWithPin(again, pin("493827")).credentials.login)
+        assertThrows("fewer rounds than any version wrote", IllegalArgumentException::class.java) { LockRecord.decode(record.encode()) }
+        assertThrows("bytes after the last field", IllegalArgumentException::class.java) {
+            LockRecord.decode(record.encode() + byteArrayOf(0), minIterations = iterations)
+        }
         assertThrows(IllegalArgumentException::class.java) { LockRecord.decode(byteArrayOf(1, 2, 3)) }
         val flipped = record.encode().also { it[it.size - 3] = (it[it.size - 3].toInt() xor 1).toByte() }
-        assertThrows(GeneralSecurityException::class.java) { core.unlockWithPin(LockRecord.decode(flipped), pin("493827")) }
+        assertThrows(GeneralSecurityException::class.java) { core.unlockWithPin(LockRecord.decode(flipped, minIterations = iterations), pin("493827")) }
     }
 
     @Test fun newPinKeepsTheAccountAndRetiresTheOldPin() {
@@ -125,6 +140,13 @@ class LockCoreTest {
         assertTrue(PinLockout.delayAfter(9) > PinLockout.delayAfter(8) && PinLockout.delayAfter(8) > PinLockout.delayAfter(7))
         assertFalse(PinLockout.shouldWipe(9)); assertTrue(PinLockout.shouldWipe(10))
         assertEquals(0, PinLockout.attemptsLeft(10)); assertEquals(6, PinLockout.attemptsLeft(4))
+    }
+
+    @Test fun aTenthGuessCutShortStillErasesBeforeAnyNewGuess() {
+        var wiped = false; var tried = false
+        val counted = FakeAttempts(10)
+        assertEquals(UnlockResult.Wiped, guessPin(counted, { tried = true; throw WrongPinException() }, {}, { wiped = true; counted.clearAttempts() }))
+        assertTrue(wiped); assertFalse("no eleventh guess is checked", tried)
     }
 
     @Test fun aWaitCountsDownAndARestartGivesItBackWhole() {
@@ -194,5 +216,14 @@ class LockCoreTest {
     @Test fun onlyKnownAutoLockTimesAreKept() {
         assertEquals(15_000L, AutoLock.normalize(15_000))
         assertEquals(AutoLock.DEFAULT, AutoLock.normalize(123))
+    }
+
+    @Test fun erasingTheAccountRunsEveryStepEvenAfterOneFails() {
+        val ran = mutableListOf<Int>()
+        val error = org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            com.univerflow.kaznu.data.runAll({ ran += 1; error("vault") }, { ran += 2 }, { ran += 3; error("lock") })
+        }
+        org.junit.Assert.assertEquals("vault", error.message)
+        org.junit.Assert.assertEquals(listOf(1, 2, 3), ran)
     }
 }

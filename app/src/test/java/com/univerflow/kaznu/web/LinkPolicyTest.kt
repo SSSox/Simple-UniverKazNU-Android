@@ -1,6 +1,8 @@
 package com.univerflow.kaznu.web
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LinkPolicyTest {
@@ -45,5 +47,13 @@ class LinkPolicyTest {
             "https://univer.kaznu.kz/student/attentionStudents/12", "https://univer.kaznu.kz/", "https://dl.kaznu.kz/login/logout.php?sesskey=x",
             "https://dl.kaznu.kz/course/view.php?id=7&sesskey=abc")
             .forEach { assertEquals(it, LinkStep.BLOCK, LinkPolicy.step(it, gesture = true, redirect = false)) }
+    }
+
+    @Test fun aFormSentFromTheLinkWindowNeverReachesUniverOrMoodle() {
+        assertTrue(LinkPolicy.blocksSubmission("https://univer.kaznu.kz/user/login", "POST", mainFrame = true))
+        assertTrue(LinkPolicy.blocksSubmission("https://univer.kaznu.kz/user/login", "put", mainFrame = true))
+        assertFalse("a study site keeps its own forms", LinkPolicy.blocksSubmission("https://docs.google.com/forms/d/1", "POST", mainFrame = true))
+        assertFalse("a plain page load", LinkPolicy.blocksSubmission("https://univer.kaznu.kz/student/", "GET", mainFrame = true))
+        assertFalse("frames are left to the page", LinkPolicy.blocksSubmission("https://univer.kaznu.kz/user/login", "POST", mainFrame = false))
     }
 }

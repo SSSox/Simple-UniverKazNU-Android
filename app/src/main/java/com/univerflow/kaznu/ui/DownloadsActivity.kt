@@ -10,7 +10,7 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.view.LayoutInflater
 import android.view.MenuItem
-import android.widget.PopupMenu
+import androidx.appcompat.widget.PopupMenu
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -420,7 +420,7 @@ class DownloadsActivity : AppCompatActivity() {
     }
 
     private fun showActions(anchor: android.view.View, record: DownloadRecord) {
-        PopupMenu(this, anchor).apply {
+        PopupMenu(this, anchor, android.view.Gravity.END).apply {
             if (available(record)) {
                 menu.add(0, 1, 0, localized.getString(R.string.open_inside))
                 menu.add(0, 2, 1, localized.getString(R.string.open_external))

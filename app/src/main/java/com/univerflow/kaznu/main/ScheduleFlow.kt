@@ -95,7 +95,11 @@ class ScheduleFlow(private val activity: AppCompatActivity, private val model: U
                 if (!isActive || epoch != host.sessionEpoch || model.state.value.locked || AppLockSession.locked) return@launch
                 if (made == null) { host.message(R.string.schedule_empty); return@launch }
                 delivered = true
-                val open = { deliver(made, title, kind) }
+                // The question may be answered after a sign-out or lock: then the file goes instead.
+                val open: () -> Unit = {
+                    if (epoch == host.sessionEpoch && !model.state.value.locked && !AppLockSession.locked) deliver(made, title, kind)
+                    else made.parentFile?.deleteRecursively()
+                }
                 if (pair.missing.isEmpty()) open() else confirm(unreadText(pair, labels, kind), open, declined = { made.parentFile?.deleteRecursively() })
             } finally {
                 // A file that never reached the calendar or the share sheet (failed, empty, cancelled by logout, locked) is not kept.
@@ -124,6 +128,10 @@ class ScheduleFlow(private val activity: AppCompatActivity, private val model: U
                 host.message(if (kind == ExportKind.PICTURE) R.string.schedule_error else R.string.calendar_missing)
                 file.parentFile?.deleteRecursively()
             }
+        } catch (_: RuntimeException) {
+            // A file the provider refuses or an app that cannot take it: say so instead of ending the screen.
+            host.message(R.string.schedule_error)
+            file.parentFile?.deleteRecursively()
         }
     }
 }

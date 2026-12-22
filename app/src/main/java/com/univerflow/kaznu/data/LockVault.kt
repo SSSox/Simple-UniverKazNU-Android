@@ -45,6 +45,15 @@ class KeystoreWrapper(private val alias: String = "univer.lock.outer.v1") : Oute
         return cipher.doFinal(sealed.data)
     }
 
+    override fun secureHardware(): Boolean {
+        val key = key()
+        val info = javax.crypto.SecretKeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
+            .getKeySpec(key, android.security.keystore.KeyInfo::class.java) as android.security.keystore.KeyInfo
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            info.securityLevel == KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT || info.securityLevel == KeyProperties.SECURITY_LEVEL_STRONGBOX
+        else @Suppress("DEPRECATION") info.isInsideSecureHardware
+    }
+
     fun delete() { store().apply { if (containsAlias(alias)) deleteEntry(alias) } }
 }
 
@@ -65,7 +74,7 @@ class LockVault(
     private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
     fun exists() = file.baseFile.exists() || File(file.baseFile.path + ".bak").exists()
-    private fun read() = LockRecord.decode(file.openRead().use { it.readBytes() })
+    private fun read() = LockRecord.decode(file.openRead().readAtMost(64 * 1024) ?: throw IllegalArgumentException("Record too large"))
     private fun write(record: LockRecord) {
         val output = file.startWrite()
         try { output.write(record.encode()); file.finishWrite(output) }
@@ -78,10 +87,22 @@ class LockVault(
     /** Protects [credentials] with [pin]; the vault stays unlocked. The caller removes the old unprotected copy. */
     fun create(credentials: Credentials, pin: CharArray) {
         val (record, key) = core.create(credentials, pin)
-        write(record)
+        // Opened the way an unlock will open it, Keystore layer and PIN included, before anything is written: a record
+        // only the data key could open would replace the working account with one no PIN unlocks.
+        try {
+            val opened = core.unlockWithPin(record, pin)
+            try { check(opened.credentials.login == credentials.login) } finally { opened.dataKey.fill(0) }
+            write(record)
+        } catch (failure: Exception) { key.fill(0); throw failure }
+        try {
+            // Read it back once from the file: a record that cannot be opened must not replace the working one.
+            check(core.credentialsWith(read(), key).login == credentials.login)
+        } catch (failure: Exception) {
+            file.delete()
+            key.fill(0)
+            throw failure
+        }
         replaceDataKey(key)
-        // Read it back once: a record that cannot be opened must not replace the working one.
-        check(core.credentialsWith(read(), key).login == credentials.login)
     }
 
     fun unlockWithPin(pin: CharArray): Credentials {
@@ -104,6 +125,9 @@ class LockVault(
     // Biometrics: a Keystore key that needs a fingerprint or face for every use wraps the data key a second time.
 
     private fun biometricKey(): SecretKey {
+        // The record forgets the old wrapping first: a prompt cancelled after the key is replaced must not leave a
+        // record that names a key no longer there (read later as "biometrics changed").
+        if (exists() && read().biometric != null) write(read().withBiometric(null))
         store().apply { if (containsAlias(biometricAlias)) deleteEntry(biometricAlias) }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
             val builder = KeyGenParameterSpec.Builder(biometricAlias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
@@ -141,14 +165,16 @@ class LockVault(
         val sealed = record.biometric ?: error("Biometrics not enabled")
         cipher.updateAAD(core.aadBiometric)
         val key = cipher.doFinal(sealed.data)
-        val credentials = core.credentialsWith(record, key)
+        val credentials = try { core.credentialsWith(record, key) } catch (failure: Exception) { key.fill(0); throw failure }
         replaceDataKey(key)
         return credentials
     }
 
     fun removeBiometric() {
-        if (exists()) write(read().withBiometric(null))
-        store().apply { if (containsAlias(biometricAlias)) deleteEntry(biometricAlias) }
+        // The key goes even when the record cannot be rewritten now; a record still naming it then reads as invalid
+        // and is cleared at the next try.
+        try { if (exists()) write(read().withBiometric(null)) }
+        finally { store().apply { if (containsAlias(biometricAlias)) deleteEntry(biometricAlias) } }
     }
 
     private fun replaceDataKey(key: ByteArray) { dataKey?.fill(0); dataKey = key }

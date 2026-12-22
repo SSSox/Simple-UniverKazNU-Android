@@ -16,6 +16,7 @@ import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -33,6 +34,7 @@ import com.univerflow.kaznu.web.LinkPolicy
 import com.univerflow.kaznu.web.LinkProfile
 import com.univerflow.kaznu.web.LinkStep
 import com.univerflow.kaznu.web.SitePolicy
+import java.io.ByteArrayInputStream
 
 /**
  * Pages of other sites inside the app, like Moodle's panel, in a WebView profile of their own ([LinkProfile]): their
@@ -60,7 +62,8 @@ class LinkViewerActivity : AppCompatActivity() {
         language = AppLanguage.fromCode(intent.getStringExtra(EXTRA_LANGUAGE))
         start = intent.getStringExtra(EXTRA_URL).orEmpty()
         // The address is checked again here: only an https page on a named host, and only with a separate profile.
-        if (preferences.sessionClearPending || !LinkProfile.available() ||
+        // Locked: nothing is loaded behind the PIN (the page would reach the network before ON_START checks the lock).
+        if (AppLockSession.locked || preferences.sessionClearPending || !LinkProfile.available() ||
             LinkPolicy.open(start, preferBrowser = false, windowAvailable = true) != LinkOpening.APP) {
             finish(); return
         }
@@ -167,6 +170,12 @@ class LinkViewerActivity : AppCompatActivity() {
     }
 
     private inner class Client : WebViewClient() {
+        // A form's POST does not pass shouldOverrideUrlLoading: the same rule is kept here, so a page cannot post its
+        // way to Univer, Moodle or a scheme the window never opens.
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            if (!LinkPolicy.blocksSubmission(request.url.toString(), request.method, request.isForMainFrame)) return null
+            return WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(ByteArray(0)))
+        }
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url.toString()
             // Frames may show what pages embed; other schemes (intent:, file:, apps) never load anywhere.

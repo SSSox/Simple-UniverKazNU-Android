@@ -74,6 +74,9 @@ class SitePolicyTest {
             assertEquals(news, AppSection.NEWS, SitePolicy.section(SitePolicy.ORIGIN + news))
         assertEquals(AppSection.GPA, SitePolicy.section(SitePolicy.ORIGIN + "/my/calculatorgpa/"))
         assertEquals(AppSection.PLAN, SitePolicy.section(SitePolicy.ORIGIN + "/student/educplan/"))
+        assertEquals(AppSection.EXAMS, SitePolicy.section(SitePolicy.ORIGIN + "/student/myexam/schedule/"))
+        assertEquals(AppSection.EXAMS, SitePolicy.section(SitePolicy.ORIGIN + "/student/myexam/schedule/2026/1"))
+        assertNull(SitePolicy.section(SitePolicy.ORIGIN + "/student/mymidterm/schedule/"))
         assertEquals(AppSection.DEBTS, SitePolicy.section(SitePolicy.ORIGIN + "/student/fail/"))
         assertEquals(AppSection.RETAKES, SitePolicy.section(SitePolicy.ORIGIN + "/student/failfx/"))
         assertEquals(AppSection.ADVISOR, SitePolicy.section(SitePolicy.ORIGIN + "/student/advicer/"))
@@ -130,6 +133,8 @@ class SitePolicyTest {
             "https://user@example.org/", "https://192.168.1.10/", "https://0x7f.1/", "https://[::1]/", "https://localhost/",
             "https://example.org./", "ftp://example.org/", "javascript:alert(1)", "https://example.org/\n", null)
             .forEach { assertFalse(it.toString(), SitePolicy.studyLink(it)) }
+        listOf("http://printer.local/a", "https://wiki.internal/x", "http://router.lan/", "https://box.LOCALHOST/")
+            .forEach { assertFalse("a local network name: $it", SitePolicy.studyLink(it)) }
         val material = "https://univer.kaznu.kz/student/umkd/get/3321866/99281/2026/1"
         assertTrue(SitePolicy.materialLink(material, "https://drive.google.com/file/d/1/view"))
         assertFalse(SitePolicy.materialLink(material, "https://univer.kaznu.kz/student/umkd/"))
@@ -196,5 +201,12 @@ class SitePolicyTest {
         assertEquals(StartPage.BACHELOR, StartPage.fromCode("unknown"))
         assertEquals(StartPage.NEWS, StartPage.fromCode(StartPage.NEWS.code))
         assertEquals(StartPage.BACHELOR, StartPage.fromCode(StartPage.BACHELOR.code))
+    }
+
+    @Test fun logoutIsRecognisedWhateverTheCaseOrEncodingOfItsPath() {
+        listOf("https://univer.kaznu.kz/user/logout", "https://univer.kaznu.kz/User/Logout/",
+            "https://univer.kaznu.kz/user/log%6Fut").forEach { assertTrue(it, SitePolicy.logout(it)) }
+        listOf("https://univer.kaznu.kz/user/login", "https://evil.test/user/logout",
+            "https://univer.kaznu.kz/user/logout/x").forEach { assertFalse(it, SitePolicy.logout(it)) }
     }
 }

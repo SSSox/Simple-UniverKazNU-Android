@@ -27,6 +27,13 @@ object LinkPolicy {
     }
 
     /**
+     * A form sent from the link window (POST and the like) to a page the window would not keep: answered with 403,
+     * since such a request cannot be handed over without sending it, and Univer or Moodle must never receive it here.
+     */
+    fun blocksSubmission(url: String?, method: String?, mainFrame: Boolean): Boolean =
+        mainFrame && !method.equals("GET", true) && step(url, gesture = false, redirect = false) != LinkStep.STAY
+
+    /**
      * A main-frame navigation in the link window. Https pages stay. A deliberate tap on a Univer or Moodle page goes back
      * to the main screen, signed in as usual; a redirect or a script never does, so another site cannot drive the
      * signed-in session. Mail, phone and plain http go to the system only on a tap; any other scheme is refused.

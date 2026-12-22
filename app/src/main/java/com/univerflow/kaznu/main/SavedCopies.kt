@@ -2,6 +2,7 @@ package com.univerflow.kaznu.main
 
 import android.content.Context
 import android.view.View
+import androidx.core.view.isVisible
 import androidx.lifecycle.LifecycleCoroutineScope
 import com.univerflow.kaznu.data.SectionStore
 import com.univerflow.kaznu.domain.AppLanguage
@@ -128,7 +129,7 @@ class SavedCopies(
     fun all(language: AppLanguage): SavedSections? = sections?.inLanguage(language.siteCode)
 
     private fun update() {
-        val now = coverView.visibility == View.VISIBLE || failedKind != null
+        val now = coverView.isVisible || failedKind != null
         if (now == shown) return
         shown = now
         shownChanged()

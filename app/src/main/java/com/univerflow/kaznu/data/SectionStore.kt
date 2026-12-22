@@ -21,8 +21,8 @@ class SectionStore(private val path: File) {
     /** The copies of [owner] (any, when it is unknown); another account's file is deleted. Null when none is kept. */
     @Synchronized fun read(owner: String? = null): SavedSections? {
         val kept = runCatching {
-            if (!path.exists() || path.length() > MAX_SIZE) return@runCatching null
-            PageJson.map(path.readBytes().toString(Charsets.UTF_8), "", MAX_SIZE, maxDepth = SavedSections.DEPTH + 1)?.let(SavedSections::restore)
+            val bytes = path.readAtMost(MAX_SIZE) ?: return@runCatching null
+            PageJson.map(bytes.toString(Charsets.UTF_8), "", MAX_SIZE, maxDepth = SavedSections.DEPTH + 1)?.let(SavedSections::restore)
         }.getOrNull()
         if (kept != null && owner != null && kept.owner != owner) { delete(); return null }
         return kept?.takeUnless { it.empty }
@@ -35,7 +35,7 @@ class SectionStore(private val path: File) {
         val bytes = JSONObject(next.toMap()).toString().toByteArray(Charsets.UTF_8)
         if (bytes.size > MAX_SIZE) return null
         return try {
-            temp.writeBytes(bytes)
+            temp.writeDurably(bytes)
             // rename(2) replaces the old file in one step.
             if (temp.renameTo(path)) next else null
         } catch (_: Exception) {

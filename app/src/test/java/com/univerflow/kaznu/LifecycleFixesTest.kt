@@ -5,6 +5,7 @@ import com.univerflow.kaznu.domain.UnlockResult
 import com.univerflow.kaznu.main.LinkReturnAction
 import com.univerflow.kaznu.main.MainNavigationGate
 import com.univerflow.kaznu.main.RendererRecovery
+import com.univerflow.kaznu.main.WindowSecurity
 import com.univerflow.kaznu.main.changeWithVerifiedPin
 import com.univerflow.kaznu.ui.PinFlowController
 import com.univerflow.kaznu.ui.PinPad
@@ -749,5 +750,39 @@ class LifecycleFixesTest {
         assertTrue("Chained create() accept job must be cancelled by hide()", acceptCancelled)
         assertTrue(erased(next1) && erased(next2))
         assertEquals(0, accepted)
+    }
+
+    @Test
+    fun windowStaysSecureWhileAnyLockIsUp() {
+        // Unlocked and in front: the student may capture the site.
+        assertFalse(WindowSecurity.forced(pinShown = false, locked = false, lockEnabled = true, inForeground = true, savedDataShown = false))
+        // A PIN-protected app going to Recents is covered.
+        assertTrue(WindowSecurity.forced(pinShown = false, locked = false, lockEnabled = true, inForeground = false, savedDataShown = false))
+        // The process-wide lock (another screen asked for the PIN) keeps this window secure even in front.
+        assertTrue(WindowSecurity.forced(pinShown = false, locked = true, lockEnabled = true, inForeground = true, savedDataShown = false))
+        // The PIN pad being set up before any PIN exists.
+        assertTrue(WindowSecurity.forced(pinShown = true, locked = false, lockEnabled = false, inForeground = true, savedDataShown = false))
+        // Saved grades or copies on screen, PIN or not.
+        assertTrue(WindowSecurity.forced(pinShown = false, locked = false, lockEnabled = false, inForeground = true, savedDataShown = true))
+        assertFalse(WindowSecurity.forced(pinShown = false, locked = false, lockEnabled = false, inForeground = false, savedDataShown = false))
+    }
+}
+
+class DrawerAccountLabelTest {
+    @org.junit.Test fun aManualSignInIsNotCalledSaved() {
+        org.junit.Assert.assertEquals(R.string.account_manual, com.univerflow.kaznu.main.MainChrome.accountLabel(paused = false, manualLogin = true))
+        org.junit.Assert.assertEquals(R.string.account_saved, com.univerflow.kaznu.main.MainChrome.accountLabel(paused = false, manualLogin = false))
+        org.junit.Assert.assertEquals(R.string.account_paused, com.univerflow.kaznu.main.MainChrome.accountLabel(paused = true, manualLogin = true))
+    }
+}
+
+class SaveEndTest {
+    @org.junit.Test fun aSignOutThatBeganDuringTheSaveIsNotJoinedByAResumedPage() {
+        val next = com.univerflow.kaznu.main.SaveEnd::next
+        org.junit.Assert.assertEquals(com.univerflow.kaznu.main.AfterSave.NOTHING, next(true, false, true, true))
+        org.junit.Assert.assertEquals(com.univerflow.kaznu.main.AfterSave.NOTHING, next(false, true, false, false))
+        org.junit.Assert.assertEquals(com.univerflow.kaznu.main.AfterSave.RECREATE, next(false, false, true, true))
+        org.junit.Assert.assertEquals(com.univerflow.kaznu.main.AfterSave.RESUME_DOCUMENT, next(false, false, false, true))
+        org.junit.Assert.assertEquals(com.univerflow.kaznu.main.AfterSave.RESUME_PAGE, next(false, false, false, false))
     }
 }

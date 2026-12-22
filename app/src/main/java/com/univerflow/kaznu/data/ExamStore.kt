@@ -12,7 +12,8 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * The saved exams and midterms (noBackupFilesDir/exams.json), read by the exam reminders. Sign-out erases it; a
+ * The saved exams, midterms and consultations (noBackupFilesDir/exams.json), read by the exam reminders, the widget and
+ * the offline schedule. Sign-out erases it; a
  * list handed over before the erase but written after it is dropped by [generation].
  */
 object ExamStore {
@@ -26,8 +27,7 @@ object ExamStore {
     private fun file(context: Context) = AtomicFile(File(context.applicationContext.noBackupFilesDir, NAME))
 
     @Synchronized fun read(context: Context): ExamPlan? = runCatching {
-        val bytes = file(context).readFully()
-        if (bytes.size > MAX_SIZE) return null
+        val bytes = file(context).readAtMost(MAX_SIZE) ?: return null
         PageJson.map(bytes.toString(Charsets.UTF_8), "", MAX_SIZE, maxDepth = 3)?.let(ExamPlan::restore)
     }.getOrNull()
 
@@ -56,5 +56,6 @@ object ExamStore {
         .put("items", JSONArray(plan.items.map { item ->
             JSONObject().put("kind", item.kind.wire).put("subject", item.subject)
                 .put("start", Timetable.iso(item.date) + "T" + Timetable.clock(item.minute)).put("place", item.place)
+                .apply { if (item.consult) put("consult", true) }
         }))
 }

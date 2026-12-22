@@ -7,7 +7,7 @@ import org.junit.Test
 class TrackersTest {
     @Test fun theSitesGoogleAnalyticsTagAndItsBeaconsAreBlocked() {
         listOf("www.googletagmanager.com", "googletagmanager.com", "www.google-analytics.com", "region1.google-analytics.com",
-            "analytics.google.com", "region1.analytics.google.com", "WWW.GoogleTagManager.COM", "www.google-analytics.com.")
+            "analytics.google.com", "region1.analytics.google.com", "WWW.GoogleTagManager.COM", "www.google-analytics.com.", "www.google-analytics.com..")
             .forEach { assertTrue(it, Trackers.blocked(it)) }
     }
 

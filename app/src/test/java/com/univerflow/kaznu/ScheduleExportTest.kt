@@ -175,6 +175,13 @@ class ScheduleExportTest {
         assertEquals("never under half, the rest left out and said", PictureCanvas(0.5f, 12000, cut = true), SchedulePicture.canvas(100000f, 12000f, 2f))
     }
 
+    @Test fun aSmallHeapDrawsAShorterPicture() {
+        // 1560 px wide: 12000 px of height is a 75 MB bitmap, more than a quarter of a 128 MB heap.
+        assertEquals(12000f, SchedulePicture.heightLimit(1560, 512L * 1024 * 1024, 12000f))
+        val small = SchedulePicture.heightLimit(1560, 128L * 1024 * 1024, 12000f)
+        assertTrue(small.toString(), small < 12000f && small * 1560 * 4 <= 32L * 1024 * 1024)
+    }
+
     @Test fun aWeekThatEndsMidweekLeavesOutTheClassesAfterItsLastDay() {
         val monday = day("2026-12-14")
         val column = SchedulePicture.weeks(pair(week(16, monday, lesson(0, 9 * 60, "Политология"), lesson(4, 9 * 60, "Культурология"), last = day("2026-12-16")),

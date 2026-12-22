@@ -39,11 +39,15 @@ class SingleSignOnPolicyTest {
         }
         listOf("https://dl.kaznu.edu.kz/login/index.php", "https://dl.kaznu.edu.kz/login/logout.php?sesskey=abc",
             "https://dl.kaznu.edu.kz/auth/univer/login.php?token=abc", "https://dl.kaznu.edu.kz/mod/assign/view.php?id=1&sesskey=x",
-            "https://dl.kaznu.edu.kz/admin/", "https://univer.kaznu.kz/student/umkd/", "https://evil.test/my/").forEach {
+            "https://dl.kaznu.edu.kz/admin/", "https://univer.kaznu.kz/student/umkd/", "https://evil.test/my/",
+            // Percent-encoded and upper-case spellings of the same steps.
+            "https://dl.kaznu.edu.kz/%6Cogin/logout.php?sesskey=abc", "https://dl.kaznu.edu.kz/LOGIN/index.php",
+            "https://dl.kaznu.edu.kz/a%75th/univer/login.php").forEach {
             assertFalse(it, SingleSignOnPolicy.moodleResumable(it))
         }
         assertTrue(SingleSignOnPolicy.moodleLogout("https://dl.kaznu.edu.kz/login/logout.php?sesskey=abc"))
         assertFalse(SingleSignOnPolicy.moodleLogout("https://univer.kaznu.kz/login/logout.php"))
+        assertTrue(SingleSignOnPolicy.moodleLogout("https://dl.kaznu.edu.kz/%6Cogin/logout.php"))
     }
     @Test fun moodleFilesStayWithinMoodleAndUniverFilesWithinUniver() {
         val file = "https://dl.kaznu.edu.kz/pluginfile.php/12/mod_assign/intro/task.pdf?forcedownload=1"
