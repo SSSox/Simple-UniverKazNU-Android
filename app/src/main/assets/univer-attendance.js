@@ -1101,11 +1101,17 @@
                 return Math.max(0, chosen.offsetLeft - (list.clientWidth - chosen.offsetWidth) / 2);
             }, left => {
                 if (left === null || state !== owner || selectedCourse !== wanted || owner.courseShown === wanted) return;
-                owner.courseShown = wanted; list.scrollLeft = left;
+                owner.courseShown = wanted; owner.courseWatch?.disconnect(); owner.courseWatch = null;
+                list.scrollLeft = left;
             });
             centre();
             if (typeof requestAnimationFrame === 'function') requestAnimationFrame(centre);
             setTimeout(centre, 120); // A hidden WebView throttles animation frames.
+            // On a busy phone the style can come later than that: the row changes size when it becomes one line.
+            owner.courseWatch?.disconnect(); owner.courseWatch = null;
+            if (owner.courseShown !== wanted && typeof ResizeObserver === 'function') {
+                owner.courseWatch = new ResizeObserver(centre); owner.courseWatch.observe(list);
+            }
         }
     }
     // Hides the outermost [elements] wholly inside [start, end) (and before [last], when given).
@@ -1265,7 +1271,7 @@
         restoreLogs(); resetVisibility(); restoreAbsenceMarks(); removeOwned(); restoreLabels();
         finals.clear(); marks.clear(); finalsAsked = false;
         plans.clear(); planTries.clear(); planQueue = []; planBusy = false; planEpoch++;
-        state?.host.remove(); state = null;
+        state?.courseWatch?.disconnect(); state?.host.remove(); state = null;
     }
     window.__univerAttendanceV1 = {apply, release, showDates, close};
 })();

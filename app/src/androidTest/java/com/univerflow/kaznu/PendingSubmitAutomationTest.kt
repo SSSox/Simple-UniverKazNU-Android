@@ -100,8 +100,10 @@ class PendingSubmitAutomationTest {
 
     private fun awaitCondition(condition: () -> Boolean) {
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
-        while (!condition() && System.nanoTime() < end) Thread.sleep(150)
-        assertTrue("Automation reached the expected state", condition())
+        // Asked once per round: a second question after a yes can meet a navigation, whose lost answer reads as a no.
+        var reached = condition()
+        while (!reached && System.nanoTime() < end) { Thread.sleep(150); reached = condition() }
+        assertTrue("Automation reached the expected state", reached)
     }
 
     /** The site's login form; its answer is held, as during the 20–30 s the site takes to answer a sign-in. */

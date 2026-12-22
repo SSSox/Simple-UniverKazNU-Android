@@ -2,9 +2,11 @@ package com.univerflow.kaznu
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.webkit.SslErrorHandler
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -33,6 +35,8 @@ class HttpErrorRecoveryTest {
     /** Reserved by RFC 2606: the name never resolves, so the load fails without anything being sent. */
     private val unreachableUrl = "https://fixture.invalid/"
     private val failed = CountDownLatch(1)
+    /** Runs inside the failure's callback, before the browser's own error page takes its place in the history. */
+    private var onFailure: ((MainActivity) -> Unit)? = null
 
     @Test fun getRetrySurvivesTheLaterStatusProbeAndRecoversWithoutStartupRedirect() = withFixture("GET") { scenario, first, recovered, requests ->
         assertTrue(first.await(15, TimeUnit.SECONDS))
@@ -124,6 +128,51 @@ class HttpErrorRecoveryTest {
         scenario.onActivity { MainActivity::class.java.getDeclaredMethod("settlePage").apply { isAccessible = true }.invoke(it) }
         Thread.sleep(400)
         scenario.onActivity { assertNotEquals(View.VISIBLE, it.findViewById<View>(R.id.error_overlay).visibility) }
+    }
+
+    /** The error screen shows a moment before the failed page enters the history: Back then went one page too far. */
+    @Test fun backPressedTheMomentALoadFailsReturnsToThePageItWasOpenedFrom() = withFixture("GET", commits = true) { scenario, first, recovered, _ ->
+        openTwoPages(scenario, first, recovered)
+        onFailure = { it.findViewById<View>(R.id.error_back).performClick() }
+        scenario.onActivity { it.findViewById<WebView>(R.id.web_view).loadUrl(unreachableUrl) }
+        assertTrue(failed.await(15, TimeUnit.SECONDS))
+        assertReturned(scenario)
+    }
+
+    /** A refused certificate leaves no page of its own in the history: the page under the error screen is the previous one. */
+    @Test fun backFromARefusedCertificateReturnsToThePageItWasOpenedFrom() = withFixture("GET", commits = true) { scenario, first, recovered, _ ->
+        openTwoPages(scenario, first, recovered)
+        scenario.onActivity {
+            val web = it.findViewById<WebView>(R.id.web_view)
+            val target = "$fixtureUrl/refused"
+            field("navigationGetUrl").set(it, target)
+            val certificate = android.net.http.SslCertificate("CN=fixture", "CN=fixture", java.util.Date(0), java.util.Date(0))
+            val handler = SslErrorHandler::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+            (field("pageClient").get(it) as WebViewClient).onReceivedSslError(web, handler, SslError(SslError.SSL_UNTRUSTED, certificate, target))
+            assertEquals(View.VISIBLE, it.findViewById<View>(R.id.error_overlay).visibility)
+            it.findViewById<View>(R.id.error_back).performClick()
+        }
+        assertReturned(scenario)
+    }
+
+    /** Two known pages in the history, so that a step too far is seen as another address. */
+    private fun openTwoPages(scenario: ActivityScenario<MainActivity>, first: CountDownLatch, recovered: CountDownLatch) {
+        assertTrue(first.await(15, TimeUnit.SECONDS))
+        scenario.onActivity { it.findViewById<View>(R.id.error_retry).performClick() }
+        assertTrue(recovered.await(15, TimeUnit.SECONDS))
+        scenario.onActivity { it.findViewById<WebView>(R.id.web_view).loadUrl("$fixtureUrl/next") }
+        waitFor(scenario) { it.findViewById<WebView>(R.id.web_view).copyBackForwardList().currentItem?.url == "$fixtureUrl/next" }
+    }
+
+    private fun assertReturned(scenario: ActivityScenario<MainActivity>) {
+        waitFor(scenario) {
+            it.findViewById<View>(R.id.error_overlay).visibility != View.VISIBLE && !field("pageLoading").getBoolean(it)
+        }
+        Thread.sleep(700)
+        scenario.onActivity {
+            assertEquals("$fixtureUrl/next", it.findViewById<WebView>(R.id.web_view).copyBackForwardList().currentItem?.url)
+            assertNotEquals(View.VISIBLE, it.findViewById<View>(R.id.error_overlay).visibility)
+        }
     }
 
     @Test fun backWaitsWhileTheSessionIsWiped() = withFixture("GET") { scenario, first, recovered, _ ->
@@ -233,7 +282,7 @@ class HttpErrorRecoveryTest {
                     }
                     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
                         original.onReceivedError(view, request, error)
-                        if (request.isForMainFrame) failed.countDown()
+                        if (request.isForMainFrame) { onFailure?.invoke(activity); failed.countDown() }
                     }
                     override fun onPageCommitVisible(view: WebView, url: String?) { if (commits) original.onPageCommitVisible(view, url) }
                     override fun onFormResubmission(view: WebView, dontResend: android.os.Message, resend: android.os.Message) =

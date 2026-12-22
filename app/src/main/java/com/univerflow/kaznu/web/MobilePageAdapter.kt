@@ -211,6 +211,10 @@ class MobilePageAdapter(
         })();""", { callback(it == "true") })
     }
 
+    /**
+     * The message listener only falls silent and goes with its WebView, which every caller destroys next: taking it off while
+     * the page is changing aborts the process inside WebView 158 (CloseDuringNavigationTest).
+     */
     fun close() {
         if (closed) return
         closed = true
@@ -218,8 +222,6 @@ class MobilePageAdapter(
         scope.cancel()
         startScript?.remove()
         startScript = null
-        if (messages && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
-            WebViewCompat.removeWebMessageListener(web, EVENTS)
     }
 
     private fun quote(value: String) = jsString(value)

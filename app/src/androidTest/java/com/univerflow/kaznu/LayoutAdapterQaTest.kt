@@ -152,7 +152,7 @@ class LayoutAdapterQaTest {
         // Back (the native callback runs this) closes the view.
         assertEquals("true", eval("window.__univerTablesV1.close()"))
         // The table flies back to its place first; the button is there once it has landed.
-        Thread.sleep(700)
+        awaitLanding()
         assertEquals("focus returns to the button that opened the view", "true", eval("document.activeElement===window.own"))
 
         // Opened with nothing focused: focus goes to this table's own button, not to the first one on the page.
@@ -160,8 +160,15 @@ class LayoutAdapterQaTest {
         eval("document.activeElement.blur();window.__univerTablesV1.open(document.getElementById('second'))")
         Thread.sleep(500)
         assertEquals("true", eval("window.__univerTablesV1.close()"))
-        Thread.sleep(700)
+        awaitLanding()
         assertEquals("focus goes to this table's own Expand", "true", eval("document.activeElement===window.own"))
+    }
+
+    /** The view is gone once its table is back; on a page whose frames stall the app lands it after a second. */
+    private fun awaitLanding() {
+        val end = System.currentTimeMillis() + 5_000
+        while (eval("!!document.querySelector('.univer-app-table-viewer')") == "true" && System.currentTimeMillis() < end) Thread.sleep(100)
+        assertEquals("the table is back on the page", "false", eval("!!document.querySelector('.univer-app-table-viewer')"))
     }
 
     @Test fun aSegmentsThumbFollowsTheChoiceWhenTheTextSizeChanges() {

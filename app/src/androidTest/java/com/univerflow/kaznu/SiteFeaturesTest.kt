@@ -210,6 +210,8 @@ class SiteFeaturesTest {
         }.joinToString("") + "</table>"), "https://univer.kaznu.kz/student/attendance/full/2026/1")
         eval("sessionStorage.setItem('univer.mobile.attendance-course.v1:/student/attendance/full/2026/1','name:история казахстана')")
         mobile()
+        // A busy phone styles the row late: the course must still come into sight.
+        Thread.sleep(600)
         eval("window.__univerStyleV1.apply(true)")
         waitFor("The chosen course is pressed", "document.querySelector('.univer-app-attendance-courses button[aria-pressed=true]').textContent==='История Казахстана'")
         waitFor("and brought into sight once the row scrolls", "document.querySelector('.univer-app-attendance-course-list').scrollLeft>0")

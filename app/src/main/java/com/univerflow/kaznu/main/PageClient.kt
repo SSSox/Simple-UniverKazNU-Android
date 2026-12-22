@@ -71,7 +71,8 @@ class PageClient(private val host: Host) : WebViewClient() {
         fun hideErrorOverlay()
         fun renderHeading()
         fun updatePageTitle()
-        fun showError(id: Int, httpStatus: Int? = null)
+        /** [target]: the address of a load that failed before its page entered the history. */
+        fun showError(id: Int, httpStatus: Int? = null, target: String? = null)
         fun recoverRenderer()
     }
 
@@ -184,7 +185,7 @@ class PageClient(private val host: Host) : WebViewClient() {
         // A tapped link still has the old address in view.url here, and the browser's own error page comes next.
         if (request.isForMainFrame) {
             host.failedPageUrl = request.url.toString().takeIf { request.method.equals("GET", true) && SitePolicy.trusted(it) }
-            host.showError(R.string.network_error)
+            host.showError(R.string.network_error, target = request.url.toString())
         }
     }
 
@@ -200,7 +201,7 @@ class PageClient(private val host: Host) : WebViewClient() {
         // A tapped link never commits after this: without the error screen it would just wait for the cover's timeout.
         if (error.url == view.url || error.url == host.navigationGetUrl) {
             host.failedPageUrl = host.navigationGetUrl?.takeIf(SitePolicy::trusted)
-            host.showError(R.string.tls_error)
+            host.showError(R.string.tls_error, target = error.url)
         }
     }
 

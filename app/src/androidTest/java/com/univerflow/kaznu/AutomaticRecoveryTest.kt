@@ -35,8 +35,10 @@ class AutomaticRecoveryTest {
 
     private fun awaitCondition(timeoutSeconds: Long = 20, condition: () -> Boolean) {
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds)
-        while (!condition() && System.nanoTime() < end) Thread.sleep(150)
-        assertTrue("Recovery reached expected state", condition())
+        // Asked once per round: a second question after a yes can meet a navigation, whose lost answer reads as a no.
+        var reached = condition()
+        while (!reached && System.nanoTime() < end) { Thread.sleep(150); reached = condition() }
+        assertTrue("Recovery reached expected state", reached)
     }
 
     @SuppressLint("SetJavaScriptEnabled")

@@ -17,7 +17,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * In the dark theme the palette turned white foreground paints into the dark surface colour: a link's glyph on its
- * coloured plaque and the schedule switch's knob became nearly black. Synthetic page; nothing from the network.
+ * coloured plaque and the schedule switch's knob became nearly black. A picture with a colour of its own is out of the
+ * palette's reach: a file's download arrow and the site's field shading. Synthetic page; nothing from the network.
  */
 @RunWith(AndroidJUnit4::class)
 class DarkInkPaletteQaTest {
@@ -39,10 +40,12 @@ class DarkInkPaletteQaTest {
         val assets = instrumentation.targetContext.assets
         val modules = listOf("univer-palette.js", "univer-shortcuts-css.js", "univer-mobile-css.js", "univer-motion.js", "univer-style.js")
             .joinToString("\n") { name -> assets.open(name).bufferedReader().use { it.readText() } }
-        val html = """<!doctype html><html><head><meta charset="utf-8"></head><body><table><tr id="l4"><td>
+        val html = """<!doctype html><html><head><meta charset="utf-8"><style>form.mf textarea.text { background:url("/content/images/mf/input-bg.gif") repeat-x #fff; }</style></head><body><table><tr id="l4"><td>
             <span class="univer-app-link-icon" id="icon" style="--tint:#6d28d9"></span>
             <label class="univer-app-schedule-mode">Подробно<input type="checkbox" id="knob" checked></label>
             <span class="univer-kit-thumb" id="surface"></span>
+            <table class="univer-app-materials"><tbody><tr class="file" id="file"><td>Лекция 1.pdf</td></tr></tbody></table>
+            <form class="mf"><textarea class="text" id="field"></textarea></form>
             </td></tr></table></body></html>"""
         val loaded = CountDownLatch(1)
         instrumentation.runOnMainSync {
@@ -70,5 +73,10 @@ class DarkInkPaletteQaTest {
         assertEquals("a white surface of the same stylesheet turns dark", "\"rgb(23, 32, 42)\"", background("surface"))
         assertEquals("a white glyph on its coloured plaque stays white", "\"rgb(255, 255, 255)\"", background("icon", "::before"))
         assertEquals("the switch knob stays white on its track", "\"rgb(255, 255, 255)\"", background("knob", "::before"))
+        assertTrue("the download arrow takes the light ink", evaluate("getComputedStyle(document.getElementById('file'),'::after').backgroundImage").contains("%238ebbf0"))
+        assertEquals("the field has no white strip along its top edge", "\"none\"", evaluate("getComputedStyle(document.getElementById('field')).backgroundImage"))
+        // Back in the light theme the arrow is the brand's again.
+        evaluate("window.__univerDark=false;window.__univerStyleV1.apply(true);true")
+        assertTrue("the light theme keeps the brand's arrow", evaluate("getComputedStyle(document.getElementById('file'),'::after').backgroundImage").contains("%231b5fa6"))
     }
 }

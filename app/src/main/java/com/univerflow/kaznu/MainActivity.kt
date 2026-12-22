@@ -251,6 +251,10 @@ class MainActivity : AppCompatActivity() {
     private var restoredWebState: Bundle? = null
     private var backPending = false
     private var failedPageUrl: String? = null
+    /** The page a failed load was opened from, while that load has no page of its own in the history. */
+    private var failedOver: String? = null
+    /** A step back waiting for the failed page to enter the history; a second press replaces it. */
+    private var waitingBack: Runnable? = null
     private var navigationGetUrl: String? = null
     private var pageFailed = false
     private var pageEpoch = 0L
@@ -612,8 +616,7 @@ class MainActivity : AppCompatActivity() {
             if (sessionChanging) return@setOnClickListener
             if (model.sessionClearPending) finishInterruptedSessionClear()
             else if (rendererUnavailable) retry()
-            else if (binding.webView.canGoBack()) binding.webView.goBack()
-            else binding.webView.loadUrl(startPageUrl())
+            else stepBack { binding.webView.loadUrl(startPageUrl()) }
         }
         binding.statusAction.setOnClickListener { retry(signIn = true) }
         configurePull()
@@ -695,9 +698,7 @@ class MainActivity : AppCompatActivity() {
                 mobilePage.dismissNavigation { dismissed ->
                     backPending = false
                     // A sign-out may have started while the page answered.
-                    if (!dismissed && !isFinishing && !isDestroyed && !sessionChanging && !model.sessionClearPending) {
-                        if (binding.webView.canGoBack()) binding.webView.goBack() else leaveApp()
-                    }
+                    if (!dismissed) stepBack { leaveApp() }
                 }
             }
             else -> leaveApp()
@@ -1398,7 +1399,31 @@ class MainActivity : AppCompatActivity() {
         localizeChrome(state)
     }
 
-    private fun showError(id: Int, httpStatus: Int? = null) {
+    /**
+     * One page back, or [atStart] on the first one. Under an error screen the failed load may have no page of its own in
+     * the history: a network error's page enters it a moment later, a refused certificate's never does. The page the
+     * student came from is then still the current one, and a plain step back would skip it.
+     */
+    private fun stepBack(waited: Int = 0, atStart: () -> Unit) {
+        waitingBack?.let(binding.root::removeCallbacks)
+        waitingBack = null
+        if (isFinishing || isDestroyed || sessionChanging || model.sessionClearPending) return
+        val web = binding.webView
+        val under = failedOver?.takeIf { binding.errorOverlay.isVisible && it == web.copyBackForwardList().currentItem?.url }
+        if (under != null && errorMessageId == R.string.network_error && waited < BACK_WAITS) {
+            waitingBack = Runnable { if (binding.errorOverlay.isVisible) stepBack(waited + 1, atStart) }
+                .also { binding.root.postDelayed(it, BACK_WAIT_MS) }
+            return
+        }
+        failedOver = null
+        when {
+            under != null -> loadPage(under)
+            web.canGoBack() -> web.goBack()
+            else -> atStart()
+        }
+    }
+
+    private fun showError(id: Int, httpStatus: Int? = null, target: String? = null) {
         binding.root.removeCallbacks(pageAbandoned)
         endPull()
         model.state.value.language.let { copies.failed(languages.of(it), it) }
@@ -1408,6 +1433,10 @@ class MainActivity : AppCompatActivity() {
         pageFailed = true
         errorMessageId = id
         errorHttpStatus = httpStatus
+        failedOver = target?.let { failed ->
+            binding.webView.copyBackForwardList().currentItem?.url
+                ?.takeIf { SitePolicy.trusted(it) && it.substringBefore('#') != failed.substringBefore('#') }
+        }
         binding.errorMessage.text = labels().webErrorText(id, httpStatus)
         binding.errorIcon.setImageResource(if (id == R.string.network_error || id == R.string.tls_error) R.drawable.ic_cloud_off else R.drawable.ic_warning)
         Motion.show(binding.errorOverlay, model.state.value.canBrowse)
@@ -1503,7 +1532,7 @@ class MainActivity : AppCompatActivity() {
         override fun hideErrorOverlay() = hideError(animated = true)
         override fun renderHeading() = this@MainActivity.renderHeading()
         override fun updatePageTitle() = this@MainActivity.updatePageTitle()
-        override fun showError(id: Int, httpStatus: Int?) = this@MainActivity.showError(id, httpStatus)
+        override fun showError(id: Int, httpStatus: Int?, target: String?) = this@MainActivity.showError(id, httpStatus, target)
         override fun recoverRenderer() = this@MainActivity.recoverRenderer()
     }
 
@@ -1718,6 +1747,7 @@ class MainActivity : AppCompatActivity() {
         rendererRecovery.cancel()
         notices.stopChecks()
         binding.root.removeCallbacks(pageAbandoned)
+        waitingBack?.let(binding.root::removeCallbacks)
         dismissTransientDialogs()
         lock.close()
         lockUi.hide()
@@ -1892,6 +1922,9 @@ class MainActivity : AppCompatActivity() {
         /** How long a tapped link may take to start a page before the screen goes back to the page it left. */
         const val LEAVE_TIMEOUT_MS = 15_000L
         const val SCROLL_SLOP = 12
+        /** Back on a fresh network error waits up to half a second for the failed page to enter the history. */
+        const val BACK_WAIT_MS = 50L
+        const val BACK_WAITS = 10
         /** How long a pull waits for the page to say it has typed text or an open window. */
         const val PULL_GUARD_MS = 1_500L
         /** The pull's circle goes away by then even if the page neither shows nor fails. */

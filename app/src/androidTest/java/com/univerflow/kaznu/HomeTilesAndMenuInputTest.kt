@@ -131,10 +131,14 @@ class HomeTilesAndMenuInputTest {
     private fun tap(selector: String) {
         eval("document.querySelector(${JSONObject.quote(selector)}).scrollIntoView({block:'center'})")
         val at = point(selector)
-        val down = SystemClock.uptimeMillis()
-        touch(down, MotionEvent.ACTION_DOWN, at)
-        Thread.sleep(60)
-        touch(down, MotionEvent.ACTION_UP, at)
+        // Both events in one turn of the main thread: a stall between them would make the tap a long press.
+        instrumentation.runOnMainSync {
+            val down = SystemClock.uptimeMillis()
+            for ((action, time) in listOf(MotionEvent.ACTION_DOWN to down, MotionEvent.ACTION_UP to down + 60))
+                MotionEvent.obtain(down, time, action, at[0], at[1], 0).also {
+                    it.source = InputDevice.SOURCE_TOUCHSCREEN; web.dispatchTouchEvent(it); it.recycle()
+                }
+        }
         Thread.sleep(400)
     }
 

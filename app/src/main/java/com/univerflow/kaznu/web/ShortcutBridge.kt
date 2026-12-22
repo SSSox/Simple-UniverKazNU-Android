@@ -69,11 +69,11 @@ class ShortcutBridge(private val web: WebView, private val channel: ChannelGuard
             "window.__univerShortcutsV1&&window.__univerShortcutsV1.configure(${script(shortcuts)});})()", null)
     }
 
-    fun close() {
-        if (closed) return
-        closed = true
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) WebViewCompat.removeWebMessageListener(web, CHANNEL)
-    }
+    /**
+     * The listener only falls silent and goes with its WebView, which every caller destroys next: taking it off while
+     * the page is changing aborts the process inside WebView 158 (CloseDuringNavigationTest).
+     */
+    fun close() { closed = true }
 
     companion object {
         const val CHANNEL = "__univerAppEvents"

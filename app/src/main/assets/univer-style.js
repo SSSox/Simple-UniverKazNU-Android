@@ -27,6 +27,7 @@
         person: icon("<circle cx='12' cy='8' r='4'/><path d='M4 21c1.6-4 4.6-6 8-6s6.4 2 8 6'/>"),
         download: icon("<path d='M12 3v12'/><path d='M7 10l5 5 5-5'/><path d='M4 17v4h16v-4'/>"),
         downloadBrand: icon("<path d='M12 3v12'/><path d='M7 10l5 5 5-5'/><path d='M4 17v4h16v-4'/>", '#1b5fa6'),
+        downloadLight: icon("<path d='M12 3v12'/><path d='M7 10l5 5 5-5'/><path d='M4 17v4h16v-4'/>", '#8ebbf0'),
         print: icon("<path d='M7 9V3h10v6'/><rect x='3' y='9' width='18' height='8' rx='2'/><path d='M7 14h10v7H7z'/>"),
         doc: icon("<path d='M14 3H6v18h12V7z'/><path d='M14 3v4h4'/><path d='M9 13h6M9 17h6'/>"),
         search: icon("<circle cx='11' cy='11' r='7'/><path d='M20 20l-3.5-3.5'/>", '#7a8a9a'),
@@ -523,6 +524,8 @@
 :root.univer-mobile #login_frm :is(input[type=text],input[type=password]) { min-height:42px!important; background:#fff!important; }
 /* The site's own form sheet tints its fields; in the dark theme that came out brown. */
 :root.univer-mobile form.mf :is(input.text,select,textarea) { background-color:#fff!important; }
+/* Its text areas also carry a strip of white shading along the top edge. */
+:root.univer-mobile :is(form.mf,form.mfn,div.fmf) :is(input.text,textarea) { background-image:none!important; }
 :root.univer-mobile #login_frm :is(input[type=submit],button[type=submit]) { width:100%; min-height:44px!important; padding:10px 22px!important; border:0!important; border-radius:8px!important; background:var(--u-brand)!important; color:#fff!important; font-weight:600!important; }
 
 /* Printed documents open in their own viewer as a paper sheet. */
@@ -1227,7 +1230,7 @@ html:root.univer-mobile #l4 table.univer-app-courses>tbody>tr.link[id]:is(.link)
 html:root.univer-mobile #l4 table.univer-app-materials>tbody>tr:has(>th:only-of-type)>th { padding:18px 2px 8px!important; color:var(--u-ink)!important; font-size:14px!important; font-weight:600!important; letter-spacing:0; }
 html:root.univer-mobile #l4 table.univer-app-materials>tbody>tr.file:is(.file) { position:relative; display:flex!important; flex-wrap:wrap; align-items:center; gap:0 8px!important; min-height:64px; margin:0 0 8px!important; padding:10px 56px 4px 64px!important; border:1px solid var(--u-line)!important; border-radius:14px!important; background:var(--u-surface)!important; box-shadow:none!important; }
 html:root.univer-mobile #l4 table.univer-app-materials>tbody>tr.file:is(.file)::before { content:attr(data-univer-ext-label); position:absolute; left:12px; top:12px; display:grid; place-items:center; box-sizing:border-box; width:40px; height:40px; border-radius:10px; background:var(--ext,#64748b); color:#fff; font-size:11px; font-weight:600; line-height:1; overflow:hidden; }
-html:root.univer-mobile #l4 table.univer-app-materials>tbody>tr.file:is(.file)::after { content:''; position:absolute; right:12px; top:14px; width:36px; height:36px; border-radius:50%; background:var(--u-brand-soft) ${icons.downloadBrand} center/18px no-repeat; }
+html:root.univer-mobile #l4 table.univer-app-materials>tbody>tr.file:is(.file)::after { content:''; position:absolute; right:12px; top:14px; width:36px; height:36px; border-radius:50%; background:var(--u-brand-soft) var(--u-download-icon) center/18px no-repeat; }
 html:root.univer-mobile #l4 table.univer-app-materials>tbody>tr.file[data-univer-ext=pdf] { --ext:#d92d20; }
 html:root.univer-mobile #l4 table.univer-app-materials>tbody>tr.file[data-univer-ext=doc] { --ext:#1d5fbf; }
 html:root.univer-mobile #l4 table.univer-app-materials>tbody>tr.file[data-univer-ext=xls] { --ext:#15803d; }
@@ -1453,7 +1456,7 @@ html:root.univer-mobile #l4 .univer-app-term-value>span { display:block; }
 html:root.univer-mobile #l4 .univer-app-term-value>.univer-app-term-separator { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:pre; }
 
 /* Native select arrows differ per system: one chevron, inset like the other disclosure controls. */
-html:root.univer-mobile { --u-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6b7c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+html:root.univer-mobile { --u-download-icon:${icons.downloadBrand}; --u-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6b7c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 html:root.univer-mobile #l4 select:not([multiple]):not([size]) { -webkit-appearance:none; appearance:none; padding-inline-end:40px!important; background-image:var(--u-select-arrow)!important; background-repeat:no-repeat!important; background-position:right 12px center!important; background-size:18px!important; }
 
 /* A new page: only its body arrives; the tabs and the app bar above it stay where they are. */
@@ -1947,8 +1950,10 @@ html:root:root:root.univer-mobile.univer-app-dark #l4 :is(button.univer-app-over
   --u-band-good:#558c6c; --u-band-good-ink:#80bb98; --u-band-good-soft:#1b2821; --u-band-top:#6487b2; --u-band-top-ink:#93b3d9; --u-band-top-soft:#1c2531;
   --u-shadow-pop:0 12px 36px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.35);
   --u-brand-fill:#1b5fa6; --u-brand-strong-fill:#154d88; --u-muted-fill:#5b6b7c; --u-teal-fill:#0f766e; --u-danger-fill:#b42318;
-  --u-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239fadbc' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --u-download-icon:${icons.downloadLight}; --u-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239fadbc' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
 }
+/* The site's black Wi-Fi picture on the password page is lost on the dark ground. */
+:root.univer-mobile.univer-app-dark img[src*="wifi" i] { filter:invert(1) brightness(.75); }
 /* The site paints a lesson with inline colours, out of the palette's reach: in the dark it takes the same role's tint. */
 @media screen { html:root.univer-mobile.univer-app-dark table.schedule :is(td.field:has(.groups),.groups>div) { background-color:#22395a!important; color:#cfd8e2!important; } }
 @media print { :root.univer-mobile.univer-app-dark, :root.univer-mobile.univer-app-dark * { color:#000!important; background:transparent!important; border-color:#999!important; box-shadow:none!important; } }

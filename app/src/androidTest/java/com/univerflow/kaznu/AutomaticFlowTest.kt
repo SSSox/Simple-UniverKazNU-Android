@@ -45,8 +45,10 @@ class AutomaticFlowTest {
     }
     private fun awaitCondition(condition: () -> Boolean) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
-        while (!condition() && System.nanoTime() < deadline) Thread.sleep(150)
-        assertTrue("Automatic flow reached expected state", condition())
+        // Asked once per round: a second question after a yes can meet a navigation, whose lost answer reads as a no.
+        var reached = condition()
+        while (!reached && System.nanoTime() < deadline) { Thread.sleep(150); reached = condition() }
+        assertTrue("Automatic flow reached expected state", reached)
     }
 
     @SuppressLint("SetJavaScriptEnabled")

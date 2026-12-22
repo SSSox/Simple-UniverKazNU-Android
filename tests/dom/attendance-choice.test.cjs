@@ -51,3 +51,33 @@ test('a course handed over from another page opens once and is gone on the next 
   assert.equal(again.pressed().dataset.course, 'all');
   again.w.close();
 });
+
+test('a course handed over from another page is centred however late the row starts to scroll, and only once', async () => {
+  const dom = new JSDOM('<!doctype html><html><body>' + JOURNAL + '</body></html>', {url: 'https://univer.kaznu.kz/student/attendance/full/', runScripts: 'outside-only'});
+  const w = dom.window;
+  w.sessionStorage.setItem(KEY, 'name:психология');
+  if (w.document.readyState === 'loading') await new Promise(done => w.document.addEventListener('DOMContentLoaded', done));
+  // The row is wrapped (nothing to scroll) until the app style makes it one line; the browser reports that as a resize.
+  let scrolls = false;
+  const watching = new Set();
+  w.ResizeObserver = class { constructor(run) { this.run = run; } observe() { watching.add(this); } disconnect() { watching.delete(this); } };
+  const inRow = node => node.closest?.('.univer-app-attendance-course-list');
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetWidth', {configurable: true, get() { return inRow(this) ? 100 : 0; }});
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetLeft', {configurable: true, get() { return inRow(this) ? 600 : 0; }});
+  Object.defineProperty(w.Element.prototype, 'clientWidth', {configurable: true, get() { return 300; }});
+  Object.defineProperty(w.Element.prototype, 'scrollWidth', {configurable: true, get() { return scrolls && inRow(this) ? 900 : 300; }});
+  w.eval(read('univer-dom.js')); w.eval(read('univer-attendance.js'));
+  w.__univerAttendanceV1.apply('ru');
+  const list = w.document.querySelector('.univer-app-attendance-course-list');
+  await new Promise(done => setTimeout(done, 250));
+  assert.equal(list.scrollLeft, 0, 'a wrapped row has nothing to scroll');
+  scrolls = true;
+  Array.from(watching).forEach(observer => observer.run());
+  assert.equal(list.scrollLeft, 500, 'the course is brought to the middle of the row');
+  assert.equal(watching.size, 0, 'the row is not watched any more');
+  list.scrollLeft = 40;
+  w.__univerAttendanceV1.apply('ru');
+  await new Promise(done => setTimeout(done, 250));
+  assert.equal(list.scrollLeft, 40, 'a row the student moved stays where it is');
+  w.close();
+});
