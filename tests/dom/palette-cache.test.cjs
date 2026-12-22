@@ -35,6 +35,15 @@ test('a stylesheet darkened on one page is taken from the session on the next; a
   next.close();
 });
 
+test('in the dark an icon drawn through a mask takes the light ink of the text, a button keeps the deep fill', () => {
+  const w = page(), dark = w.__univerPaletteV1.darken;
+  assert.equal(dark('.a::before{background:var(--u-brand); mask:url(x) center/contain no-repeat}'), '.a::before{background:var(--u-brand); mask:url(x) center/contain no-repeat}');
+  assert.equal(dark('.a::before{background:#fff; -webkit-mask:var(--i)}'), '.a::before{background:#fff; -webkit-mask:var(--i)}');
+  assert.equal(dark('.b{background:var(--u-brand); color:#fff}'), '.b{background:var(--u-brand-fill); color:#fff}');
+  assert.equal(dark('.b{background:var(--u-brand); mask:none}'), '.b{background:var(--u-brand-fill); mask:none}');
+  w.close();
+});
+
 test('without storage the stylesheet is still darkened', () => {
   const w = page();
   Object.defineProperty(w, 'sessionStorage', { get() { throw new Error('denied'); } });

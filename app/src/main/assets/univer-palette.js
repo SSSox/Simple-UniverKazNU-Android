@@ -58,7 +58,7 @@
         var color = value.toLowerCase();
         return color.length === 4 ? '#' + color[1] + color[1] + color[2] + color[2] + color[3] + color[3] : color;
     }
-    // [ink]: the fill is drawn through a mask, so it is a glyph's colour rather than a surface, and white stays white.
+    // [ink]: the fill is drawn through a mask, so it is a glyph's colour rather than a surface: white stays white, the brand stays the light ink.
     function shade(value, table, ink) {
         var keepWhite = ink && table === FILL;
         value = value.replace(/#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g, function (color) {
@@ -69,7 +69,7 @@
             .replace(/rgba\(27,\s*95,\s*166,\s*([\d.]+)\)/g, function (_, alpha) { return 'rgba(142,187,240,' + Math.min(0.5, alpha * 1.8).toFixed(2) + ')'; });
         if (table !== FILL) return value;
         // The phone stylesheet also names white surfaces by keyword; white text on fills stays white.
-        return (keepWhite ? value : value.replace(/\bwhite\b/gi, FILL['#ffffff'])).replace(FILL_TOKENS, 'var($1-fill)');
+        return (keepWhite ? value : value.replace(/\bwhite\b/gi, FILL['#ffffff'])).replace(FILL_TOKENS, ink ? '$&' : 'var($1-fill)');
     }
     // A rule that draws its background through a mask (a white glyph on a coloured plaque); "mask:none" draws none.
     var MASKED = /[{;]\s*(?:-webkit-)?mask(?:-image)?\s*:(?!\s*none\s*(?:!important\s*)?[;}])/i;
