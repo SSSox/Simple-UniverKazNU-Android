@@ -81,3 +81,28 @@ test('a course handed over from another page is centred however late the row sta
   assert.equal(list.scrollLeft, 40, 'a row the student moved stays where it is');
   w.close();
 });
+
+// The row is 360 wide with «Все предметы» (142) pinned after a 12 px edge: everything left of 160 is under the button.
+for (const [name, at, width, expected] of [
+  ['the first course stays clear of the pinned button', 160, 100, 0],
+  ['a far course is centred in the free part of the row', 700, 100, 490],
+  ['a course wider than the free part starts right after the button', 700, 260, 540],
+]) test('a chosen course is never under the pinned «Все предметы»: ' + name, async () => {
+  const dom = new JSDOM('<!doctype html><html><head><style>.univer-app-attendance-course-list { padding:0 12px; }' +
+    '.univer-app-attendance-course-list>button[data-course=all] { position:sticky; }</style></head><body>' + JOURNAL + '</body></html>',
+    {url: 'https://univer.kaznu.kz/student/attendance/full/', runScripts: 'outside-only'});
+  const w = dom.window;
+  w.sessionStorage.setItem(KEY, 'name:социология');
+  if (w.document.readyState === 'loading') await new Promise(done => w.document.addEventListener('DOMContentLoaded', done));
+  const pinned = node => node.dataset.course === 'all';
+  const inRow = node => node.closest('.univer-app-attendance-course-list');
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetWidth', {configurable: true, get() { return !inRow(this) ? 0 : pinned(this) ? 142 : width; }});
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetLeft', {configurable: true, get() { return !inRow(this) ? 0 : pinned(this) ? 12 : at; }});
+  Object.defineProperty(w.Element.prototype, 'clientWidth', {configurable: true, get() { return 360; }});
+  Object.defineProperty(w.Element.prototype, 'scrollWidth', {configurable: true, get() { return inRow(this) ? 1200 : 360; }});
+  w.eval(read('univer-dom.js')); w.eval(read('univer-attendance.js'));
+  w.__univerAttendanceV1.apply('ru');
+  await new Promise(done => setTimeout(done, 250));
+  assert.equal(w.document.querySelector('.univer-app-attendance-course-list').scrollLeft, expected);
+  w.close();
+});

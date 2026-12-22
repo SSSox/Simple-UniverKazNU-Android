@@ -1098,7 +1098,11 @@
             var list = state.courseList, wanted = selectedCourse, owner = state;
             var centre = () => afterLayout(() => {
                 if (!chosen.isConnected || !chosen.offsetWidth || list.scrollWidth <= list.clientWidth) return null;
-                return Math.max(0, chosen.offsetLeft - (list.clientWidth - chosen.offsetWidth) / 2);
+                // «Все предметы» stays pinned at the start of the row and covers what slides under it: the course is centred
+                // in the room that is left, and one wider than that room starts right after the pinned button.
+                var all = owner.allCourse, pinned = getComputedStyle(all).position !== 'sticky' ? 0 :
+                    (parseFloat(getComputedStyle(list).paddingLeft) || 0) + all.offsetWidth + 6;
+                return Math.max(0, chosen.offsetLeft - pinned - Math.max(0, (list.clientWidth - pinned - chosen.offsetWidth) / 2));
             }, left => {
                 if (left === null || state !== owner || selectedCourse !== wanted || owner.courseShown === wanted) return;
                 owner.courseShown = wanted; owner.courseWatch?.disconnect(); owner.courseWatch = null;
