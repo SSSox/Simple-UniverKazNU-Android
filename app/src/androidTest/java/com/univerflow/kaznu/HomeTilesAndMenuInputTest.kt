@@ -97,7 +97,7 @@ class HomeTilesAndMenuInputTest {
             if (eval("(function(){try{return !!($condition);}catch(e){return false;}})()") == "true") return
             Thread.sleep(150)
         }
-        fail(message)
+        fail("$message; what the page received: ${eval("JSON.stringify({events:window.__events,active:document.activeElement.className,y:scrollY})")}")
     }
 
     /** The adapter pass count once no pass has run for a while. */
@@ -128,9 +128,24 @@ class HomeTilesAndMenuInputTest {
         }
     }
 
+    /** Waits until the page as it is now has been drawn: a finger can only aim at what is on the screen. */
+    private fun drawn() {
+        val latch = CountDownLatch(1)
+        instrumentation.runOnMainSync {
+            web.postVisualStateCallback(1, object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) { web.postOnAnimation { latch.countDown() } }
+            })
+            web.invalidate()
+        }
+        assertTrue("The page is drawn", latch.await(10, TimeUnit.SECONDS))
+    }
+
     private fun tap(selector: String) {
         eval("document.querySelector(${JSONObject.quote(selector)}).scrollIntoView({block:'center'})")
+        drawn()
         val at = point(selector)
+        eval("window.__events||(window.__events=[],['touchstart','touchend','touchcancel','click'].forEach(function(n){" +
+            "addEventListener(n,function(e){window.__events.push(n+' '+(e.target.className||e.target.nodeName));},{capture:true,passive:true});}))")
         // Both events in one turn of the main thread: a stall between them would make the tap a long press.
         instrumentation.runOnMainSync {
             val down = SystemClock.uptimeMillis()

@@ -1,6 +1,7 @@
 package com.univerflow.kaznu
 
 import android.app.Activity
+import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -11,7 +12,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.WebViewCompat
 import androidx.webkit.ProfileStore
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.univerflow.kaznu.domain.AppLanguage
+import com.univerflow.kaznu.ui.AppLockSession
 import com.univerflow.kaznu.ui.LinkViewerActivity
 import com.univerflow.kaznu.web.LinkPolicy
 import com.univerflow.kaznu.web.LinkProfile
@@ -72,6 +75,39 @@ class LinkWindowTest {
             }
             assertEquals(Activity.RESULT_OK, scenario.result.resultCode)
             assertEquals(section, scenario.result.resultData.getStringExtra(LinkViewerActivity.RESULT_URL))
+        }
+    }
+
+    // Android drops the app while a link is being read and later opens this window first, in a new process: "locked" is
+    // only its starting value there, and the window used to close by itself for a student without a PIN.
+    @Test fun aWindowRestoredInANewProcessWithoutAPinStaysOpen() {
+        assumeTrue(LinkProfile.available())
+        assumeTrue("The account has no PIN", !com.univerflow.kaznu.data.LockVault(context).exists())
+        fun field(name: String) = AppLockSession::class.java.getDeclaredField(name).apply { isAccessible = true }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            field("initialized").setBoolean(AppLockSession, false); field("locked").setBoolean(AppLockSession, true)
+        }
+        ActivityScenario.launch<LinkViewerActivity>(LinkViewerActivity.intent(context, "https://example.org/", AppLanguage.RUSSIAN)).use { scenario ->
+            assertEquals(Lifecycle.State.RESUMED, scenario.state)
+        }
+    }
+
+    // A tapped link used to open an empty window without a line until the site answered, some seconds later.
+    @Test fun theLoadingLineShowsBeforeTheSiteAnswers() {
+        assumeTrue(LinkProfile.available())
+        ActivityScenario.launch<LinkViewerActivity>(LinkViewerActivity.intent(context, "https://example.org/", AppLanguage.RUSSIAN)).use { scenario ->
+            scenario.onActivity { activity ->
+                (activity.findViewById<FrameLayout>(R.id.link_frame).getChildAt(0) as WebView).stopLoading()
+                activity.findViewById<LinearProgressIndicator>(R.id.link_progress).visibility = View.INVISIBLE
+            }
+            scenario.onActivity { activity ->
+                val web = activity.findViewById<FrameLayout>(R.id.link_frame).getChildAt(0) as WebView
+                val line = activity.findViewById<LinearProgressIndicator>(R.id.link_progress)
+                line.visibility = View.INVISIBLE
+                // WebView reports the first progress before the site answers and before onPageStarted.
+                checkNotNull(web.webChromeClient).onProgressChanged(web, 10)
+                assertEquals(View.VISIBLE, line.visibility)
+            }
         }
     }
 

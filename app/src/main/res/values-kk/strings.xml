@@ -150,6 +150,7 @@
     <string name="preview_page">%2$d беттің %1$d-беті</string>
     <string name="document_subtitle">Univer құжаты</string>
     <string name="service_moodle">Moodle ҚОЖ</string>
+    <string name="service_opening">Moodle ҚОЖ Univer арқылы ашылып жатыр. Кейде бұл бір минутқа дейін созылады.</string>
     <string name="service_login_failed">Автоматты кіру орындалмады. Сақталған деректерді тексеріп, қайта кіріңіз немесе төмендегі пішінді пайдаланыңыз.</string>
     <string name="service_navigation_blocked">Өту бұғатталды: қызметтің мекенжайы қолдау көрсетілмейді.</string>
     <string name="service_session_ended">Moodle ҚОЖ бірнеше рет кіру бетін қайтарды. Сақталған Univer деректерін тексеріп, «Қайталау» түймесін басыңыз.</string>

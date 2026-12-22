@@ -404,6 +404,7 @@ class SettingsForms(private val activity: AppCompatActivity, private val model: 
         form.subtitle.text = text(R.string.welcome_hint)
         // Explanatory text is only part of the first-run screen; settings show controls alone.
         form.subtitle.isVisible = first
+        if (first) updateStage(form)
         form.credentialsNote.text = text(if (first) R.string.secure_hint else R.string.password_not_shown)
         form.loginLayout.hint = text(R.string.login)
         form.passwordLayout.hint = text(R.string.password)
@@ -455,6 +456,18 @@ class SettingsForms(private val activity: AppCompatActivity, private val model: 
         if (form.languages.checkedRadioButtonId != selected) form.languages.check(selected)
         updateSecurity(form, first)
         updateApp(form, first)
+    }
+
+    /** The picture above the first-run form: the language is chosen on this same screen, so its words change with the form's. */
+    private fun updateStage(form: SettingsSheetBinding) = with(form.stage) {
+        stageTitle.text = host.text(R.string.nav_schedule)
+        stageDay.text = host.text(R.string.stage_day)
+        stageNow.text = host.text(R.string.stage_now)
+        stageSubject.text = host.text(R.string.stage_subject)
+        stagePlace.text = host.text(R.string.stage_place)
+        stageGrade.text = host.text(R.string.stage_grade)
+        stageFile.text = host.text(R.string.stage_file)
+        stageSaved.text = host.text(R.string.stage_saved)
     }
 
     /** Without separate WebView profiles links can only go to the browser: the switch shows that and the data row goes. */

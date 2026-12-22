@@ -18,6 +18,7 @@ import com.univerflow.kaznu.data.AppPreferences
 import com.univerflow.kaznu.data.CredentialVault
 import com.univerflow.kaznu.data.LocalSessionRepository
 import com.univerflow.kaznu.ui.DocumentViewer
+import com.univerflow.kaznu.ui.context
 import com.univerflow.kaznu.web.AutomationController
 import com.univerflow.kaznu.web.AutomationStatus
 import com.univerflow.kaznu.web.SingleSignOnPolicy
@@ -112,6 +113,10 @@ class MoodleSignOnTest {
                             }
                         })
                     viewer.open("about:blank", AppLanguage.RUSSIAN, service = true)
+                    // The empty window says what it waits for while Univer signs the student in.
+                    val waiting = host.findViewById<android.widget.TextView>(R.id.document_waiting_text)
+                    assertEquals(android.view.View.VISIBLE, (waiting.parent as android.view.View).visibility)
+                    assertEquals(AppLanguage.RUSSIAN.context(activity).getString(R.string.service_opening), waiting.text.toString())
                     val web = viewer.webView!!
                     val client = web.webViewClient
                     serviceClient = client
@@ -160,6 +165,7 @@ class MoodleSignOnTest {
                     assertTrue(model.singleSignOnGuard.blocked)
                     assertFalse("Univer guard is independent", model.guard.blocked)
                     assertEquals(1, submissions.get())
+                    waitFor { host.findViewById<android.view.View>(R.id.document_waiting)?.visibility == android.view.View.GONE }
                     scenario.onActivity {
                         assertEquals(android.view.View.VISIBLE, host.findViewById<android.view.View>(R.id.document_error).visibility)
                         assertEquals(SingleSignOnPolicy.ENTRY, viewer.save()!!.getString("service_entry"))
@@ -183,6 +189,7 @@ class MoodleSignOnTest {
                         if (!handOffReady) Thread.sleep(50)
                     }
                     assertTrue("Moodle completion releases the pending login", handOffReady)
+                    if (method != "LOGOUT") waitFor { host.findViewById<android.view.View>(R.id.document_waiting)?.visibility == android.view.View.GONE }
                     if (method == "EXPIRED" || method == "GUEST") {
                         scenario.onActivity { viewer.webView!!.loadUrl(if (method == "GUEST") "https://dl.kaznu.edu.kz/enrol/index.php?id=7"
                             else "https://dl.kaznu.edu.kz/login/index.php") }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Under the bar of the service window while Univer signs the student in to it: the main screen's banner, above the page and
+     never over it, so a sign-in form that needs the student stays usable. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/document_waiting" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginHorizontal="12dp" android:layout_marginVertical="8dp" android:background="@drawable/banner_background"
+    android:backgroundTint="?attr/colorSecondaryContainer" android:gravity="center_vertical" android:minHeight="56dp"
+    android:orientation="horizontal" android:paddingHorizontal="16dp" android:accessibilityLiveRegion="polite" android:visibility="gone">
+    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:importantForAccessibility="no"
+        android:src="@drawable/ic_info" app:tint="?attr/colorOnSecondaryContainer" />
+    <TextView android:id="@+id/document_waiting_text" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_weight="1" android:layout_marginStart="12dp" android:paddingVertical="10dp"
+        android:textAppearance="?attr/textAppearanceBodyMedium" android:textColor="?attr/colorOnSecondaryContainer" />
+</LinearLayout>

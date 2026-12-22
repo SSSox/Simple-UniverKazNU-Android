@@ -122,6 +122,7 @@ class DocumentViewer(
     private fun startServiceTimeout(web: WebView) {
         serviceTimeout?.let(web::removeCallbacks)
         servicePending = true
+        panel?.waiting(true)
         serviceTimeout = Runnable {
             if (web === webView && servicePending && !failed) failure(R.string.service_login_failed)
         }.also { web.postDelayed(it, 90_000) }
@@ -243,6 +244,8 @@ class DocumentViewer(
         if (isService) {
             web.settings.setSupportMultipleWindows(false)
             web.isSaveEnabled = false
+            // No white sheet before the first page, most visible in the dark theme; Moodle's pages get their white back.
+            web.setBackgroundColor(context.getColor(R.color.md_background))
         }
         baseTextZoom = web.settings.textZoom
         // Like the main screen's placeholder: it takes taps meant for the page under it, but is no stop for TalkBack.
@@ -358,12 +361,17 @@ class DocumentViewer(
             failed = false
             panel?.hideError()
             panel?.loading(true)
+            panel?.waiting(servicePending)
             if (allowed(url)) { requestedUrl = url!!; paper?.showDocument(url) }
             else if (url != "about:blank") { view.stopLoading(); failure(if (isService) R.string.service_navigation_blocked else R.string.document_error_message) }
         }
         override fun onPageCommitVisible(view: WebView, url: String?) {
             adapter?.apply(readable, this@DocumentViewer.language)
             fitMoodle(view, url)
+            if (isService && view === webView && SingleSignOnPolicy.moodle(url)) {
+                view.setBackgroundColor(android.graphics.Color.WHITE)
+                panel?.waiting(false)
+            }
         }
         override fun onPageFinished(view: WebView, url: String?) {
             if (url != view.url) return
@@ -488,6 +496,7 @@ class DocumentViewer(
         // A copy kept for this document stays, now saying it could not be refreshed.
         val list = copyList
         if (copyShown && list != null) copies?.draw(requestedUrl, list, SectionCards.Status.FAILED, language)
+        panel?.waiting(false)
         panel?.showError(languages.of(language).webErrorText(failureMessageId, failureHttpStatus))
         automation?.pause()
     }

@@ -28,6 +28,8 @@ class DocumentPanel(context: Context, onBack: () -> Unit, onMode: () -> Unit, on
     private val mode: MaterialButton
     private val print: MaterialButton
     private val progress: LinearProgressIndicator
+    private val waiting: View
+    private val waitingText: TextView
     private val errorPanel: View
     private val errorMessage: TextView
     private val retry: MaterialButton
@@ -46,6 +48,9 @@ class DocumentPanel(context: Context, onBack: () -> Unit, onMode: () -> Unit, on
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, hairline))
         progress = LinearProgressIndicator(context).apply { isIndeterminate = false; trackThickness = (3 * context.resources.displayMetrics.density).toInt() }
         root.addView(progress, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        waiting = inflater.inflate(R.layout.view_document_waiting, root, false)
+        waitingText = waiting.findViewById(R.id.document_waiting_text)
+        root.addView(waiting)
         errorPanel = inflater.inflate(R.layout.view_document_error, root, false)
         errorMessage = errorPanel.findViewById(R.id.document_error_message)
         retry = errorPanel.findViewById<MaterialButton>(R.id.document_retry).apply { setOnClickListener { onRetry() } }
@@ -71,6 +76,9 @@ class DocumentPanel(context: Context, onBack: () -> Unit, onMode: () -> Unit, on
     fun addStage(stage: View) { root.addView(stage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)) }
 
     fun loading(shown: Boolean) { progress.visibility = if (shown) View.VISIBLE else View.GONE }
+
+    /** Says why a service window is still empty: Univer answers its sign-in after up to half a minute. */
+    fun waiting(shown: Boolean) = Motion.show(waiting, shown)
 
     /** WebView's own progress; the line goes once the page is complete or has failed. */
     fun progress(percent: Int, failed: Boolean) {
@@ -100,6 +108,7 @@ class DocumentPanel(context: Context, onBack: () -> Unit, onMode: () -> Unit, on
         mode.text = labels.getString(if (readable) R.string.document_original else R.string.document_read)
         mode.setIconResource(if (readable) R.drawable.ic_file else R.drawable.ic_reader)
         retry.text = labels.getString(R.string.retry)
+        waitingText.text = labels.getString(R.string.service_opening)
         errorMessage.text = error
     }
 

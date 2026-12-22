@@ -24,6 +24,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.Snackbar
 import com.univerflow.kaznu.R
 import com.univerflow.kaznu.data.AppPreferences
@@ -61,6 +62,9 @@ class LinkViewerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         language = AppLanguage.fromCode(intent.getStringExtra(EXTRA_LANGUAGE))
         start = intent.getStringExtra(EXTRA_URL).orEmpty()
+        // A new process starts "locked" until storage says whether a PIN is set: ask it first, or a window that Android
+        // restored after dropping the app would close by itself.
+        AppLockSession.initialize(this)
         // The address is checked again here: only an https page on a named host, and only with a separate profile.
         // Locked: nothing is loaded behind the PIN (the page would reach the network before ON_START checks the lock).
         if (AppLockSession.locked || preferences.sessionClearPending || !LinkProfile.available() ||
@@ -84,7 +88,7 @@ class LinkViewerActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { web?.takeIf { it.canGoBack() }?.goBack() ?: finish() }
         })
-        if (savedInstanceState?.let(view::restoreState) == null) { pending = start; view.loadUrl(start) }
+        if (savedInstanceState?.let(view::restoreState) == null) load(start)
     }
 
     @android.annotation.SuppressLint("SetJavaScriptEnabled") // Study sites need scripts; no JavascriptInterface, own profile.
@@ -109,6 +113,8 @@ class LinkViewerActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
         }
         LinkProfile.cookies().apply { setAcceptCookie(true); setAcceptThirdPartyCookies(view, false) }
+        // No white sheet while the site is on its way, most visible in the dark theme.
+        view.setBackgroundColor(MaterialColors.getColor(binding.root, android.R.attr.colorBackground))
         view.webViewClient = Client()
         view.webChromeClient = Chrome()
         view.setDownloadListener { url, _, disposition, mime, _ ->
@@ -132,7 +138,15 @@ class LinkViewerActivity : AppCompatActivity() {
         }
     }
 
-    private fun retry(url: String) { hideError(); pending = url; web?.loadUrl(url) }
+    private fun retry(url: String) { hideError(); load(url) }
+
+    /** The line shows with the tap: a slow site answers after seconds, and an empty window reads as a tap that did nothing. */
+    private fun load(url: String) {
+        pending = url
+        binding.linkProgress.setProgressCompat(FIRST_PROGRESS, false)
+        binding.linkProgress.show()
+        web?.loadUrl(url)
+    }
 
     /** The page title over its site's address; the address alone until the title arrives. */
     private fun showPage(url: String?, title: String?) {
@@ -198,6 +212,8 @@ class LinkViewerActivity : AppCompatActivity() {
             binding.linkProgress.show()
             showPage(url, null)
         }
+        // The window's own colour stood in until now; a page without a background of its own expects white.
+        override fun onPageCommitVisible(view: WebView, url: String?) { view.setBackgroundColor(android.graphics.Color.WHITE) }
         override fun onPageFinished(view: WebView, url: String?) {
             binding.linkProgress.hide()
             showPage(url, view.title)
@@ -224,7 +240,7 @@ class LinkViewerActivity : AppCompatActivity() {
     private inner class Chrome : WebChromeClient() {
         override fun onProgressChanged(view: WebView, newProgress: Int) {
             binding.linkProgress.setProgressCompat(newProgress, true)
-            if (newProgress >= 100) binding.linkProgress.hide()
+            if (newProgress >= 100) binding.linkProgress.hide() else if (failedUrl == null) binding.linkProgress.show()
         }
         override fun onReceivedTitle(view: WebView, title: String?) { showPage(view.url, title) }
         override fun onPermissionRequest(request: PermissionRequest) { request.deny() }
@@ -267,6 +283,8 @@ class LinkViewerActivity : AppCompatActivity() {
 
     companion object {
         private const val EXTRA_URL = "url"
+        /** Percent on the line before WebView reports its own: enough to be seen moving. */
+        private const val FIRST_PROGRESS = 8
         private const val EXTRA_LANGUAGE = "language"
         const val RESULT_URL = "url"
         fun intent(context: Context, url: String, language: AppLanguage): Intent =

@@ -150,6 +150,7 @@
     <string name="preview_page">Page %1$d of %2$d</string>
     <string name="document_subtitle">Univer document</string>
     <string name="service_moodle">Moodle LMS</string>
+    <string name="service_opening">Opening Moodle through your Univer sign-in. This can take up to a minute.</string>
     <string name="service_login_failed">Automatic sign-in failed. Check your saved credentials and retry, or use the form below.</string>
     <string name="service_navigation_blocked">Navigation blocked: this service address is not supported.</string>
     <string name="service_session_ended">Moodle kept returning to its sign-in page. Check your saved Univer credentials and tap Retry.</string>

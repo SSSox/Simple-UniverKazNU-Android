@@ -151,6 +151,7 @@
     <string name="preview_page">Страница %1$d из %2$d</string>
     <string name="document_subtitle">Документ Univer</string>
     <string name="service_moodle">СДО Moodle</string>
+    <string name="service_opening">Открываем СДО Moodle через вход Univer. Иногда это занимает до минуты.</string>
     <string name="service_login_failed">Не удалось автоматически войти. Проверьте сохранённые данные и повторите вход или воспользуйтесь формой ниже.</string>
     <string name="service_navigation_blocked">Переход заблокирован: адрес сервиса не поддерживается.</string>
     <string name="service_session_ended">СДО Moodle несколько раз вернула страницу входа. Проверьте сохранённые данные Univer и нажмите «Повторить».</string>

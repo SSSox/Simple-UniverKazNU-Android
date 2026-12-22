@@ -53,7 +53,7 @@
             <ImageView android:layout_width="18dp" android:layout_height="18dp" android:layout_marginEnd="8dp"
                 android:importantForAccessibility="no" android:src="@drawable/ic_check" app:tint="?attr/colorTertiary" />
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/stage_file"
+                <TextView android:id="@+id/stage_file" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/stage_file"
                     android:textAppearance="?attr/textAppearanceBodySmall" android:textColor="?attr/colorOnSurface" />
                 <TextView android:id="@+id/stage_saved" style="@style/Univer.RowHint" android:layout_width="wrap_content"
                     android:layout_height="wrap_content" android:text="@string/stage_saved" />
